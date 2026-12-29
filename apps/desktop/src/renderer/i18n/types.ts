@@ -1,4 +1,5 @@
 import type { DesktopError, ExportFormat, JobEvent, Tool } from "@magpiecut/core";
+import type { TimelineProps } from "@magpiecut/ui";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
@@ -275,6 +276,10 @@ export interface Messages {
       readonly music: string;
     };
     readonly timelineAriaLabel: string;
+    readonly manualChanges: Readonly<Record<"Move" | "Trim" | "Remove", string>>;
+    readonly fitTimeline: string;
+    readonly lastShot: string;
+    readonly timeline: NonNullable<TimelineProps["sequence"]>["messages"];
     readonly zoomIn: string;
     readonly zoomOut: string;
     readonly playheadLabel: string;

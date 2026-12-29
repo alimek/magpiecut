@@ -132,27 +132,45 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
     });
   });
 
-  it("translates video track reorder into Move and resize into Trim", () => {
+  it("moves the picked-up shot in either direction and removes it by ID", () => {
     const fps = { numerator: 25, denominator: 1 };
-    const moveEdit = translateVideoEdit(
-      baseCut.video,
-      [
-        { id: "v2", start: 0, end: 100 },
-        { id: "v1", start: 100, end: 200 },
-      ],
-      fps,
-    );
-    expect(moveEdit).toEqual({ _tag: "Move", id: "v2", index: 0 });
+    for (const [id, index] of [
+      ["v1", 1],
+      ["v2", 0],
+    ] as const) {
+      expect(translateVideoEdit(baseCut.video, { action: "move", id, index }, fps)).toEqual({
+        _tag: "Move",
+        id,
+        index,
+      });
+    }
+    expect(translateVideoEdit(baseCut.video, { action: "remove", id: "v2" }, fps)).toEqual({
+      _tag: "Remove",
+      id: "v2",
+    });
+  });
 
-    const trimEdit = translateVideoEdit(
-      baseCut.video,
-      [
-        { id: "v1", start: 0, end: 125 },
-        { id: "v2", start: 125, end: 225 },
-      ],
-      fps,
-    );
-    expect(trimEdit).toEqual({ _tag: "Trim", id: "v1", sourceInMs: 0, durationFrames: 125 });
+  it("trims the source only at the left edge and skips unchanged edges", () => {
+    const video = baseCut.video;
+    const trim = (start: number, end: number) =>
+      translateVideoEdit(
+        video,
+        { action: "trim", id: "v2", start, end },
+        { numerator: 25, denominator: 1 },
+      );
+    expect(trim(100, 200)).toBeNull();
+    expect(trim(100, 175)).toEqual({
+      _tag: "Trim",
+      id: "v2",
+      sourceInMs: 1000,
+      durationFrames: 75,
+    });
+    expect(trim(125, 200)).toEqual({
+      _tag: "Trim",
+      id: "v2",
+      sourceInMs: 2000,
+      durationFrames: 75,
+    });
   });
 
   it("extracts music keywords from musicBrief or falls back to brief pace", () => {
