@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 import { AssetId } from "@magpiecut/core";
@@ -65,6 +65,9 @@ const LOST_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 2
 <g fill="none" stroke="#6b6b6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(84 84) scale(3)">
 <rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 9 9M14 13l2-2 5 5M2 2l20 20"/></g></svg>`;
 
+/** About 200 MB on disk. Scrolling through a large library must not fill it. */
+const MOST_THUMBNAILS = 2000;
+
 /** Work the app waits for before it quits. */
 type Track = <A>(work: Promise<A>) => Promise<A>;
 
@@ -117,7 +120,17 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
   // Showing the selection needs only saved metadata. Validate files when their content is used.
   const get = (ids: ReadonlyArray<AssetId>, refresh = false) =>
     store.checkFiles([...new Set(ids)]).pipe(Effect.andThen(metadata(ids, refresh)));
+  /** The one used last is at the end. */
   const thumbnails = new Map<AssetId, string>();
+  const keepThumbnail = (id: AssetId, file: string) => {
+    thumbnails.delete(id);
+    thumbnails.set(id, file);
+    const [oldest] = thumbnails;
+    if (oldest && thumbnails.size > MOST_THUMBNAILS) {
+      thumbnails.delete(oldest[0]);
+      void rm(oldest[1], { force: true }).catch((error: unknown) => recordError("preview", error));
+    }
+  };
   const slots = Semaphore.makeUnsafe(4);
   type Task = { file: Promise<string | undefined>; stop: AbortController; viewers: number };
   const tasks = new Map<AssetId, Task>();
@@ -125,6 +138,7 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     yield* store.checkFile(id);
     const cached = thumbnails.get(id);
     if (cached) {
+      keepThumbnail(id, cached);
       return cached;
     }
     const [asset] = yield* get([id]);
@@ -133,7 +147,7 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     }
     const file = join(scratch, randomUUID() + ".jpg");
     yield* library.writePreview(asset, file, { maxPixels: 640 });
-    thumbnails.set(id, file);
+    keepThumbnail(id, file);
     return file;
   });
   const start = (id: AssetId, signal: AbortSignal, track: Track) => {
