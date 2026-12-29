@@ -13,6 +13,11 @@
     "test": "vp test --run --passWithNoTests"
   },
   "dependencies": {
+    "@remotion/renderer": "catalog:",
+    "electron-updater": "catalog:"
+  },
+  "devDependencies": {
+    "@electron/osx-sign": "catalog:",
     "@magpiecut/ai": "workspace:*",
     "@magpiecut/audio": "workspace:*",
     "@magpiecut/core": "workspace:*",
@@ -20,20 +25,16 @@
     "@magpiecut/photos": "workspace:*",
     "@magpiecut/render": "workspace:*",
     "@magpiecut/ui": "workspace:*",
-    "effect": "catalog:",
-    "electron-updater": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
-  },
-  "devDependencies": {
-    "@electron/osx-sign": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "effect": "catalog:",
     "electron": "catalog:",
     "electron-builder": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "vite-plus": "catalog:"
   },
   "productName": "MagpieCut"

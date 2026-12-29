@@ -18,6 +18,9 @@ export const getCompositionServeUrl = (
     return Effect.succeed(serveUrlOverride);
   }
 
+  if (process.env["MAGPIECUT_PREBUNDLED"]) {
+    return Effect.fail(new RenderFailedError({ message: "Missing packaged composition" }));
+  }
   return Effect.tryPromise({
     catch: (cause) => {
       cachedBundlePromise = undefined;

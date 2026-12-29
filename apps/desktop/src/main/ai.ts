@@ -92,24 +92,25 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
     }
     return { tool, model: assignment.model };
   });
-  const loadFrames = (asset: MediaAsset, quality: "preview" | "high") => {
-    const folder = join(scratch, randomUUID());
-    const options = {
-      maxPixels: quality === "high" ? 1600 : 640,
-      allowDownload: quality === "high",
+  const loadFrames =
+    (allowDownload: boolean) => (asset: MediaAsset, quality: "preview" | "high") => {
+      const folder = join(scratch, randomUUID());
+      const options = {
+        maxPixels: quality === "high" ? 1600 : 640,
+        allowDownload,
+      };
+      const duration = asset.durationMs;
+      if (asset.kind !== "video" || !duration) {
+        return library
+          .writePreview(asset, join(folder, "image.jpg"), options)
+          .pipe(Effect.map((frame) => [frame]));
+      }
+      const count = Math.min(quality === "high" ? 12 : 6, Math.ceil(duration / 500));
+      const times = Array.from({ length: count }, (_, i) =>
+        Math.floor((duration * (i + 0.5)) / count),
+      );
+      return library.writeFrames(asset, times, folder, options);
     };
-    const duration = asset.durationMs;
-    if (asset.kind !== "video" || !duration) {
-      return library
-        .writePreview(asset, join(folder, "image.jpg"), options)
-        .pipe(Effect.map((frame) => [frame]));
-    }
-    const count = Math.min(quality === "high" ? 12 : 6, Math.ceil(duration / 500));
-    const times = Array.from({ length: count }, (_, i) =>
-      Math.floor((duration * (i + 0.5)) / count),
-    );
-    return library.writeFrames(asset, times, folder, options);
-  };
   const describe = Effect.fnUntraced(function* (
     assets: ReadonlyArray<MediaAsset>,
     quality: DescriptionQuality,
@@ -130,7 +131,8 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
     yield* describeFootage(tool, {
       assets,
       existing,
-      loadFrames,
+      // Automatic retries may request larger local frames without iCloud consent.
+      loadFrames: loadFrames(quality === "high"),
       ...(model !== "default" && { model }),
       quality,
       language,

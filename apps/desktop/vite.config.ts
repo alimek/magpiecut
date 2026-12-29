@@ -8,10 +8,11 @@ export default defineConfig({
   pack: [
     {
       deps: {
-        alwaysBundle: [/^@magpiecut\//, /^@effect\//, "effect"],
+        alwaysBundle: [/^@magpiecut\//, /^@effect\//, /^effect(?:\/|$)/],
         neverBundle: ["electron", "@remotion/renderer", "@remotion/bundler"],
       },
       dts: false,
+      define: { "process.env.MAGPIECUT_PREBUNDLED": "true" },
       entry: { index: "src/main/index.ts" },
       format: "esm",
       outDir: "dist/main",
