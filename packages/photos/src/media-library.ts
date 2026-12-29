@@ -95,6 +95,14 @@ export class MediaLibrary extends Context.Service<
       paths: ReadonlyArray<string>,
     ) => Effect.Effect<DiskFiles, MediaLibraryError>;
 
+    /**
+     * Which of these items `writePreview` can show without a download. Only asking Photos tells
+     * this about an item in iCloud. Files on disk are always here.
+     */
+    readonly withPicture: (
+      assets: ReadonlyArray<MediaAsset>,
+    ) => Effect.Effect<ReadonlySet<AssetId>, MediaLibraryError>;
+
     /** Writes a JPEG of a photo, or of the start of a video, to `file`. */
     readonly writePreview: (
       asset: MediaAsset,
@@ -251,6 +259,25 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
       const asset = found.get(identifier);
       return asset === undefined ? [] : [{ ...asset, id }];
     });
+  });
+
+  const withPicture = Effect.fn("MediaLibrary.withPicture")(function* (
+    assets: ReadonlyArray<MediaAsset>,
+  ) {
+    const found = new Set<string>();
+    const inPhotos = assets.flatMap(({ source }) =>
+      source._tag === "Photos" ? [source.localIdentifier] : [],
+    );
+    for (const batch of inBatches(inPhotos)) {
+      for (const item of yield* ask("hasPicture", ["pictures", ...option("local", batch)])) {
+        found.add(item.localIdentifier);
+      }
+    }
+    return new Set(
+      assets.flatMap(({ id, source }) =>
+        source._tag === "Disk" || found.has(source.localIdentifier) ? [id] : [],
+      ),
+    );
   });
 
   const writePreview = Effect.fn("MediaLibrary.writePreview")(function* (
@@ -457,6 +484,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     openFiles,
     photosAccess: askAccess("access"),
     requestPhotosAccess: askAccess("request-access"),
+    withPicture,
     writeFrames,
     writePreview,
   });

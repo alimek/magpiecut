@@ -131,8 +131,8 @@ export function films(
   checkFile: (id: AssetId) => Effect.Effect<void, "MediaGone" | "MediaChanged">,
 ) {
   const prepared = new Map<AssetId, ResolvedMedia>();
-  /** Pictures of items in iCloud that Photos could give without a download. */
-  const stills = new Set<string>();
+  /** Items in iCloud that Photos has shown to have a picture on this Mac. */
+  const pictured = new Set<AssetId>();
   const folders = new Map<string, string>();
   /** Full copies of what the film uses, for an export or for shots that are only in iCloud. */
   const copy = Effect.fnUntraced(function* (
@@ -213,40 +213,30 @@ export function films(
     }
     return generated;
   });
-  const still = Effect.fnUntraced(function* (asset: MediaAsset) {
+  const still = (asset: MediaAsset) => {
     const downloaded = prepared.get(asset.id);
     const source: MediaAsset = downloaded
       ? { ...asset, source: { _tag: "Disk", path: downloaded.path } }
       : asset;
     const name = "still:" + (downloaded?.path ?? asset.id);
-    let make = Effect.suspend(() =>
+    const make = Effect.suspend(() =>
       library.writePreview(source, join(scratch, randomUUID() + ".jpg"), { maxPixels: 1920 }),
     ).pipe(Effect.map(({ path }) => path));
-    if (asset.availability === "cloudOnly" && !downloaded && !stills.has(name)) {
-      // Only trying tells whether Photos keeps a picture of this item on this Mac.
-      make = Effect.succeed(yield* make);
-      stills.add(name);
-    }
     return lazyUrl(name, make, asset.id);
-  });
+  };
+  const needsDownload = ({ availability, id }: MediaAsset) =>
+    availability === "cloudOnly" && !prepared.has(id) && !pictured.has(id);
   /**
    * What the player shows for an item. Pictures and copies are made when the player reaches them:
    * making them all first kept a film of 150 shots closed for 15 seconds.
    */
-  const playable = Effect.fnUntraced(function* (asset: MediaAsset, used: ReadonlySet<AssetId>) {
+  const playable = (asset: MediaAsset, used: ReadonlySet<AssetId>) => {
     const { id, width, height } = asset;
     const shown: Array<Omit<ResolvedMedia, "path"> & { src: string }> = [];
     let missing = false;
     if (asset.kind !== "video" && used.has(id)) {
-      const src = yield* still(asset).pipe(
-        Effect.catch((error) => {
-          missing = error._tag === "NotOnThisMac";
-          if (!missing) {
-            recordError("preview", error);
-          }
-          return Effect.succeed(missing ? urlPlaceholder : urlLost);
-        }),
-      );
+      missing = needsDownload(asset);
+      const src = missing ? urlPlaceholder : still(asset);
       shown.push({ assetId: id, hasAudio: false, height, src, width });
     }
     const playback = asset.kind === "video" ? id : movingId(id);
@@ -260,7 +250,7 @@ export function films(
       return { id, missing, shown };
     }
     if (asset.source._tag === "Photos" && asset.availability === "cloudOnly") {
-      const src = yield* still(asset).pipe(Effect.orElseSucceed(() => urlPlaceholder));
+      const src = needsDownload(asset) ? urlPlaceholder : still(asset);
       shown.push({ assetId: playback, hasAudio: false, height, src, width });
       return { id, missing: true, shown };
     }
@@ -285,7 +275,7 @@ export function films(
       width,
     });
     return { id, missing, shown };
-  });
+  };
   let offered: { cut: Cut["id"]; project: Project["id"]; ids: ReadonlySet<AssetId> } | undefined;
   const preview = Effect.fnUntraced(function* (film: Film, lost: ReadonlyArray<LostFootage>) {
     const { cut } = prepareCut(film.cut);
@@ -295,9 +285,17 @@ export function films(
       ...(cut.voiceScript ?? []).flatMap((line) => line.recording ?? []),
     ]);
     const used = new Set(cut.video.map((clip) => clip.assetId));
-    const items = yield* Effect.forEach(film.assets, (asset) => playable(asset, used), {
-      concurrency: 4,
-    });
+    const unknown = film.assets.filter(needsDownload);
+    if (unknown.length > 0) {
+      const found = yield* library.withPicture(unknown).pipe(
+        Effect.catch((error) => {
+          recordError("preview", error);
+          return Effect.succeed(new Set<AssetId>());
+        }),
+      );
+      found.forEach((id) => pictured.add(id));
+    }
+    const items = film.assets.map((asset) => playable(asset, used));
     const shown = [
       ...items.flatMap((item) => item.shown),
       ...lost

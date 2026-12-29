@@ -27,6 +27,28 @@ func libraryPreview(of asset: PHAsset, maxPixels: Int, mayDownload: Bool) async 
   return image
 }
 
+/// Says which items `libraryPreview` can show without a download. Asking for all of them in one run
+/// takes a fraction of the time of a preview each, so a film from iCloud opens at once.
+func listPictures(local: [String]) async throws {
+  try requireAccess()
+  let assets = fetchAssets(local)
+  // More requests at once than this only wait for each other inside Photos.
+  let atOnce = 32
+  for start in stride(from: 0, to: assets.count, by: atOnce) {
+    await withTaskGroup(of: Void.self) { group in
+      for asset in assets[start..<min(start + atOnce, assets.count)] {
+        group.addTask {
+          let size = CGSize(width: 64, height: 64)
+          let answer = await requestImage(asset, size, .fastFormat, mayDownload: false)
+          if answer.image != nil {
+            emit(HasPictureMessage(localIdentifier: asset.localIdentifier))
+          }
+        }
+      }
+    }
+  }
+}
+
 private func requestImage(
   _ asset: PHAsset, _ size: CGSize, _ mode: PHImageRequestOptionsDeliveryMode, mayDownload: Bool
 ) async -> (image: CGImage?, problem: String?) {

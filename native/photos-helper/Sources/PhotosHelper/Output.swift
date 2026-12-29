@@ -71,6 +71,12 @@ struct AssetMessage: Encodable {
   let resources: [Resource]
 }
 
+/// Photos can give some picture of this item without a download.
+struct HasPictureMessage: Encodable {
+  let type = "hasPicture"
+  let localIdentifier: String
+}
+
 struct ProgressMessage: Encodable {
   let type = "progress"
   let fraction: Double

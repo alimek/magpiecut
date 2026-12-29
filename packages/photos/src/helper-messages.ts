@@ -55,6 +55,12 @@ const AssetMessage = Schema.Struct({
 /** An item as Photos describes it, before it becomes a `MediaAsset`. */
 export type PhotosItem = typeof AssetMessage.Type;
 
+/** Photos can give some picture of this item without a download. */
+const HasPictureMessage = Schema.Struct({
+  localIdentifier: Schema.String,
+  type: Schema.Literal("hasPicture"),
+});
+
 const ProgressMessage = Schema.Struct({
   fraction: Schema.Finite,
   type: Schema.Literal("progress"),
@@ -106,6 +112,7 @@ export const HelperMessage = Schema.fromJsonString(
     AccessMessage,
     AlbumMessage,
     AssetMessage,
+    HasPictureMessage,
     ProgressMessage,
     ImageMessage,
     PictureMessage,
