@@ -2,6 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreDependencies": ["@effect/vitest"],
   "workspaces": {
+    ".": {
+      "entry": ["e2e.config.ts", "e2e/**/*.e2e.ts"]
+    },
     "apps/desktop": {
       "entry": ["src/renderer/main.tsx"],
       "ignoreDependencies": ["@magpiecut/core"]
