@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/alimek/magpiecut/compare/v0.2.0...v0.2.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* line up the film's name and shorten a long one ([#118](https://github.com/alimek/magpiecut/issues/118)) ([9bbaae6](https://github.com/alimek/magpiecut/commit/9bbaae6e19c61de5d0addcc4eff75b9ec8fdcc7c)), refs [#102](https://github.com/alimek/magpiecut/issues/102)
+* list Photos albums quickly and show when they load ([#120](https://github.com/alimek/magpiecut/issues/120)) ([bb77498](https://github.com/alimek/magpiecut/commit/bb77498a5c9da073c85bf92687605b50e3871383)), refs [#102](https://github.com/alimek/magpiecut/issues/102)
+
 ## [0.2.0](https://github.com/alimek/magpiecut/compare/v0.1.2...v0.2.0) (2026-12-29)
 
 
