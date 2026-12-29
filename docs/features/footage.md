@@ -15,14 +15,18 @@ The user picks albums or single items from Apple Photos and adds files from disk
 
 ## Shared library
 
-Built in the desktop process. The [library screens](../design/README.md) come in [#102](https://github.com/alimek/magpiecut/issues/102). Picking footage for one film still grants access for that film only.
+On first start, **Library** asks what the AI may use in films. A saved film still opens on its last version. Picking footage on the Film tab grants access for that film only.
+
+- Choose whole albums in the Photos picker. The small pictures preview an album. Clicking one selects or clears that entire album. **Whole library** includes everything Photos shares with MagpieCut. Switching back keeps the chosen albums.
+- Add folders or files from disk. Check the counts and previews, choose the model and sampling rate, then confirm **Describe**. **Add source** returns to the source list. Later additions use the current queue settings.
+- Select a source in the sidebar to browse just its items. **Everything** counts each file once. Filter by media type or queue status. The arrow keys move between items. Command-F focuses search and Escape closes the details or clears the search.
 
 - A source can be an album, all of Photos, a folder including subfolders, or a single file. The native file picker chooses disk paths. The library checks for changes on launch, on focus and after a notification from Photos or the file system.
 - A folder scan skips hidden files, packages, symbolic links and iCloud Drive placeholders. Download a placeholder in Finder to include it. A changed disk file gets a new identity using the same rules as saved films.
 - An item in two sources counts once. When its last source goes away, the item leaves search and the background queue. The original, existing films and saved descriptions stay intact. Choosing the item again brings its notes back. Removing an item’s last source stops a run that includes it. Other unfinished items return to the queue.
 - A source that cannot be read is marked unavailable. Its items return on a successful scan. Photos access is never requested by a scan.
 
-The window can subscribe to `onLibraryChanged` to refresh its visible page when sources, progress or saved descriptions change. Updates arrive at most four times a second.
+The [Library screen](../../apps/desktop/src/renderer/screens/library/library-screen.tsx) reads counts and pages from SQLite. It draws the rows near the window and refreshes the visible page at most four times a second as the queue changes.
 
 See [describing and searching the library](descriptions.md#shared-library) for download approval and the queue.
 

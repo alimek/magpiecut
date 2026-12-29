@@ -9,15 +9,27 @@ export interface TimedMomentProps {
   readonly meta: string;
   readonly tone: MomentTone;
   readonly onClick: () => void;
+  readonly disabled?: boolean;
+  readonly current?: boolean;
 }
 
-export function TimedMoment({ time, label, meta, tone, onClick }: TimedMomentProps) {
+export function TimedMoment({
+  time,
+  label,
+  meta,
+  tone,
+  onClick,
+  disabled = false,
+  current = false,
+}: TimedMomentProps) {
   return (
     <Button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-current={current || undefined}
       className={cx(
-        "flex w-full cursor-pointer items-start gap-2 rounded-sm px-2.5 py-2 text-left text-xs wrap-anywhere text-secondary hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        "flex w-full cursor-pointer items-start gap-2 rounded-sm px-2.5 py-2 text-left text-xs wrap-anywhere text-secondary hover:not-disabled:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default",
         tone === "positive" && "bg-control",
       )}
     >

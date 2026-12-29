@@ -66,6 +66,7 @@ import type { ExportInfoState } from "./screens/export-dialog.tsx";
 import { ExportedDialog } from "./screens/exported-dialog.tsx";
 import { FootageScreen } from "./screens/footage-screen.tsx";
 import { jobLabel } from "./rules/job-label.ts";
+import { LibraryScreen } from "./screens/library/library-screen.tsx";
 import { NewFilmScreen } from "./screens/new-film-screen.tsx";
 import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
@@ -134,7 +135,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const t = useMemo(() => getMessages(language), [language]);
   const toaster = useMemo(() => createToastController(), []);
 
-  const [activeTab, setActiveTab] = useState<ScreenTab>("film");
+  const [activeTab, setActiveTab] = useState<ScreenTab>("library");
   // Kept here, because the edit screen goes away when another tab opens.
   const [editTab, setEditTab] = useState<LeftTab>("script");
   // The lines that limit the film stay marked until the user leaves them.
@@ -147,6 +148,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [exportInfoState, setExportInfoState] = useState<ExportInfoState | null>(null);
   const exportLookupSeqRef = useRef(0);
   const [descriptionQuality, setDescriptionQuality] = useState<DescriptionQuality>("automatic");
+  const libraryMainRef = useRef<HTMLElement | null>(null);
   const filmMainRef = useRef<HTMLElement | null>(null);
   const footageMainRef = useRef<HTMLElement | null>(null);
   const pickerReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -172,7 +174,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     }
     shouldFocusTabRef.current = false;
     const frame = requestAnimationFrame(() => {
-      if (activeTab === "film") {
+      if (activeTab === "library") {
+        libraryMainRef.current?.focus();
+      } else if (activeTab === "film") {
         filmMainRef.current?.focus();
       } else if (activeTab === "footage") {
         footageMainRef.current?.focus();
@@ -1134,7 +1138,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             />
           )
         }
-        filmTitle={proj.filmName || proj.activeProject?.name || t.app.name}
+        filmTitle={
+          activeTab === "library"
+            ? t.app.name
+            : proj.filmName || proj.activeProject?.name || t.app.name
+        }
         activeTab={exportDialogOpen || jobs.exportedResult ? "export" : activeTab}
         canOpenFootage={proj.selectedAssets.length > 0 || proj.activeProject !== null}
         canOpenEdit={canOpenExport}
@@ -1151,7 +1159,32 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         t={t}
       />
 
-      {activeTab === "film" ? (
+      {activeTab === "library" ? (
+        <LibraryScreen
+          api={api}
+          mainRef={libraryMainRef}
+          t={t}
+          language={language}
+          tools={tools}
+          toolsLoaded={toolsLoaded}
+          onToolsChange={setTools}
+          onError={showError}
+          onOpenSettings={openSettings}
+          updateNotice={updateNoticeNode}
+          onOpenToolGuide={(id) => void handleOpenToolGuide(id)}
+          photosAccess={photosAccess}
+          onPhotosAccessChange={setPhotosAccess}
+          onOpenPhotosSettings={() => void handleOpenPhotosSettings()}
+          onUse={(item, description) => {
+            if (description) {
+              proj.mergeDescription(description);
+            }
+            void proj
+              .restoreAssets([{ item, index: proj.selectedAssets.length }])
+              .then(() => switchTab("film"));
+          }}
+        />
+      ) : activeTab === "film" ? (
         <NewFilmScreen
           projects={proj.projects}
           activeProjectId={proj.activeProjectId}

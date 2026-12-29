@@ -522,5 +522,10 @@ export function films(
     }
     return url(actual);
   });
-  return { folders, preview, soundLevels, run, prepare, recording };
+  const libraryVideo = (asset: MediaAsset) => {
+    const playback = asset.kind === "livePhoto" ? movingId(asset.id) : asset.id;
+    const result = playable(asset, new Set([playback]));
+    return result.missing ? undefined : result.shown[0]?.src;
+  };
+  return { libraryVideo, folders, preview, soundLevels, run, prepare, recording };
 }

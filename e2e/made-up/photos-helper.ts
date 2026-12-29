@@ -2,7 +2,7 @@
  * Stands in for `magpie-photos`, which exists only on macOS and would open Apple Photos. It knows
  * the made-up footage only, and answers with the same messages.
  */
-import { copyFileSync } from "node:fs";
+import { copyFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { picture, stillOf } from "./stills.ts";
@@ -30,6 +30,9 @@ const answer = (message: object) => {
 
 if (command === "access") {
   answer({ access: "notDetermined", type: "access" });
+} else if (command === "files") {
+  const info = statSync(file, { bigint: true });
+  answer({ type: "file", path: file, stamp: [info.size, info.mtimeNs / 1_000_000_000n].join(":") });
 } else if (command === "inspect") {
   for (const path of values.path) {
     answer(

@@ -2,7 +2,7 @@ import { IconButton, SettingsIcon, Tabs } from "@magpiecut/ui";
 import type { TabItem } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
 
-export type ScreenTab = "film" | "footage" | "edit" | "export";
+export type ScreenTab = "library" | "film" | "footage" | "edit" | "export";
 
 export interface TopBarProps {
   readonly status?: React.ReactNode;
@@ -28,6 +28,7 @@ export function TopBar({
   t,
 }: TopBarProps) {
   const navItems: ReadonlyArray<TabItem> = [
+    { value: "library", label: t.app.nav.library },
     { value: "film", label: t.app.nav.film },
     { value: "footage", label: t.app.nav.footage, disabled: !canOpenFootage },
     { value: "edit", label: t.app.nav.edit, disabled: !canOpenEdit },
@@ -49,7 +50,13 @@ export function TopBar({
           items={navItems}
           value={activeTab}
           onValueChange={(value, reason) => {
-            if (value === "film" || value === "footage" || value === "edit" || value === "export") {
+            if (
+              value === "library" ||
+              value === "film" ||
+              value === "footage" ||
+              value === "edit" ||
+              value === "export"
+            ) {
               onSelectTab(value, reason);
             }
           }}

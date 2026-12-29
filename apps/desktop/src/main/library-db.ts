@@ -14,6 +14,7 @@ import {
   PhotosSource,
 } from "@magpiecut/core";
 import type {
+  DescriptionQuality,
   DescribedItem,
   DescribingState,
   LibraryPage,
@@ -47,6 +48,8 @@ const schema = `
     item TEXT REFERENCES items(id), PRIMARY KEY(source,item)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS byItem ON members(item);
+  CREATE TEMP TABLE offered(id TEXT PRIMARY KEY) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS refresh(id TEXT PRIMARY KEY) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS descriptions(
     id TEXT PRIMARY KEY, document TEXT NOT NULL, version INTEGER NOT NULL, quality TEXT NOT NULL
   );
@@ -245,6 +248,7 @@ function libraryDatabase(db: DatabaseSync) {
       index.run(lastInsertRowid, context + " " + fold(moment.summary));
     }
     completed.run(id);
+    prepareWrite("DELETE FROM refresh WHERE id=?").run(id);
   }
 
   const saveItem = prepareWrite(`INSERT INTO items
@@ -283,6 +287,11 @@ function libraryDatabase(db: DatabaseSync) {
   const forgetApprovals = prepareWrite(
     "UPDATE items SET approved=0, failed=0 WHERE (approved OR failed) AND NOT EXISTS (SELECT 1 FROM members WHERE item=items.id)",
   );
+  function forgetRemoved() {
+    forgetApprovals.run();
+    db.exec("DELETE FROM refresh WHERE NOT EXISTS (SELECT 1 FROM members WHERE item=refresh.id)");
+    db.exec("DELETE FROM offered WHERE NOT EXISTS (SELECT 1 FROM members WHERE item=offered.id)");
+  }
   function reconcile(
     id: string,
     items: ReadonlyArray<{ asset: MediaAsset; stamp: string | null }>,
@@ -308,8 +317,15 @@ function libraryDatabase(db: DatabaseSync) {
       for (const item of old) {
         unlink.run(id, item);
       }
-      forgetApprovals.run();
+      forgetRemoved();
     });
+  }
+  function countMatches(query: LibraryQuery) {
+    const { sql, args } = matches(query);
+    const row = db
+      .prepare(`SELECT count(*) AS moments,count(distinct m.item) AS files ${sql}`)
+      .get(...args);
+    return { moments: Number(row?.["moments"]), files: Number(row?.["files"]) };
   }
   const fields =
     "m.item,m.startMs,coalesce(m.endMs,i.duration) AS endMs,m.kind,m.quality,m.summary";
@@ -411,7 +427,9 @@ function libraryDatabase(db: DatabaseSync) {
   function sources() {
     return db
       .prepare(
-        `SELECT *, (SELECT count(*) FROM members WHERE source=sources.id) AS count FROM sources`,
+        `SELECT s.*, count(m.item) AS count, coalesce(sum(i.cloud),0) AS cloud
+        FROM sources s LEFT JOIN members m ON m.source=s.id LEFT JOIN items i ON i.id=m.item
+        GROUP BY s.id ORDER BY s.rowid`,
       )
       .all()
       .map((row) => {
@@ -419,6 +437,11 @@ function libraryDatabase(db: DatabaseSync) {
         const info = S.decodeUnknownSync(LibrarySource)({
           ...row,
           kind: source._tag,
+          ...(source._tag === "Album" && { albumId: source.albumId }),
+          covers: db
+            .prepare("SELECT item FROM members WHERE source=? LIMIT 3")
+            .all(row["id"] ?? null)
+            .map((cover) => cover["item"]),
           unavailable: !!row["unavailable"],
         });
         return { source, info };
@@ -429,21 +452,24 @@ function libraryDatabase(db: DatabaseSync) {
     return { options: decodeOptions(row?.["options"]), paused: decodePause(row?.["paused"]) };
   }
   // An interrupted item is still waiting. Saving its note and completing it are one commit.
-  const queue = `SELECT i.*,CASE
-    WHEN d.version>? OR (d.version=? AND
-      CASE ? WHEN 'high' THEN d.quality='high' WHEN 'automatic' THEN d.quality<>'quick' ELSE 1 END)
+  const queue = `SELECT i.*,d.id AS described,CASE
+    WHEN i.id NOT IN (SELECT id FROM refresh) AND (d.version>? OR (d.version=? AND
+      CASE ? WHEN 'high' THEN d.quality='high' WHEN 'automatic' THEN d.quality<>'quick' ELSE 1 END))
       THEN 'done'
     WHEN i.failed THEN 'failed'
     WHEN i.cloud AND NOT i.approved THEN 'cloud'
     ELSE 'waiting' END AS status FROM active i LEFT JOIN descriptions d ON i.id=d.id`;
-  const parameters = () => [
+  const parameters = (quality?: DescriptionQuality) => [
     DESCRIPTION_PROMPT_VERSION,
     DESCRIPTION_PROMPT_VERSION,
-    settings().options?.quality ?? "automatic",
+    quality ?? settings().options?.quality ?? "automatic",
   ];
   function list(page: LibraryPage) {
     return db
-      .prepare(`SELECT asset,status FROM (${queue}) WHERE 1
+      .prepare(`SELECT asset,status,
+      (SELECT json_extract(document,'$.summary') FROM descriptions WHERE id=q.id) AS summary
+      FROM (${queue}) q WHERE 1
+      ${page.media ? (page.media === "video" ? "AND mediaKind='video'" : "AND mediaKind<>'video'") : ""}
       ${page.sourceId === undefined ? "" : `AND id IN (${activeSource})`}
       ${page.afterId === undefined ? "" : "AND id>?"}
       ${page.status ? "AND status=?" : ""} ORDER BY id LIMIT ? OFFSET ?`)
@@ -455,21 +481,67 @@ function libraryDatabase(db: DatabaseSync) {
         page.limit ?? 50,
         page.offset ?? 0,
       )
-      .map((row) => decodeEntry({ item: visible(row["asset"]), status: row["status"] }));
+      .map((row) =>
+        decodeEntry({
+          item: visible(row["asset"]),
+          status: row["status"],
+          ...(row["summary"] !== null && { summary: row["summary"] }),
+        }),
+      );
+  }
+  function counts({ sourceId, quality }: { sourceId?: string; quality?: DescriptionQuality } = {}) {
+    const totals = { done: 0, waiting: 0, cloud: 0, failed: 0, videos: 0, fromPhotos: 0, renew: 0 };
+    for (const row of db
+      .prepare(`SELECT status,count(*) AS n,sum(mediaKind='video') AS videos,
+        sum(stamp IS NULL) AS photos,count(described) AS notes FROM (${queue})
+        ${sourceId === undefined ? "" : `WHERE id IN (${activeSource})`} GROUP BY status`)
+      .all(...parameters(quality), ...(sourceId === undefined ? [] : [sourceId]))) {
+      const status = S.decodeUnknownSync(LibraryEntry.fields.status)(row["status"]);
+      totals[status] = Number(row["n"]);
+      totals.videos += Number(row["videos"]);
+      totals.fromPhotos += Number(row["photos"]);
+      if (status !== "done") {
+        totals.renew += Number(row["notes"]);
+      }
+    }
+    return totals;
+  }
+  // The dialog names one exact set. A rescan during confirmation cannot add to it.
+  let offer: string | undefined;
+  function offerDownloads(quality: DescriptionQuality) {
+    db.exec("DELETE FROM offered");
+    const result = prepareWrite(
+      `INSERT INTO offered SELECT id FROM (${queue}) WHERE status='cloud'`,
+    ).run(...parameters(quality));
+    offer = randomUUID();
+    return { token: offer, count: Number(result.changes) };
+  }
+  function acceptDownloads(token: string) {
+    if (token !== offer) {
+      throw new Error("Expired download offer");
+    }
+    offer = undefined;
+    prepareWrite(`UPDATE items SET approved=1 WHERE id IN (SELECT id FROM offered)
+      AND id IN (SELECT id FROM (${queue}) WHERE status='cloud')`).run(...parameters());
   }
   function state(
     current: ReadonlyArray<AssetId>,
     progress: DescribingState["progress"] = {},
+    scanning = false,
   ): DescribingState {
-    const counts = { done: 0, waiting: 0, cloud: 0, failed: 0 };
-    for (const row of db
-      .prepare(`SELECT status,count(*) AS n FROM (${queue}) GROUP BY status`)
-      .all(...parameters())) {
-      counts[S.decodeUnknownSync(LibraryEntry.fields.status)(row["status"])] = Number(row["n"]);
-    }
-    return { ...settings(), current, progress, ...counts };
+    return { ...settings(), current, progress, scanning, ...counts() };
   }
   return {
+    counts,
+    countMatches,
+    offerDownloads,
+    acceptDownloads,
+    describeAgain: (id: AssetId) => {
+      prepareWrite(
+        "INSERT OR IGNORE INTO refresh SELECT id FROM active JOIN descriptions USING(id) WHERE id=?",
+      ).run(id);
+    },
+    refreshing: (id: AssetId) => !!db.prepare("SELECT 1 FROM refresh WHERE id=?").get(id),
     close: () => db.close(),
     description,
     stored,
@@ -522,7 +594,10 @@ function libraryDatabase(db: DatabaseSync) {
     remove: (id: string) =>
       transaction(() => {
         prepareWrite("DELETE FROM sources WHERE id=?").run(id);
-        forgetApprovals.run();
+        db.exec(
+          "UPDATE settings SET paused='paused',options=NULL WHERE NOT EXISTS (SELECT 1 FROM sources)",
+        );
+        forgetRemoved();
       }),
     approve: (ids: ReadonlyArray<AssetId>) =>
       transaction(() => {

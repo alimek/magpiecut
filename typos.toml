@@ -6,6 +6,10 @@ extend-exclude = [
   "apps/desktop/src/renderer/i18n/pl.ts",
 ]
 
+[default]
+# Some files hold English and Polish side by side. A line with a Polish letter is Polish.
+extend-ignore-re = ["(?m)^.*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ].*$"]
+
 [default.extend-words]
 seeked = "seeked"
 # Audio file extension for Core Audio Format.

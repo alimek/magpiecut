@@ -308,6 +308,17 @@ export async function desktop(
         }
       }),
     removeSource: shared.remove,
+    libraryCounts: (scope) => database(() => db.counts(scope)),
+    countMatches: (query) => database(() => db.countMatches(query)),
+    libraryVideo: (id) =>
+      Effect.gen(function* () {
+        const [asset] = yield* source.get([id]);
+        const url = asset && asset.kind !== "photo" && film.libraryVideo(asset);
+        return url || (yield* Effect.fail("MediaGone" as const));
+      }),
+    offerDownloads: (quality) => database(() => db.offerDownloads(quality)),
+    acceptDownloads: shared.acceptDownloads,
+    describeAgain: shared.describeAgain,
     listLibrary: (page) => database(() => db.list(page)),
     search: (query) => database(() => db.search(query)),
     read: (ids) => database(() => db.read(ids)),

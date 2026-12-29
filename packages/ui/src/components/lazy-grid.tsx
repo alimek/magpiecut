@@ -1,3 +1,6 @@
+import { createGridFocus, definePrimitive } from "@ui-sdk/core";
+import type { GridCell } from "@ui-sdk/core";
+import { createParts } from "@ui-sdk/react/primitive";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cx } from "../internal/cx.ts";
@@ -12,16 +15,69 @@ export interface LazyGridProps<Item> {
   readonly className: string;
 }
 
+interface PagedGridProps {
+  readonly count: number;
+  readonly ariaLabel: string;
+  readonly className: string;
+  readonly onRangeChange: (first: number, last: number) => void;
+  readonly onSelect: (index: number) => void;
+  readonly children: (index: number) => ReactNode;
+}
+
+interface GridOptions {
+  columns: number;
+  count: number;
+  reveal: (index: number) => void;
+}
+const gridFocus = definePrimitive({
+  name: "paged-grid",
+  options: { columns: "number", count: "number", reveal: "callback" },
+  state: (_options: GridOptions): { active: GridCell | null } => ({ active: null }),
+  api: (context) => {
+    const index = ({ row, col }: GridCell) => row * context.options().columns + col;
+    return {
+      grid: createGridFocus(context, {
+        key: "active",
+        rows: () => Math.ceil(context.options().count / context.options().columns),
+        cols: () => context.options().columns,
+        disabled: (cell) => index(cell) >= context.options().count,
+        reveal: (cell) => context.options().reveal(index(cell)),
+      }),
+    };
+  },
+  slots: (slot) => ({
+    root: slot({ attrs: () => ({}) }),
+    cell: slot<{ value: string; row: number; col: number }>({
+      props: { value: "string", row: "number", col: "number" },
+      focus: "roving",
+      attrs: (state, { api, props }) => ({ tabindex: api.grid.tabIndex(state, props) }),
+      on: {
+        keydown: (event, { api }) => api.grid.keydown(event),
+        pointerdown: (event, { api, props }) =>
+          api.grid.focus(props, { reason: "item-press", event }),
+      },
+      bind: (el, { api, props }) => api.grid.bind(el, props),
+    }),
+  }),
+});
+const Grid = createParts(gridFocus, { cell: "button" });
+
 /**
  * A list or grid of any length that only draws the rows near the window. Works inside any
  * scrolling element. The next row is always there, so Tab and VoiceOver reach every item in order.
  */
-export function LazyGrid<Item extends { readonly id: string }>({
-  items,
-  children,
-  ariaLabel,
-  className,
-}: LazyGridProps<Item>) {
+export function LazyGrid<Item extends { readonly id: string }>(
+  props: LazyGridProps<Item>,
+): ReactNode;
+export function LazyGrid(props: PagedGridProps): ReactNode;
+export function LazyGrid<Item extends { readonly id: string }>(
+  props: LazyGridProps<Item> | PagedGridProps,
+) {
+  const { ariaLabel, className } = props;
+  const paged = "count" in props;
+  const count = paged ? props.count : props.items.length;
+  const onRangeChange = paged ? props.onRangeChange : undefined;
+  const [active, setActive] = useState(0);
   const gridRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ columns: 1, firstRow: 0, lastRow: 0, rowHeight: 0, gap: 0 });
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -74,9 +130,17 @@ export function LazyGrid<Item extends { readonly id: string }>({
   }, []);
 
   const { columns, firstRow, lastRow, rowHeight, gap } = view;
-  const rows = Math.ceil(items.length / columns);
-  const focused = focusedId === null ? -1 : items.findIndex(({ id }) => id === focusedId);
-  return (
+  const rows = Math.ceil(count / columns);
+  const focused = paged
+    ? Math.min(active, count - 1)
+    : focusedId === null
+      ? -1
+      : props.items.findIndex(({ id }) => id === focusedId);
+  const inView = itemsToDraw(count, columns, firstRow, lastRow, -1);
+  const start = inView[0] ?? 0;
+  const end = inView.at(-1) ?? start;
+  useLayoutEffect(() => onRangeChange?.(start, end), [start, end, onRangeChange]);
+  const list = (
     <ul
       ref={gridRef}
       aria-label={ariaLabel}
@@ -92,29 +156,49 @@ export function LazyGrid<Item extends { readonly id: string }>({
       }
       onBlur={(event) => {
         // On the way to a neighbour the focused item is still needed: it keeps that one drawn.
-        if (!event.currentTarget.contains(event.relatedTarget)) {
+        if (!paged && !event.currentTarget.contains(event.relatedTarget)) {
           setFocusedId(null);
         }
       }}
     >
-      {itemsToDraw(items.length, columns, firstRow, lastRow, focused).map((index) => {
-        const item = items[index];
-        return item ? (
+      {itemsToDraw(count, columns, firstRow, lastRow, focused).map((index) => {
+        const item = paged ? undefined : props.items[index];
+        return (
           <li
-            key={item.id}
+            key={item?.id ?? index}
             aria-posinset={index + 1}
-            aria-setsize={items.length}
+            aria-setsize={count}
             className="min-w-0"
             style={{
               gridColumnStart: (index % columns) + 1,
               gridRowStart: Math.floor(index / columns) + 1,
             }}
-            onFocus={() => setFocusedId(item.id)}
+            onFocus={() => (item ? setFocusedId(item.id) : setActive(index))}
           >
-            {children(item)}
+            {paged ? (
+              <Grid.Cell
+                type="button"
+                value={String(index)}
+                row={Math.floor(index / columns)}
+                col={index % columns}
+                onClick={() => props.onSelect(index)}
+                className="block w-full cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {props.children(index)}
+              </Grid.Cell>
+            ) : (
+              item && props.children(item)
+            )}
           </li>
-        ) : null;
+        );
       })}
     </ul>
+  );
+  return paged ? (
+    <Grid.Root columns={columns} count={count} reveal={setActive}>
+      {list}
+    </Grid.Root>
+  ) : (
+    list
   );
 }
