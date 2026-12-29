@@ -109,6 +109,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [activeTab, setActiveTab] = useState<ScreenTab>("film");
   // Kept here, because the edit screen goes away when another tab opens.
   const [editTab, setEditTab] = useState<LeftTab>("script");
+  // The lines that limit the film stay marked until the user leaves them.
+  const [limitsShownFrom, setLimitsShownFrom] = useState<ClipId | null>(null);
   const [voiceDrafts, setVoiceDrafts] = useState<VoiceDrafts>(() => new Map());
   const [filmUnsaved, setFilmUnsaved] = useState(false);
   const [pickPhotosOpen, setPickPhotosOpen] = useState(false);
@@ -411,9 +413,24 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       return;
     }
     setActiveTab("edit");
+    setLimitsShownFrom(null);
     setExportOpen(true);
     await fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
   }, [proj.activeProject, edit.activeCut, fetchExportInfo]);
+
+  const closeExport = () => {
+    exportLookupSeqRef.current += 1;
+    setExportOpen(false);
+    setExportInfoState(null);
+    jobs.clearExportedResult();
+  };
+
+  const showLimitingLines = (first: ClipId) => {
+    closeExport();
+    setActiveTab("edit");
+    setEditTab("audio");
+    setLimitsShownFrom(first);
+  };
 
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
   const handleMenuAction = useEffectEvent((action: MenuAction) => {
@@ -762,6 +779,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             void openExportDialog();
           } else {
             setActiveTab(tab);
+            setLimitsShownFrom(null);
           }
         }}
         onOpenSettings={openSettings}
@@ -845,8 +863,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           assets={proj.selectedAssets}
           changesByCutId={jobs.changesByCutId}
           leftTab={editTab}
-          onLeftTabChange={setEditTab}
+          onLeftTabChange={(tab) => {
+            setEditTab(tab);
+            setLimitsShownFrom(null);
+          }}
           narration={narration}
+          limitsShownFrom={limitsShownFrom}
           voices={edit.voices}
           onlyBasicVoices={edit.onlyBasicVoices}
           selectedVoiceId={edit.selectedVoiceId}
@@ -924,13 +946,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       {proj.activeProject && edit.activeCut && activeCutContents ? (
         <LiveExportDialog
           open={exportDialogOpen}
-          onOpenChange={(next) => {
-            setExportOpen(next);
-            if (!next) {
-              exportLookupSeqRef.current += 1;
-              setExportInfoState(null);
-            }
-          }}
+          onOpenChange={(next) => (next ? setExportOpen(true) : closeExport())}
           projectId={proj.activeProject.id}
           filmName={proj.activeProject.name}
           version={edit.activeCut.version}
@@ -952,6 +968,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           }}
           onCancelJob={() => void jobs.cancelJob()}
           onCopy={copyText}
+          onShowLines={showLimitingLines}
+          returnsFocus={limitsShownFrom === null}
           t={t}
         />
       ) : null}
@@ -961,8 +979,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           open
           onOpenChange={(open) => {
             if (!open) {
-              setExportOpen(false);
-              jobs.clearExportedResult();
+              closeExport();
             }
           }}
           folderPath={jobs.exportedResult.folderPath}
@@ -974,6 +991,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           folderId={jobs.exportedResult.folderId}
           use={jobs.exportedResult.use}
           onCopy={copyText}
+          onShowLines={showLimitingLines}
+          returnsFocus={limitsShownFrom === null}
           onShowInFinder={(folderId) => void api.showInFinder(folderId)}
           t={t}
         />

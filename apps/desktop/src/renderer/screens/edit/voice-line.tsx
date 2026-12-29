@@ -26,7 +26,7 @@ import { formatElapsedSeconds, formatFramesShort } from "../../rules/edit-rules.
 import type { CutVoiceProblem } from "../../rules/edit-rules.ts";
 
 /** What the user can do with one line. */
-export interface VoiceLineActions {
+interface VoiceLineActions {
   readonly onTextChange: (text: string) => void;
   readonly onApply: () => void;
   readonly onListen: () => void;
@@ -53,6 +53,8 @@ export interface VoiceLineCardProps {
   readonly problem: CutVoiceProblem | undefined;
   /** What this line keeps the whole film from. */
   readonly limit: "private" | "nonCommercial" | null;
+  /** The user was brought to this line, so it scrolls into view with focus. */
+  readonly takesFocus: boolean;
   readonly step: OwnVoiceStep | null;
   readonly listening: boolean;
   /** Another line is being recorded, or its recording isn't saved yet. */
@@ -149,7 +151,7 @@ function VoiceLineSource({
   busyReason,
   actions,
   t,
-}: Omit<VoiceLineCardProps, "number" | "fps" | "draft" | "problem" | "limit">) {
+}: Omit<VoiceLineCardProps, "number" | "fps" | "draft" | "problem" | "limit" | "takesFocus">) {
   const text = t.edit.voiceLine;
   switch (step?._tag) {
     case "AskingMicrophone":
@@ -288,12 +290,13 @@ function VoiceLineSource({
 
 /** One line of the voice-over: what it says, who speaks it, and what is wrong with it. */
 export function VoiceLineCard(props: VoiceLineCardProps) {
-  const { number, line, fps, draft, problem, limit, step, busyReason, actions, t } = props;
+  const { number, line, fps, draft, problem, limit, takesFocus, step, busyReason, actions, t } =
+    props;
   const text = t.edit.voiceLine;
   const labelId = useId();
   const card = useRef<HTMLDivElement>(null);
+  const source = useRef<HTMLDivElement>(null);
   const time = formatFramesShort(line.startFrame, fps);
-  const end = formatFramesShort(line.startFrame + line.durationFrames, fps);
   const recording = step?._tag === "Recording";
 
   // The button that was pressed is gone in the next step. Focus moves to what comes next, so the
@@ -306,10 +309,16 @@ export function VoiceLineCard(props: VoiceLineCardProps) {
     }
     shownStep.current = stepTag;
     const focused = document.activeElement;
-    if (focused === null || focused === document.body) {
-      (card.current?.querySelector("button") ?? card.current)?.focus();
+    if (focused === null || focused === document.body || focused === card.current) {
+      (source.current?.querySelector("button") ?? card.current)?.focus();
     }
   }, [stepTag]);
+
+  useEffect(() => {
+    if (takesFocus) {
+      card.current?.focus();
+    }
+  }, [takesFocus]);
 
   return (
     <div
@@ -317,16 +326,14 @@ export function VoiceLineCard(props: VoiceLineCardProps) {
       role="group"
       tabIndex={-1}
       aria-labelledby={labelId}
-      className={`flex flex-col gap-1.5 rounded-md border bg-card p-2 outline-none ${
+      className={`flex flex-col gap-1.5 rounded-md border bg-card p-2 outline-none focus-visible:outline-2 focus-visible:outline-focus ${
         recording ? "border-danger" : problem ? "border-warning" : "border-border-subtle"
       }`}
     >
       <div className="flex min-h-badge-sm flex-wrap items-center gap-x-2 gap-y-1">
         <span id={labelId} className="flex items-center gap-2">
           <span className="text-xs font-medium text-secondary">{text.lineLabel(number)}</span>
-          <span className="font-mono text-xs text-muted tabular-nums">
-            {time}–{end}
-          </span>
+          <span className="font-mono text-xs text-muted tabular-nums">{time}</span>
         </span>
         <span className="flex-1" />
         {draft !== undefined ? <Badge tone="accent">{text.changed}</Badge> : null}
@@ -380,7 +387,9 @@ export function VoiceLineCard(props: VoiceLineCardProps) {
         </form>
       )}
 
-      <VoiceLineSource {...props} />
+      <div ref={source}>
+        <VoiceLineSource {...props} />
+      </div>
 
       {step?._tag === "Rejected" ? (
         <Warning>{text.rejected(step.reason)}</Warning>

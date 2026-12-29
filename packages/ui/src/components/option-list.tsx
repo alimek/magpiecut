@@ -1,4 +1,5 @@
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { CheckIcon } from "../icons.tsx";
 
@@ -18,8 +19,14 @@ export interface OptionListProps {
 
 /** One choice from a list whose options need more than a word, for a dialog. */
 export function OptionList({ options, value, onValueChange, ariaLabel }: OptionListProps) {
+  const list = useRef<HTMLDivElement>(null);
+  // A long list opens at the choice in use.
+  useEffect(() => {
+    list.current?.querySelector("[data-checked]")?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
     <RadioGroup
+      ref={list}
       aria-label={ariaLabel}
       value={value}
       onValueChange={(next) => {

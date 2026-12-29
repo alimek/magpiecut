@@ -3,6 +3,7 @@ import type { Messages } from "./types.ts";
 
 const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 const joinEn = new Intl.ListFormat("en");
+const regionsEn = new Intl.DisplayNames("en", { type: "region" });
 
 export const en: Messages = {
   app: {
@@ -499,13 +500,14 @@ export const en: Messages = {
             return "This recording can't be used.";
         }
       },
-      cutOff: (seconds) => `The end of the film cuts off ${seconds} s`,
+      cutOff: (seconds) => `The end of the film cuts off ${seconds}\u{A0}s`,
       leftOut: "Starts after the end of the film",
     },
     voiceDialog: {
       title: "Choose a voice",
       description: "Lines you recorded yourself stay as they are.",
       useVoice: "Use this voice",
+      region: (code) => regionsEn.of(code) ?? code,
     },
     framing: {
       sectionLabel: (shot) => `Selected shot: ${shot}`,
@@ -621,6 +623,7 @@ export const en: Messages = {
       }
       return sentences.join(" ");
     },
+    showLines: (count) => pluralEn(count, "Show the line", "Show the lines"),
     creditLabel: "Put this next to the film when you publish it",
   },
   exportedDialog: {

@@ -404,6 +404,8 @@ export interface Messages {
       readonly title: string;
       readonly description: string;
       readonly useVoice: string;
+      /** Name of a region from its code, such as `GB`. */
+      readonly region: (code: string) => string;
     };
     readonly framing: {
       readonly sectionLabel: (shot: string) => string;
@@ -444,6 +446,7 @@ export interface Messages {
   readonly filmUse: {
     readonly title: Record<FilmLimit["allows"], string>;
     readonly reason: (limit: FilmLimit) => string;
+    readonly showLines: (count: number) => string;
     readonly creditLabel: string;
   };
   readonly exportedDialog: {

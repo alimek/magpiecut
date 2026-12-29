@@ -310,11 +310,21 @@ export function describeCutContents(cut: Cut): CutContents {
   return { hasVoice, hasMusic, hasTitles, hasGraphics, hasUnrecordedScript };
 }
 
+/** The region code of a language tag, such as `GB`. The tags come from macOS, so any text is safe. */
+export function findRegion(languageTag: string): string | null {
+  try {
+    return new Intl.Locale(languageTag).region ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** What keeps a film from being published, or from earning money. */
 export interface FilmLimit {
   readonly allows: Exclude<FilmUse["allows"], "anything">;
   /** Places on the list of lines, from 1. Only the lines as strict as the whole film. */
   readonly lines: ReadonlyArray<number>;
+  readonly lineIds: ReadonlyArray<ClipId>;
   readonly everyLine: boolean;
   readonly macOSVoice: boolean;
   /** Names of the pictures as strict as the whole film. */
@@ -332,11 +342,14 @@ export function findFilmLimit(
   const script = cut.voiceScript ?? [];
   const terms = new Map(script.map(({ id, recording }) => [id, recording?.use]));
   const order = (cut.voiceScript ?? cut.voice).map(({ id }) => id);
-  const lineIds = limitedLineIds.filter((id) => (terms.get(id)?.allows ?? "private") === allows);
+  const lineIds = limitedLineIds
+    .filter((id) => (terms.get(id)?.allows ?? "private") === allows)
+    .toSorted((a, b) => order.indexOf(a) - order.indexOf(b));
   return {
     allows,
     everyLine: lineIds.length > 1 && lineIds.length === order.length,
-    lines: lineIds.map((id) => order.indexOf(id) + 1).toSorted((a, b) => a - b),
+    lines: lineIds.map((id) => order.indexOf(id) + 1),
+    lineIds,
     macOSVoice:
       lineIds.length > 0 &&
       lineIds.every((id) => terms.get(id)?.termsUrl === macOSVoice.use.termsUrl),

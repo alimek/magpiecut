@@ -2,6 +2,7 @@ import { Badge, Button, Dialog, OptionList, PanelNotice, ScrollArea } from "@mag
 import { useState } from "react";
 import type { VoiceOption } from "../../hooks/use-edit-session.ts";
 import type { Messages } from "../../i18n/index.ts";
+import { findRegion } from "../../rules/edit-rules.ts";
 
 export interface VoiceDialogProps {
   readonly voices: ReadonlyArray<VoiceOption>;
@@ -16,6 +17,17 @@ export function VoiceDialog({ voices, selectedVoiceId, onSelect, onClose, t }: V
   const [picked, setPicked] = useState(selectedVoiceId);
   const text = t.edit.voiceDialog;
   const names: Readonly<Record<string, string>> = { ...t.tools.names, macos: "macOS" };
+  const regions = new Map(voices.map(({ id, language }) => [id, findRegion(language)]));
+  // macOS has voices of one name for several regions. Where all speak alike, the region says nothing.
+  const manyRegions = new Set(regions.values()).size > 1;
+  const describe = ({ id, source, quality }: VoiceOption) => {
+    const region = manyRegions ? regions.get(id) : null;
+    return [
+      names[source] ?? source,
+      t.edit.audioPanel.voiceQuality[quality],
+      ...(region ? [text.region(region)] : []),
+    ].join(", ");
+  };
   const privateOnly = voices.some(
     (voice) => voice.id === picked && voice.source === "macos" && voice.use.allows === "private",
   );
@@ -56,7 +68,7 @@ export function VoiceDialog({ voices, selectedVoiceId, onSelect, onClose, t }: V
           options={voices.map((voice) => ({
             value: voice.id,
             title: voice.name,
-            subtitle: `${names[voice.source] ?? voice.source}, ${t.edit.audioPanel.voiceQuality[voice.quality]}`,
+            subtitle: describe(voice),
             ...(voice.use.allows !== "anything" && {
               trailing: <Badge>{t.edit.voiceLine.use[voice.use.allows]}</Badge>,
             }),

@@ -29,6 +29,7 @@ export interface TimelinePanelProps {
   readonly fps: number;
   readonly changedIds: CutHighlightSet;
   readonly voiceProblemIds: ReadonlySet<string>;
+  readonly limitingLineIds: ReadonlyArray<string>;
   readonly selectedClipId: string | null;
   readonly inviteToRecord: boolean;
   readonly onSelectClip: (id: string | null) => void;
@@ -48,6 +49,7 @@ export function TimelinePanel({
   fps,
   changedIds,
   voiceProblemIds,
+  limitingLineIds,
   selectedClipId,
   inviteToRecord,
   onSelectClip,
@@ -126,6 +128,7 @@ export function TimelinePanel({
         end: Math.min(totalFrames, voice.startFrame + voice.durationFrames),
         label: voice.text,
         highlighted: changedIds.clipIds.has(voice.id),
+        marked: limitingLineIds.includes(voice.id),
         warning: voiceProblemIds.has(voice.id),
         locked: true,
         ...waveform(voice),
@@ -146,7 +149,15 @@ export function TimelinePanel({
     }
 
     return list;
-  }, [cut, changedIds.clipIds, secondsPerFrame, soundLevels, totalFrames, voiceProblemIds]);
+  }, [
+    cut,
+    changedIds.clipIds,
+    limitingLineIds,
+    secondsPerFrame,
+    soundLevels,
+    totalFrames,
+    voiceProblemIds,
+  ]);
 
   const handleVideoEdit = useCallback(
     async (change: VideoEdit) => {

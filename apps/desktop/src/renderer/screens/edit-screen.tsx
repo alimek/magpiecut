@@ -1,4 +1,4 @@
-import { findVoiceProblems } from "@magpiecut/core";
+import { filmUse, findVoiceProblems } from "@magpiecut/core";
 import type {
   ClipId,
   Cut,
@@ -22,6 +22,7 @@ import {
   cutDurationFrames,
   describeCutContents,
   findCutVoiceProblems,
+  findFilmLimit,
 } from "../rules/edit-rules.ts";
 import { AudioPanel } from "./edit/audio-panel.tsx";
 import type { Narration } from "./edit/audio-panel.tsx";
@@ -44,6 +45,8 @@ export interface EditScreenProps {
   readonly leftTab: LeftTab;
   readonly onLeftTabChange: (tab: LeftTab) => void;
   readonly narration: Narration;
+  /** The first line that limited the film when the user asked to see them. Null shows none. */
+  readonly limitsShownFrom: ClipId | null;
   readonly voices: ReadonlyArray<VoiceOption>;
   readonly onlyBasicVoices: boolean;
   readonly selectedVoiceId: string;
@@ -84,6 +87,7 @@ export function EditScreen({
   leftTab,
   onLeftTabChange,
   narration,
+  limitsShownFrom,
   voices,
   onlyBasicVoices,
   selectedVoiceId,
@@ -147,6 +151,12 @@ export function EditScreen({
   const voiceProblemIds = useMemo(
     () => new Set<string>(voiceProblems.map((p) => p.lineId)),
     [voiceProblems],
+  );
+
+  const limitingLineIds = useMemo(
+    () =>
+      cut && limitsShownFrom !== null ? (findFilmLimit(cut, filmUse(cut))?.lineIds ?? []) : [],
+    [cut, limitsShownFrom],
   );
 
   if (!cut) {
@@ -226,6 +236,8 @@ export function EditScreen({
                 busyReason={busyReason}
                 narration={narration}
                 listening={listening}
+                limitingLineIds={limitingLineIds}
+                focusedLineId={limitsShownFrom}
                 onSilenceFilm={() => previewRef.current?.pause()}
                 onRecordVoiceOver={onRecordVoiceOver}
                 onPickMusic={onPickMusic}
@@ -296,6 +308,7 @@ export function EditScreen({
         fps={fps}
         changedIds={changedIds}
         voiceProblemIds={voiceProblemIds}
+        limitingLineIds={limitingLineIds}
         selectedClipId={selectedClipId}
         inviteToRecord={Boolean(cutContents?.hasUnrecordedScript) && leftTab !== "audio"}
         onSelectClip={(id) => {

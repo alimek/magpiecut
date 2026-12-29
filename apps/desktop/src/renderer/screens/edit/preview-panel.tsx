@@ -213,12 +213,15 @@ export function PreviewPanel({
         </div>
 
         <div
-          className="@container flex h-control-md min-w-xs shrink-0 items-center justify-between gap-4"
+          className="@container flex h-control-md min-w-56 shrink-0 items-center justify-between gap-4"
           style={{ width: pictureWidth }}
         >
           <div className="font-mono text-xs whitespace-nowrap text-ink tabular-nums">
             <PlayheadTime playhead={playhead} fps={fps} />
-            <span className="text-muted"> / {formatTimecodeLong(totalFrames, fps)}</span>
+            <span className="hidden text-muted @xs:inline">
+              {" "}
+              / {formatTimecodeLong(totalFrames, fps)}
+            </span>
           </div>
 
           <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import type {
+  ClipId,
   Cut,
   DesktopApi,
   DesktopError,
@@ -52,6 +53,8 @@ export interface ExportDialogProps {
   readonly onExport: (options: ExportOptions) => void;
   readonly onCancelJob: () => void;
   readonly onCopy: (text: string) => Promise<boolean>;
+  readonly onShowLines: (first: ClipId) => void;
+  readonly returnsFocus: boolean;
   readonly t: Messages;
 }
 
@@ -70,6 +73,8 @@ export function ExportDialog({
   onExport,
   onCancelJob,
   onCopy,
+  onShowLines,
+  returnsFocus,
   t,
 }: ExportDialogProps) {
   const [includeMp4, setIncludeMp4] = useState(true);
@@ -126,6 +131,7 @@ export function ExportDialog({
 
   return (
     <Dialog
+      returnsFocus={returnsFocus}
       open={open}
       onOpenChange={(next) => {
         if (!exportingJob) {
@@ -193,7 +199,15 @@ export function ExportDialog({
         />
       ) : null}
 
-      {readyInfo ? <FilmUseNotice cut={cut} use={readyInfo.use} onCopy={onCopy} t={t} /> : null}
+      {readyInfo ? (
+        <FilmUseNotice
+          cut={cut}
+          use={readyInfo.use}
+          onCopy={onCopy}
+          onShowLines={onShowLines}
+          t={t}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-2">
         {/* MP4 option */}

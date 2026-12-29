@@ -52,6 +52,8 @@ export interface TimelineClip {
   readonly label: string;
   readonly kind?: TimelineClipKind;
   readonly highlighted?: boolean;
+  /** Outlined without being selected, to point at several clips at once. */
+  readonly marked?: boolean;
   readonly warning?: boolean;
   readonly locked?: boolean;
   /** Optional normalized bar heights (0..1) for audio waveforms. */
@@ -138,6 +140,7 @@ interface InternalClip extends Span {
   readonly label: string;
   readonly kind?: TimelineClipKind;
   readonly highlighted?: boolean;
+  readonly marked?: boolean;
   readonly warning?: boolean;
   readonly locked?: boolean;
   readonly waveform?: ReadonlyArray<number>;
@@ -513,7 +516,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
         CLIP_TONE_BY_KIND[kind],
         clip.locked ? "cursor-default" : "cursor-grab",
         "data-moving:cursor-grabbing data-moving:opacity-60",
-        isSelected
+        isSelected || clip.marked
           ? "z-10 border-primary ring-1 ring-primary"
           : clip.warning
             ? "border-warning ring-1 ring-warning"
@@ -522,7 +525,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
               : "border-border hover:border-border-strong",
       )}
     >
-      {isSelected && clip.highlighted ? (
+      {(isSelected || clip.marked) && clip.highlighted ? (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-change"

@@ -2,24 +2,26 @@
 
 A film has its own sound, a voice-over and music.
 
-- **Voice-over.** A macOS voice speaks the lines of the plan into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken.
-- **The user's own voice.** Any line can get a recording made in the app, or an mp3, m4a, wav, aiff or flac file of up to 5 minutes. The app cuts the silence around the words and makes it as loud as a macOS voice.
-- **Music.** The user picks an mp3, m4a, wav, aiff or flac file. It is copied into the film's folder and placed to end with the film.
+- **Voice-over.** A macOS voice speaks the lines of the plan into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken. The list of voices says what each may be used for.
+- **The user's own voice.** Any line can get a recording made in the app, or an mp3, m4a, wav, aiff or flac file of up to 5 minutes. The app cuts the silence around the words and makes it as loud as a macOS voice. Each line can be played on its own, and its recording removed.
+- **Music.** The user picks an mp3, m4a, wav, aiff or flac file. It is copied into the film's folder and placed to end with the film. It can be removed again.
 - **Mix.** Music and the sound of the shots get quieter under the voice.
 
 ## Rules
 
 - Today everything happens on the Mac. Nothing is sent anywhere and nothing is played while recording.
 - Each change of sound makes a new version. Older versions keep their recordings.
+- Changed words are marked and kept, per film and version, until the user applies or discards them. They go along to the next version. Applying them has the same macOS voice say them. The app asks before it closes with changed words or a recording that isn't in the film yet.
+- While the microphone is on, the film and the other lines are silent. Leaving the Audio tab ends the recording and saves it.
 - When a manual edit changes the film length, the app trims or repeats the music so it still ends with the film.
 - The app says when the end of the film cuts a line off, whoever speaks it.
-- Each recording keeps what it may be used for (private, non-commercial or anything) and the credit it asks for. A film allows only what its strictest line does. The app reports this before and after an export. A recording that doesn't say is private.
+- Each recording keeps what it may be used for (private, non-commercial or anything) and the credit it asks for. A film allows only what its strictest line does. The app reports this before and after an export, and “Show the lines” opens the ones that limit the film, marked on the timeline too. A recording that doesn't say is private.
 - A new voice leaves the user's own lines alone. Changing the text of such a line, or removing its recording, lets a voice speak it.
 - macOS asks for the microphone when somebody starts recording for the first time, never earlier. The camera and every other permission are refused.
 
 ## Limits
 
-- **The user’s own voice isn’t on screen yet.** It is [drawn](../design/README.md#screens): recording, sound files, no access to the microphone and every failure. So are the limits of each voice and the question before a paid one.
+- The question before a paid voice and a level meter for the microphone are [drawn](../design/README.md#screens), not built.
 - **Films with a macOS voice are for private use.** Apple's licence allows system voices for personal, non-commercial use, so such a film may not be published. For one to publish, speak every line yourself. The user answers for the rights to a file they import.
 - **No free offline voice for publishing yet.** Piper has Polish and English voices that would do, but no official build that runs on a Mac without Python. See [AI tools](../ai-tools.md#local-speech).
 - The user is responsible for the rights to the music.

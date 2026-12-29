@@ -3,6 +3,7 @@ import type { Messages } from "./types.ts";
 
 const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short" });
 const joinPl = new Intl.ListFormat("pl");
+const regionsPl = new Intl.DisplayNames("pl", { type: "region" });
 
 export const pl: Messages = {
   app: {
@@ -501,13 +502,14 @@ export const pl: Messages = {
             return "Nie da się użyć tego nagrania.";
         }
       },
-      cutOff: (seconds) => `Koniec filmu ucina ${seconds.replace(".", ",")} s`,
+      cutOff: (seconds) => `Koniec filmu ucina ${seconds.replace(".", ",")}\u{A0}s`,
       leftOut: "Zaczyna się po końcu filmu",
     },
     voiceDialog: {
       title: "Wybierz głos",
       description: "Kwestie nagrane przez Ciebie zostają bez zmian.",
       useVoice: "Użyj tego głosu",
+      region: (code) => regionsPl.of(code) ?? code,
     },
     framing: {
       sectionLabel: (shot) => `Wybrane ujęcie: ${shot}`,
@@ -609,13 +611,13 @@ export const pl: Messages = {
         const voice = macOSVoice ? "głosem systemu macOS" : `głosem ${films}`;
         sentences.push(
           everyLine
-            ? `Wszystkie zdania są czytane ${voice}.`
+            ? `Wszystkie kwestie są czytane ${voice}.`
             : one
-              ? `Zdanie ${lines.join("")} jest czytane ${voice}.`
-              : `Zdania ${joinPl.format(lines.map(String))} są czytane ${voice}.`,
+              ? `Kwestia ${lines.join("")} jest czytana ${voice}.`
+              : `Kwestie ${joinPl.format(lines.map(String))} są czytane ${voice}.`,
         );
         if (allows === "private") {
-          sentences.push("Nagraj je własnym głosem, aby opublikować film.");
+          sentences.push(`Nagraj ${one ? "ją" : "je"} własnym głosem, aby opublikować film.`);
         }
       }
       if (pictures.length > 0) {
@@ -626,6 +628,7 @@ export const pl: Messages = {
       }
       return sentences.join(" ");
     },
+    showLines: (count) => (count === 1 ? "Pokaż kwestię" : "Pokaż kwestie"),
     creditLabel: "Podaj to obok filmu, gdy go opublikujesz",
   },
   exportedDialog: {

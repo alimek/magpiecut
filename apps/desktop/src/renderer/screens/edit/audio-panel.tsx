@@ -40,6 +40,10 @@ export interface AudioPanelProps {
   readonly busyReason: string | null;
   readonly narration: Narration;
   readonly listening: Listening;
+  /** The lines that keep the film from being published, in order. Empty unless asked for. */
+  readonly limitingLineIds: ReadonlyArray<string>;
+  /** The line the user was brought to. */
+  readonly focusedLineId: ClipId | null;
   /** The film must not play into the microphone or over a recording. */
   readonly onSilenceFilm: () => void;
   readonly onRecordVoiceOver: (
@@ -65,6 +69,8 @@ export function AudioPanel({
   busyReason,
   narration,
   listening,
+  limitingLineIds,
+  focusedLineId,
   onSilenceFilm,
   onRecordVoiceOver,
   onPickMusic,
@@ -173,7 +179,12 @@ export function AudioPanel({
                   voiceName={voices.find(({ id }) => id === line.recording?.voiceId)?.name}
                   problem={voiceProblems.find(({ lineId }) => lineId === line.id)}
                   // Next to a voice for the whole film, only a mix needs to say which lines.
-                  limit={ownLines > 0 && allows !== "anything" ? allows : null}
+                  limit={
+                    (ownLines > 0 || limitingLineIds.length > 0) && allows !== "anything"
+                      ? allows
+                      : null
+                  }
+                  takesFocus={line.id === focusedLineId}
                   step={step}
                   listening={listening.playing === line.id}
                   recordingElsewhere={!step && own.unsaved}
