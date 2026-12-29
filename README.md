@@ -29,7 +29,7 @@ What works today is in [docs/features](docs/features/README.md).
 
 ## Development
 
-You need Node 24, pnpm and Xcode. [Vite+](https://viteplus.dev) is installed with the other dependencies.
+You need Node 26 LTS, pnpm and Xcode 26 or newer. [Vite+](https://viteplus.dev) is installed with the other dependencies.
 
 ```sh
 pnpm install

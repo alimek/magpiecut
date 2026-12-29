@@ -6,7 +6,7 @@ export default {
   cache: "off",
   // A test that passes only the second time is a failure.
   retries: 0,
-  targets: [{ app: { appPath: "apps/desktop" }, engine: electron(), name: "desktop" }],
+  targets: [{ engine: electron({ app: { appPath: "apps/desktop" } }), name: "desktop" }],
   tests: "e2e/**/*.e2e.ts",
   timeout: 30_000,
   // The tests open real windows, which would compete for focus.
