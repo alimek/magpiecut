@@ -7,11 +7,30 @@
 
 MagpieCut edits a film from your own photos and videos. You pick albums from Apple Photos or files from disk, say what film you want, and AI writes the script, chooses the shots and builds the edit. You get an MP4 and a timeline you can open in DaVinci Resolve.
 
-**Status: early development.** Nothing here is ready to use yet.
+![A film being edited: script on the left, preview in the middle, the last correction on the right, timeline below](docs/app.jpg)
 
-![A film being edited: script on the left, preview in the middle, conversation on the right, timeline below](docs/design/5-edit-revised-cut.png)
+_MagpieCut with generated sample footage._
 
-_Design mock-up with generated pictures._
+**Status: first releases.** The whole path works, from picking footage to a finished film. Expect rough edges, and [report them](https://github.com/alimek/magpiecut/issues).
+
+## Install
+
+You need a Mac with Apple silicon, macOS 15 or later, and at least one of these AI command-line tools, installed and signed in with your own account: [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://developers.openai.com/codex/cli/) or [Antigravity](https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli).
+
+1. Download the `.dmg` from the [latest release](https://github.com/alimek/magpiecut/releases/latest), open it and drag MagpieCut to Applications.
+2. Open MagpieCut. **Settings** shows which AI tools it found and what each one does.
+
+Later versions install from inside the app.
+
+## Make a film
+
+1. Describe the film, then choose **Pick from Photos** or **Add from disk**. macOS asks for access to Photos the first time.
+2. Choose **Describe**. The AI looks at small pictures of your footage and writes down what is in them.
+3. Choose **Build film**. The first version opens in **Edit**.
+4. Say what to change, or edit the timeline yourself. Every change is a new version, so you can always go back. The **Audio** tab adds a voice-over and your music.
+5. Choose **Export** for an MP4, a DaVinci Resolve project or both.
+
+[Features](docs/features/README.md) describes each step and its limits.
 
 ## What happens to your footage
 
@@ -22,13 +41,6 @@ _Design mock-up with generated pictures._
 - **Planning** sends your request, film settings, the descriptions including text seen in pictures, and each item's type, dimensions, duration and order. MagpieCut leaves out capture dates and favourites. **Corrections** also send your instruction, scene notes, shot labels, framing, timings, titles, narration text and music ideas. Retries may include the last answer and errors.
 - **Illustrations** send a picture prompt from the plan, aspect ratio and transparency setting to the approved picture tool. The prompt may contain details from your footage. Codex and Antigravity keep generated images. Antigravity keeps conversations too. Removing MagpieCut's temporary copies does not clear a tool's history or provider records.
 - The voice-over is spoken by a macOS voice on your Mac, or by you. **Apple allows its voices only in films you keep private**, so record the lines yourself in a film you want to publish. MagpieCut asks for the microphone only when you start recording, and the recording stays in the film's folder. Music is a file you choose and is copied into the film's folder. **You are responsible for having the rights to use it.**
-
-What works today is in [docs/features](docs/features/README.md).
-
-## Requirements
-
-- macOS 15 or later
-- At least one AI command-line tool, installed and signed in with your own account: Claude Code, Codex or Antigravity
 
 ## Development
 
