@@ -34,7 +34,7 @@ jobs:
         id: signing
         if: steps.release.outputs.release_created == 'true'
         env:
-          CONFIGURED: ${{ secrets.CSC_LINK != '' && secrets.CSC_KEY_PASSWORD != '' && secrets.APPLE_API_KEY_BASE64 != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
+          CONFIGURED: ${{ secrets.CSC_LINK != '' && secrets.CSC_KEY_PASSWORD != '' && secrets.APPLE_API_KEY != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
         run: |
           echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
           if [[ "$CONFIGURED" != true ]]; then
@@ -64,15 +64,15 @@ jobs:
           MAGPIECUT_DISTRIBUTION: "true"
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           umask 077
           export APPLE_API_KEY="$RUNNER_TEMP/notary.p8"
           trap 'rm -f "$APPLE_API_KEY"' EXIT
-          printf '%s' "$APPLE_API_KEY_BASE64" | base64 -D > "$APPLE_API_KEY"
-          unset APPLE_API_KEY_BASE64
+          printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY"
+          unset APPLE_API_KEY_CONTENT
           log="$RUNNER_TEMP/builder.log"
           if ! pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never >"$log" 2>&1; then
             echo "::error::Signing or notarization failed. See the end of the log below."

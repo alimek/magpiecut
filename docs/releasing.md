@@ -28,8 +28,14 @@ merge the fix and ship a new version. Never publish an incomplete draft.
 Use an active Apple Developer Program membership with current agreements.
 In GitHub open **Settings → Secrets and variables → Actions → New repository secret**.
 Repeat for each name below. Keep all files outside the checkout. The commands
-copy a single base64 value to the clipboard. Paste it directly into GitHub,
-then clear the clipboard with `pbcopy < /dev/null`. Base64 offers no protection.
+copy a value to the clipboard. Paste it directly into GitHub, then clear the
+clipboard with `pbcopy < /dev/null`. Base64 offers no protection.
+
+The certificate and the key belong to the Apple team, not to one app. If the
+team already ships another app outside the App Store, use the same five values
+and skip the two sections below. GitHub never shows a stored secret again, so
+you need the original files and the export password. Apple limits how many
+Developer ID certificates a team can have.
 
 ### Signing certificate
 
@@ -67,8 +73,8 @@ and [electron-builder’s signing guide](https://github.com/electron-userland/el
    the table into **APPLE_API_ISSUER**.
 4. Download the private key immediately. [Apple permits one download](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/).
    Store it securely, rename the downloaded file to `notary.p8`, then run
-   `base64 -i notary.p8 | pbcopy` in its folder. Paste into **APPLE_API_KEY_BASE64**.
-   The runner decodes it into a temporary file and removes it on exit.
+   `pbcopy < notary.p8` in its folder. Paste the whole text into **APPLE_API_KEY**.
+   The runner writes it to a temporary file and removes it on exit.
 
 GitHub supplies the workflow token. No personal token or Apple login goes into the app.
 
