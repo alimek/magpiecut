@@ -27,6 +27,11 @@ export interface ConversationPanelProps {
   readonly t: Messages;
 }
 
+const isManualChange = <Names extends object>(
+  instruction: string,
+  names: Names,
+): instruction is Extract<keyof Names, string> => Object.hasOwn(names, instruction);
+
 /** What the user asked for, what came of it, and the versions of the film. */
 export function ConversationPanel({
   cut,
@@ -58,9 +63,7 @@ export function ConversationPanel({
     // The conversation is a live region too. Manual versions store the operation tag.
     const { instruction } = cut;
     const prompt =
-      previousCut &&
-      !changesByCutId.has(cut.id) &&
-      (instruction === "Move" || instruction === "Trim" || instruction === "Remove")
+      previousCut && notedChanges.length === 0 && isManualChange(instruction, t.edit.manualChanges)
         ? t.edit.manualChanges[instruction]
         : instruction;
     const bulletItems = notedChanges.map((text, idx) => ({
@@ -108,7 +111,7 @@ export function ConversationPanel({
     t,
   ]);
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border-subtle bg-sidebar">
+    <aside className="flex w-72 shrink-0 flex-col border-l border-border-subtle bg-sidebar xl:w-80 2xl:w-96">
       <Conversation
         title={t.edit.conversationTitle}
         className="rounded-none border-0"

@@ -1,13 +1,30 @@
-import type { ClipId, Cut, Project } from "@magpiecut/core";
-import { Badge, Button, MicIcon, MusicIcon, TextField } from "@magpiecut/ui";
-import { useMemo } from "react";
+import { OWN_VOICE_ID } from "@magpiecut/core";
+import type { ClipId, Cut, Project, VoiceLine } from "@magpiecut/core";
+import { Badge, Button, MicIcon, MusicIcon, PanelNotice, PickerButton } from "@magpiecut/ui";
+import { useEffect, useMemo, useState } from "react";
 import type { VoiceOption } from "../../hooks/use-edit-session.ts";
+import type { Listening } from "../../hooks/use-listen.ts";
+import type { OwnVoice } from "../../hooks/use-own-voice.ts";
 import type { Messages } from "../../i18n/index.ts";
-import {
-  extractMusicKeywords,
-  formatFramesShort,
-  sortVoicesByQuality,
-} from "../../rules/edit-rules.ts";
+import { extractMusicKeywords, sortVoicesByQuality } from "../../rules/edit-rules.ts";
+import type { CutVoiceProblem } from "../../rules/edit-rules.ts";
+import type { LineDrafts } from "../../rules/voice-drafts.ts";
+import { VoiceDialog } from "./voice-dialog.tsx";
+import { VoiceLineCard } from "./voice-line.tsx";
+
+/** The words of the lines and the user's own voice. They outlive the panel and the version. */
+export interface Narration {
+  readonly drafts: LineDrafts;
+  readonly own: OwnVoice;
+  readonly onDraftChange: (lineId: ClipId, text: string) => void;
+  /** Puts the typed words of one line into the film. */
+  readonly onApplyLine: (line: VoiceLine) => void;
+  readonly onRecordLine: (lineId: ClipId) => void;
+  readonly onContinueRecording: (lineId: ClipId) => void;
+  readonly onImportLine: (lineId: ClipId) => void;
+  readonly onRemoveRecording: (lineId: ClipId) => void;
+  readonly getRecordingUrl: (lineId: ClipId) => Promise<string | null>;
+}
 
 export interface AudioPanelProps {
   readonly cut: Cut;
@@ -17,17 +34,20 @@ export interface AudioPanelProps {
   readonly onlyBasicVoices: boolean;
   readonly selectedVoiceId: string;
   readonly onSelectVoiceId: (voiceId: string) => void;
-  readonly voiceDrafts: Readonly<Record<string, string>>;
-  readonly onVoiceDraftChange: (lineId: ClipId, text: string) => void;
-  readonly voiceProblemIds: ReadonlySet<string>;
+  readonly voiceProblems: ReadonlyArray<CutVoiceProblem>;
   readonly hasUnrecordedScript: boolean;
   readonly recordingVoice: boolean;
   readonly busyReason: string | null;
+  readonly narration: Narration;
+  readonly listening: Listening;
+  /** The film must not play into the microphone or over a recording. */
+  readonly onSilenceFilm: () => void;
   readonly onRecordVoiceOver: (
     voiceId: string,
     corrections: ReadonlyArray<{ readonly id: ClipId; readonly text: string }>,
   ) => void;
   readonly onPickMusic: () => void;
+  readonly onRemoveMusic: () => void;
   readonly t: Messages;
 }
 
@@ -39,113 +59,153 @@ export function AudioPanel({
   onlyBasicVoices,
   selectedVoiceId,
   onSelectVoiceId,
-  voiceDrafts,
-  onVoiceDraftChange,
-  voiceProblemIds,
+  voiceProblems,
   hasUnrecordedScript,
   recordingVoice,
   busyReason,
+  narration,
+  listening,
+  onSilenceFilm,
   onRecordVoiceOver,
   onPickMusic,
+  onRemoveMusic,
   t,
 }: AudioPanelProps) {
+  const text = t.edit.audioPanel;
+  const [choosingVoice, setChoosingVoice] = useState(false);
   const sortedVoices = useMemo(() => sortVoicesByQuality(voices), [voices]);
   const musicKeywords = useMemo(
     () => extractMusicKeywords(cut.musicBrief, brief),
     [cut.musicBrief, brief],
   );
-  const activeVoiceId = selectedVoiceId || sortedVoices[0]?.id || "";
-  const voiceLines = cut.voiceScript ?? cut.voice;
-  const handleRerecordVoice = () => {
-    const corrections: Array<{ readonly id: ClipId; readonly text: string }> = [];
-    for (const line of voiceLines) {
-      corrections.push({ id: line.id, text: voiceDrafts[line.id] ?? line.text });
-    }
-    onRecordVoiceOver(activeVoiceId, corrections);
+  const activeVoice = voices.find(({ id }) => id === selectedVoiceId) ?? sortedVoices[0];
+  const lines = cut.voiceScript ?? [];
+  const { drafts, own } = narration;
+  const ownLines = lines.filter(({ recording }) => recording?.voiceId === OWN_VOICE_ID).length;
+  const allOwn = lines.length > 0 && ownLines === lines.length;
+  const hasMusic = cut.music.length > 0;
+
+  // Nothing records or plays once its line can't be seen.
+  const { leave } = own;
+  const { stop: stopListening } = listening;
+  useEffect(
+    () => () => {
+      leave();
+      stopListening();
+    },
+    [leave, stopListening],
+  );
+
+  const beforeRecording = () => {
+    stopListening();
+    onSilenceFilm();
   };
+
   return (
     <div className="flex flex-col gap-4 pr-1">
       {/* Voice-over section */}
       <section className="flex flex-col gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <MicIcon size={13} />
-          <span>{t.edit.audioPanel.voiceHeading}</span>
+          <span>{text.voiceHeading}</span>
         </div>
 
-        <p className="m-0 rounded-md border border-border-subtle bg-card p-2 text-xs text-secondary">
-          {t.edit.audioPanel.voiceLicenceNotice}
-        </p>
+        {allOwn ? <PanelNotice tone="positive">{text.ownVoiceNotice}</PanelNotice> : null}
+        {onlyBasicVoices ? <PanelNotice tone="warning">{text.onlyBasicNotice}</PanelNotice> : null}
 
-        {onlyBasicVoices ? (
-          <p className="m-0 rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-ink">
-            {t.edit.audioPanel.onlyBasicNotice}
-          </p>
+        {activeVoice ? (
+          <div className="flex flex-col gap-1">
+            <div className="flex min-h-badge-sm items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">{text.voicePickerLabel}</span>
+              {activeVoice.use.allows !== "anything" ? (
+                <Badge>{t.edit.voiceLine.use[activeVoice.use.allows]}</Badge>
+              ) : null}
+            </div>
+            <PickerButton
+              label={text.voicePickerLabel}
+              value={`${activeVoice.name} (${text.voiceQuality[activeVoice.quality]})`}
+              onClick={() => setChoosingVoice(true)}
+            />
+          </div>
         ) : null}
 
-        {sortedVoices.length > 0 ? (
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-muted">
-              {t.edit.audioPanel.voicePickerLabel}
-            </span>
-            <select
-              aria-label={t.edit.audioPanel.voicePickerLabel}
-              value={activeVoiceId}
-              onChange={(event) => onSelectVoiceId(event.target.value)}
-              className="h-control-md w-full rounded-md border border-border bg-input px-2.5 text-sm text-ink outline-none focus:border-focus"
-            >
-              {sortedVoices.map((voice) => {
-                const qualityLabel =
-                  voice.quality === "premium"
-                    ? t.edit.audioPanel.voiceQuality.premium
-                    : voice.quality === "enhanced"
-                      ? t.edit.audioPanel.voiceQuality.enhanced
-                      : t.edit.audioPanel.voiceQuality.standard;
-                return (
-                  <option key={voice.id} value={voice.id}>
-                    {voice.name} ({qualityLabel})
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-        ) : null}
-
-        {voiceLines.length === 0 ? (
-          <p className="m-0 text-xs text-muted">{t.edit.audioPanel.noVoiceLines}</p>
+        {lines.length === 0 ? (
+          <p className="m-0 text-xs text-muted">{text.noVoiceLines}</p>
         ) : (
           <div className="flex flex-col gap-2">
             <Button
               size="sm"
               variant={hasUnrecordedScript ? "primary" : "secondary"}
               loading={recordingVoice}
-              disabled={sortedVoices.length === 0 || Boolean(busyReason)}
+              disabled={
+                !activeVoice || busyReason !== null || own.unsaved || (allOwn && drafts.size === 0)
+              }
               {...(busyReason ? { title: busyReason } : null)}
-              onClick={handleRerecordVoice}
+              onClick={() => {
+                if (activeVoice) {
+                  onRecordVoiceOver(
+                    activeVoice.id,
+                    lines.flatMap(({ id }) => {
+                      const words = drafts.get(id);
+                      return words === undefined ? [] : [{ id, text: words }];
+                    }),
+                  );
+                }
+              }}
               className="w-full"
             >
-              {recordingVoice ? t.edit.audioPanel.recordingVoice : t.edit.audioPanel.rerecordVoice}
+              {recordingVoice ? text.recordingVoice : text.rerecordVoice}
             </Button>
 
-            <span className="text-xs font-medium text-muted">{t.edit.audioPanel.linesHeading}</span>
-            {voiceLines.map((line) => {
-              const hasWarn = voiceProblemIds.has(line.id);
+            <span className="text-xs font-medium text-muted">{text.linesHeading}</span>
+            {lines.map((line, index) => {
+              const step = own.line?.lineId === line.id ? own.line.step : null;
+              const allows = line.recording
+                ? (line.recording.use?.allows ?? "private")
+                : "anything";
               return (
-                <div
+                <VoiceLineCard
                   key={line.id}
-                  className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-card p-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-muted tabular-nums">
-                      {formatFramesShort(line.startFrame, fps)}
-                    </span>
-                    {hasWarn ? <Badge tone="warning">!</Badge> : null}
-                  </div>
-                  <TextField
-                    ariaLabel={t.edit.audioPanel.linesHeading}
-                    value={voiceDrafts[line.id] ?? line.text}
-                    onValueChange={(next) => onVoiceDraftChange(line.id, next)}
-                  />
-                </div>
+                  number={index + 1}
+                  line={line}
+                  fps={fps}
+                  draft={drafts.get(line.id)}
+                  voiceName={voices.find(({ id }) => id === line.recording?.voiceId)?.name}
+                  problem={voiceProblems.find(({ lineId }) => lineId === line.id)}
+                  // Next to a voice for the whole film, only a mix needs to say which lines.
+                  limit={ownLines > 0 && allows !== "anything" ? allows : null}
+                  step={step}
+                  listening={listening.playing === line.id}
+                  recordingElsewhere={!step && own.unsaved}
+                  busyReason={busyReason}
+                  actions={{
+                    onTextChange: (words) => narration.onDraftChange(line.id, words),
+                    onApply: () => narration.onApplyLine(line),
+                    onListen: () => {
+                      onSilenceFilm();
+                      void listening.listen(line.id);
+                    },
+                    onStopListening: stopListening,
+                    onRecord: () => {
+                      beforeRecording();
+                      narration.onRecordLine(line.id);
+                    },
+                    onContinue: () => {
+                      beforeRecording();
+                      narration.onContinueRecording(line.id);
+                    },
+                    onStop: own.stop,
+                    onDiscard: own.discard,
+                    onRetry: own.retry,
+                    onImport: () => narration.onImportLine(line.id),
+                    onRemoveRecording: () => {
+                      stopListening();
+                      narration.onRemoveRecording(line.id);
+                    },
+                    onOpenMicrophoneSettings: own.openSettings,
+                  }}
+                  t={t}
+                />
               );
             })}
           </div>
@@ -156,25 +216,38 @@ export function AudioPanel({
       <section className="flex flex-col gap-2 border-t border-border-subtle pt-3">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <MusicIcon size={13} />
-          <span>{t.edit.audioPanel.musicHeading}</span>
+          <span>{text.musicHeading}</span>
         </div>
         <div className="rounded-md border border-border-subtle bg-card p-2 text-xs">
-          <div className="text-muted">{t.edit.audioPanel.currentMusic}</div>
-          <div className="mt-0.5 font-medium text-ink">
-            {cut.music[0]?.title ?? t.edit.audioPanel.noMusicSelected}
+          <div className="text-muted">{text.currentMusic}</div>
+          <div className="mt-0.5 font-medium wrap-anywhere text-ink">
+            {cut.music[0]?.title ?? text.noMusicSelected}
           </div>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={Boolean(busyReason)}
-          {...(busyReason ? { title: busyReason } : null)}
-          onClick={onPickMusic}
-        >
-          {t.edit.audioPanel.pickMusicFile}
-        </Button>
+        <div className="flex flex-wrap gap-1">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busyReason !== null}
+            {...(busyReason ? { title: busyReason } : null)}
+            onClick={onPickMusic}
+          >
+            {text.pickMusicFile}
+          </Button>
+          {hasMusic ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busyReason !== null}
+              {...(busyReason ? { title: busyReason } : null)}
+              onClick={onRemoveMusic}
+            >
+              {text.removeMusic}
+            </Button>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted">{t.edit.audioPanel.suggestedKeywords}</span>
+          <span className="text-xs text-muted">{text.suggestedKeywords}</span>
           <div className="flex flex-wrap gap-1">
             {musicKeywords.map((kw) => (
               <Badge key={kw} tone="neutral">
@@ -184,6 +257,16 @@ export function AudioPanel({
           </div>
         </div>
       </section>
+
+      {choosingVoice && activeVoice ? (
+        <VoiceDialog
+          voices={sortedVoices}
+          selectedVoiceId={activeVoice.id}
+          onSelect={onSelectVoiceId}
+          onClose={() => setChoosingVoice(false)}
+          t={t}
+        />
+      ) : null}
     </div>
   );
 }

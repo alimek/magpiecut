@@ -19,12 +19,14 @@ export function FootagePanel({
   return (
     <LazyGrid items={assets} ariaLabel={t.edit.tabs.footage} className="grid-cols-1 gap-1">
       {(asset) => {
-        const usedClip = cut.video.find((clip) => clip.assetId === asset.id);
+        // The same footage can be in the film twice. The row stands for the selected shot of it.
+        const shots = cut.video.filter((clip) => clip.assetId === asset.id);
+        const usedClip = shots.find((clip) => clip.id === selectedClipId) ?? shots[0];
         return (
           <SidebarRow
             title={usedClip?.label ?? asset.filename}
             subtitle={asset.filename}
-            selected={usedClip?.id === selectedClipId}
+            selected={usedClip !== undefined && usedClip.id === selectedClipId}
             onClick={() => {
               if (usedClip) {
                 onSelectShot(usedClip);

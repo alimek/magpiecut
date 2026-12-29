@@ -26,6 +26,8 @@ export interface UseProjectsOptions {
   readonly onError: (code: DesktopError) => void;
   readonly onWarning: (message: string) => void;
   readonly onProjectLoaded: (project: Project) => void;
+  /** Whether something typed isn't saved yet. */
+  readonly onUnsavedChange: (unsaved: boolean) => void;
   readonly t: Messages;
 }
 
@@ -35,6 +37,7 @@ export function useProjects({
   onError,
   onWarning,
   onProjectLoaded,
+  onUnsavedChange,
   t,
 }: UseProjectsOptions) {
   const [projects, setProjects] = useState<ReadonlyArray<Project>>([]);
@@ -92,7 +95,7 @@ export function useProjects({
         setSaveFailed(false);
         if (dirtyRef.current?.revision === snapshot.revision) {
           dirtyRef.current = null;
-          void api.setUnsaved(false);
+          onUnsavedChange(false);
         }
       }
       return true;
@@ -117,7 +120,7 @@ export function useProjects({
         inFlightRef.current = null;
       }
     }
-  }, [api, onError, t]);
+  }, [api, onError, onUnsavedChange, t]);
 
   const scheduleProjectSave = useCallback(
     (
@@ -132,7 +135,7 @@ export function useProjects({
       }
       revisionRef.current += 1;
       if (dirtyRef.current === null) {
-        void api.setUnsaved(true);
+        onUnsavedChange(true);
       }
       dirtyRef.current = {
         projectId,
@@ -149,7 +152,7 @@ export function useProjects({
         void flushProjectUpdate();
       }, 400);
     },
-    [api, flushProjectUpdate],
+    [onUnsavedChange, flushProjectUpdate],
   );
 
   useEffect(() => {

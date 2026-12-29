@@ -1,5 +1,13 @@
-import type { DesktopError, ExportFormat, JobEvent, Tool, UpdateFailure } from "@magpiecut/core";
+import type {
+  DesktopError,
+  ExportFormat,
+  FramingReason,
+  JobEvent,
+  Tool,
+  UpdateFailure,
+} from "@magpiecut/core";
 import type { TimelineProps } from "@magpiecut/ui";
+import type { VoiceRejection } from "../hooks/use-own-voice.ts";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
 import type { SettingsJobRole } from "../rules/tool-rules.ts";
 
@@ -140,6 +148,8 @@ export interface Messages {
     readonly installGuideAction: string;
     readonly voiceGuideAction: string;
   };
+  /** Words or a recording of the voice-over that aren't in the film yet. */
+  readonly closeNarration: Messages["closeUnsaved"];
   readonly closeUnsaved: {
     readonly title: string;
     readonly message: string;
@@ -324,7 +334,9 @@ export interface Messages {
       readonly music: string;
     };
     readonly timelineAriaLabel: string;
-    readonly manualChanges: Readonly<Record<"Move" | "Trim" | "Remove", string>>;
+    readonly manualChanges: Readonly<
+      Record<"Move" | "Trim" | "Remove" | "Replace" | "voice" | "music", string>
+    >;
     readonly fitTimeline: string;
     readonly lastShot: string;
     readonly timeline: NonNullable<TimelineProps["sequence"]>["messages"];
@@ -350,6 +362,58 @@ export interface Messages {
       readonly noMusicSelected: string;
       readonly pickMusicFile: string;
       readonly suggestedKeywords: string;
+      readonly ownVoiceNotice: string;
+      readonly removeMusic: string;
+      readonly musicTooShort: string;
+    };
+    readonly voiceLine: {
+      readonly lineLabel: (number: number) => string;
+      readonly fieldLabel: (number: number, time: string) => string;
+      readonly changed: string;
+      readonly changedOwnVoice: string;
+      readonly apply: string;
+      readonly discardWords: string;
+      readonly use: { readonly private: string; readonly nonCommercial: string };
+      readonly noRecording: string;
+      readonly yourVoice: string;
+      readonly anotherVoice: string;
+      readonly record: string;
+      readonly recordYourself: string;
+      readonly recordAgain: string;
+      readonly listen: string;
+      readonly more: string;
+      readonly importFile: string;
+      readonly removeRecording: string;
+      readonly askMicrophone: string;
+      readonly continue: string;
+      readonly notNow: string;
+      readonly microphoneDenied: string;
+      readonly openSettings: string;
+      readonly starting: string;
+      readonly recording: string;
+      readonly stop: string;
+      readonly discardRecording: string;
+      readonly saving: string;
+      readonly busy: string;
+      readonly notSaved: string;
+      readonly rejected: (reason: VoiceRejection | null) => string;
+      readonly cutOff: (seconds: string) => string;
+      readonly leftOut: string;
+    };
+    readonly voiceDialog: {
+      readonly title: string;
+      readonly description: string;
+      readonly useVoice: string;
+    };
+    readonly framing: {
+      readonly sectionLabel: (shot: string) => string;
+      readonly heading: string;
+      readonly fill: string;
+      readonly whole: string;
+      readonly pictureFills: string;
+      readonly pictureWhole: string;
+      readonly reason: (reason: FramingReason, mode: "fill" | "fit") => string;
+      readonly letAppChoose: string;
     };
   };
   readonly exportDialog: {

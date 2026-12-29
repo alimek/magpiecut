@@ -88,6 +88,15 @@ export const CutPreview: React.FC<CutPreviewProps> = ({
     [durationInFrames],
   );
 
+  // The player reads `initiallyMuted` only once.
+  useEffect(() => {
+    if (muted) {
+      playerRef.current?.mute();
+    } else {
+      playerRef.current?.unmute();
+    }
+  }, [muted]);
+
   useEffect(() => {
     const player = playerRef.current;
     if (!player) {

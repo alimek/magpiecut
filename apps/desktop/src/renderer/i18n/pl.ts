@@ -190,6 +190,12 @@ export const pl: Messages = {
     installGuideAction: "Instrukcja",
     voiceGuideAction: "Instrukcja głosów",
   },
+  closeNarration: {
+    title: "Zamknąć i stracić zmiany lektora?",
+    message: "Część słów lub nagranie lektora nie są jeszcze w filmie.",
+    confirmLabel: "Zamknij mimo to",
+    cancelLabel: "Nie zamykaj",
+  },
   closeUnsaved: {
     title: "Zamknąć bez zapisania?",
     message: "Ostatnich zmian w tym filmie nie udało się zapisać.",
@@ -399,7 +405,14 @@ export const pl: Messages = {
       music: "Muzyka",
     },
     timelineAriaLabel: "Oś czasu filmu",
-    manualChanges: { Move: "Przenieś ujęcie", Trim: "Przytnij ujęcie", Remove: "Usuń ujęcie" },
+    manualChanges: {
+      Move: "Przenieś ujęcie",
+      Trim: "Przytnij ujęcie",
+      Remove: "Usuń ujęcie",
+      Replace: "Zmień kadrowanie ujęcia",
+      voice: "Zmień lektora",
+      music: "Zmień muzykę",
+    },
     fitTimeline: "Dopasuj",
     lastShot: "Nie można usunąć ostatniego ujęcia. Film musi mieć co najmniej jedno ujęcie.",
     timeline: {
@@ -437,6 +450,87 @@ export const pl: Messages = {
       noMusicSelected: "Nie wybrano jeszcze pliku muzycznego.",
       pickMusicFile: "Wybierz plik muzyczny",
       suggestedKeywords: "Podpowiedzi słów do wyszukania",
+      ownVoiceNotice: "Wszystkie kwestie czytasz własnym głosem, więc lektora można publikować.",
+      removeMusic: "Usuń muzykę",
+      musicTooShort: "Ta muzyka trwa krócej niż 3 sekundy. Wybierz dłuższy plik.",
+    },
+    voiceLine: {
+      lineLabel: (number) => `Kwestia ${number}`,
+      fieldLabel: (number, time) => `Kwestia ${number}, od ${time}`,
+      changed: "Zmieniona",
+      changedOwnVoice: "Zastosowanie usunie Twoje nagranie poprzednich słów.",
+      apply: "Zastosuj",
+      discardWords: "Odrzuć",
+      use: { private: "Tylko filmy prywatne", nonCommercial: "Tylko niekomercyjnie" },
+      noRecording: "Brak nagrania",
+      yourVoice: "Twój głos",
+      anotherVoice: "Inny głos",
+      record: "Nagraj",
+      recordYourself: "Nagraj własnym głosem",
+      recordAgain: "Nagraj ponownie",
+      listen: "Posłuchaj",
+      more: "Więcej",
+      importFile: "Importuj plik…",
+      removeRecording: "Usuń nagranie",
+      askMicrophone: "macOS zapyta o mikrofon. Nagranie zostaje na tym Macu.",
+      continue: "Dalej",
+      notNow: "Nie teraz",
+      microphoneDenied: "MagpieCut nie może użyć mikrofonu. Włącz go w Ustawieniach systemowych.",
+      openSettings: "Otwórz Ustawienia",
+      starting: "Czekam na mikrofon…",
+      recording: "Nagrywanie",
+      stop: "Zatrzymaj",
+      discardRecording: "Odrzuć nagranie",
+      saving: "Przygotowuję nagranie…",
+      busy: "Aplikacja jest zajęta",
+      notSaved: "Jeszcze niezapisane",
+      rejected: (reason) => {
+        switch (reason) {
+          case "empty":
+          case "nothingSpoken":
+            return "Na tym nagraniu nic nie słychać.";
+          case "tooLong":
+            return "Kwestia może trwać do 5 minut.";
+          case "unsupportedType":
+            return "Wybierz plik mp3, m4a, wav, aiff lub flac.";
+          case "noMicrophone":
+            return "Nie znaleziono mikrofonu. Podłącz go i spróbuj ponownie.";
+          case "unreadable":
+            return "Nie da się odczytać tego pliku.";
+          default:
+            return "Nie da się użyć tego nagrania.";
+        }
+      },
+      cutOff: (seconds) => `Koniec filmu ucina ${seconds.replace(".", ",")} s`,
+      leftOut: "Zaczyna się po końcu filmu",
+    },
+    voiceDialog: {
+      title: "Wybierz głos",
+      description: "Kwestie nagrane przez Ciebie zostają bez zmian.",
+      useVoice: "Użyj tego głosu",
+    },
+    framing: {
+      sectionLabel: (shot) => `Wybrane ujęcie: ${shot}`,
+      heading: "Obraz w kadrze",
+      fill: "Wypełnij",
+      whole: "Pokaż cały obraz",
+      pictureFills: "Obraz wypełnia kadr",
+      pictureWhole: "Cały obraz w kadrze",
+      reason: (reason, mode) => {
+        switch (reason) {
+          case "chosen":
+            return mode === "fill"
+              ? "Wybrane dla tego ujęcia. Obraz jest przycięty wokół tematu."
+              : "Wybrane dla tego ujęcia. Nic nie jest przycięte.";
+          case "readableText":
+            return "Wybrane przez MagpieCut, bo na obrazie jest tekst do przeczytania.";
+          case "losesTooMuch":
+            return "Wybrane przez MagpieCut, bo wypełnienie kadru ucięłoby zbyt dużo obrazu.";
+          case "similarShape":
+            return "Wybrane przez MagpieCut, bo obraz ma prawie taki kształt jak film.";
+        }
+      },
+      letAppChoose: "Niech MagpieCut wybierze",
     },
   },
   exportDialog: {

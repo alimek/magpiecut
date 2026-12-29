@@ -112,6 +112,15 @@ export function findCutVoiceProblems(
 }
 
 /**
+ * The same shot with another framing. Null gives the choice back to the rules of the app. The
+ * place, the length and the footage stay.
+ */
+export function buildFramingEdit(clip: VideoClip, framing: "fill" | "fit" | null): CutEdit {
+  const { id, startFrame: _start, durationFrames: _length, framing: _old, ...source } = clip;
+  return { _tag: "Replace", id, source: { ...source, ...(framing && { framing }) } };
+}
+
+/**
  * Build a `Trim` CutEdit that extends the last video shot enough to fit a truncated voice line.
  */
 export function buildExtendLastShotEdit(cut: Cut, extraFrames: number): CutEdit | null {

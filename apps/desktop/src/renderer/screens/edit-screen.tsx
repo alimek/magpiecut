@@ -1,3 +1,4 @@
+import { findVoiceProblems } from "@magpiecut/core";
 import type {
   ClipId,
   Cut,
@@ -9,10 +10,12 @@ import type {
 } from "@magpiecut/core";
 import type { CutPreviewHandle } from "@magpiecut/render/preview";
 import { Button, FilmIcon, ScrollArea, SegmentedControl } from "@magpiecut/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createLiveValue } from "../hooks/live-value.ts";
 import type { SoundLevels, VoiceOption } from "../hooks/use-edit-session.ts";
+import { useListen } from "../hooks/use-listen.ts";
+import { useSpaceToPlay } from "../hooks/use-space-to-play.ts";
 import type { Messages } from "../i18n/index.ts";
 import {
   computeChangedIds,
@@ -20,12 +23,13 @@ import {
   describeCutContents,
   findCutVoiceProblems,
 } from "../rules/edit-rules.ts";
-import type { CutVoiceProblem } from "../rules/edit-rules.ts";
 import { AudioPanel } from "./edit/audio-panel.tsx";
+import type { Narration } from "./edit/audio-panel.tsx";
 import { ConversationPanel } from "./edit/conversation-panel.tsx";
 import { FootagePanel } from "./edit/footage-panel.tsx";
 import { PreviewPanel } from "./edit/preview-panel.tsx";
 import { ScriptPanel } from "./edit/script-panel.tsx";
+import { ShotInspector } from "./edit/shot-inspector.tsx";
 import { TimelinePanel } from "./edit/timeline-panel.tsx";
 
 export interface EditScreenProps {
@@ -37,7 +41,9 @@ export interface EditScreenProps {
   readonly soundLevels: SoundLevels;
   readonly assets: ReadonlyArray<FootageItem>;
   readonly changesByCutId: ReadonlyMap<string, ReadonlyArray<string>>;
-  readonly reportedVoiceProblems: ReadonlyArray<CutVoiceProblem>;
+  readonly leftTab: LeftTab;
+  readonly onLeftTabChange: (tab: LeftTab) => void;
+  readonly narration: Narration;
   readonly voices: ReadonlyArray<VoiceOption>;
   readonly onlyBasicVoices: boolean;
   readonly selectedVoiceId: string;
@@ -57,12 +63,13 @@ export interface EditScreenProps {
     corrections: ReadonlyArray<{ readonly id: ClipId; readonly text: string }>,
   ) => void;
   readonly onPickMusic: () => void;
+  readonly onRemoveMusic: () => void;
   readonly onBackToFootage: () => void;
   readonly updateNotice?: ReactNode;
   readonly t: Messages;
 }
 
-type LeftTab = "script" | "footage" | "audio";
+export type LeftTab = "script" | "footage" | "audio";
 
 /** What the panels share. Each panel is in its own file in `edit/`. */
 export function EditScreen({
@@ -74,7 +81,9 @@ export function EditScreen({
   soundLevels,
   assets,
   changesByCutId,
-  reportedVoiceProblems,
+  leftTab,
+  onLeftTabChange,
+  narration,
   voices,
   onlyBasicVoices,
   selectedVoiceId,
@@ -91,21 +100,13 @@ export function EditScreen({
   onPrepareMedia,
   onRecordVoiceOver,
   onPickMusic,
+  onRemoveMusic,
   onBackToFootage,
   updateNotice,
   t,
 }: EditScreenProps) {
-  const [leftTab, setLeftTab] = useState<LeftTab>("script");
-  const [playhead, setPlayhead] = useState(() => createLiveValue(0));
+  const [playhead] = useState(() => createLiveValue(0));
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
-  // The timeline lives for the whole project. Playback and voice drafts belong to one version.
-  const [voiceDrafts, setVoiceDrafts] = useState<Record<string, string>>({});
-  const [version, setVersion] = useState(cut?.id);
-  if (version !== cut?.id) {
-    setVersion(cut?.id);
-    setPlayhead(createLiveValue(0));
-    setVoiceDrafts({});
-  }
   const previewRef = useRef<CutPreviewHandle | null>(null);
   const cutContents = useMemo(() => (cut ? describeCutContents(cut) : null), [cut]);
 
@@ -121,26 +122,17 @@ export function EditScreen({
     [playhead, totalFrames],
   );
 
-  // Keyboard playback control (Space to play/pause when not typing in an input)
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target;
-      if (
-        target !== null &&
-        typeof target === "object" &&
-        (("tagName" in target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) ||
-          ("isContentEditable" in target && target.isContentEditable === true))
-      ) {
-        return;
-      }
-      if (!event.defaultPrevented && event.code === "Space" && cut && preview) {
-        event.preventDefault();
-        previewRef.current?.toggle();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cut, preview]);
+  const listening = useListen(narration.getRecordingUrl);
+  const recordingStep = narration.own.line?.step._tag;
+  const playLocked = recordingStep === "Starting" || recordingStep === "Recording";
+  const togglePlay = () => {
+    if (!playLocked) {
+      listening.stop();
+      previewRef.current?.toggle();
+    }
+  };
+  const editorRef = useRef<HTMLDivElement>(null);
+  useSpaceToPlay(editorRef, togglePlay);
 
   const changedIds = useMemo(
     () => computeChangedIds(previousCut, cut ?? undefined),
@@ -148,8 +140,8 @@ export function EditScreen({
   );
 
   const voiceProblems = useMemo(
-    () => (cut ? findCutVoiceProblems(cut, reportedVoiceProblems) : []),
-    [cut, reportedVoiceProblems],
+    () => (cut ? findCutVoiceProblems(cut, findVoiceProblems(cut, project.frameRate)) : []),
+    [cut, project.frameRate],
   );
 
   const voiceProblemIds = useMemo(
@@ -170,18 +162,25 @@ export function EditScreen({
     );
   }
 
+  const selectedClip = cut.video.find(({ id }) => id === selectedClipId);
+  const selectedSource =
+    selectedClip &&
+    [...assets, ...(preview?.media ?? [])].find((item) =>
+      "assetId" in item ? item.assetId === selectedClip.assetId : item.id === selectedClip.assetId,
+    );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
+    <div ref={editorRef} className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
       {/* Top 3-column workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left sidebar: Script / Footage / Audio */}
-        <aside className="flex w-64 shrink-0 flex-col border-r border-border-subtle bg-sidebar p-3">
+        <aside className="flex w-56 shrink-0 flex-col gap-3 border-r border-border-subtle bg-sidebar p-3 xl:w-64 2xl:w-72">
           <SegmentedControl
             ariaLabel={t.edit.tabs.script}
             value={leftTab}
             onValueChange={(value) => {
               if (value === "script" || value === "footage" || value === "audio") {
-                setLeftTab(value);
+                onLeftTabChange(value);
               }
             }}
             options={[
@@ -190,7 +189,6 @@ export function EditScreen({
               { value: "audio", label: t.edit.tabs.audio },
             ]}
             fill
-            className="mb-3"
           />
 
           <ScrollArea ariaLabel={t.edit.tabs[leftTab]} className="min-h-0 flex-1">
@@ -222,26 +220,37 @@ export function EditScreen({
                 onlyBasicVoices={onlyBasicVoices}
                 selectedVoiceId={selectedVoiceId}
                 onSelectVoiceId={onSelectVoiceId}
-                voiceDrafts={voiceDrafts}
-                onVoiceDraftChange={(lineId, text) =>
-                  setVoiceDrafts((prev) => ({ ...prev, [lineId]: text }))
-                }
-                voiceProblemIds={voiceProblemIds}
+                voiceProblems={voiceProblems}
                 hasUnrecordedScript={cutContents?.hasUnrecordedScript ?? false}
                 recordingVoice={recordingVoice}
                 busyReason={busyReason}
+                narration={narration}
+                listening={listening}
+                onSilenceFilm={() => previewRef.current?.pause()}
                 onRecordVoiceOver={onRecordVoiceOver}
                 onPickMusic={onPickMusic}
+                onRemoveMusic={onRemoveMusic}
                 t={t}
               />
             )}
           </ScrollArea>
 
-          {updateNotice ? <div className="mt-3 shrink-0">{updateNotice}</div> : null}
+          {leftTab === "footage" && selectedClip && selectedSource ? (
+            <ShotInspector
+              clip={selectedClip}
+              source={selectedSource}
+              film={project}
+              fps={fps}
+              busyReason={busyReason}
+              onManualEdit={onManualEdit}
+              t={t}
+            />
+          ) : null}
+
+          {updateNotice ? <div className="shrink-0">{updateNotice}</div> : null}
         </aside>
 
         <PreviewPanel
-          key={cut.id}
           project={project}
           cut={cut}
           preview={preview}
@@ -252,10 +261,12 @@ export function EditScreen({
           voiceProblem={voiceProblems[0]}
           preparingMedia={preparingMedia}
           busyReason={busyReason}
+          playLocked={playLocked}
+          onTogglePlay={togglePlay}
           onSeek={seekToFrame}
           onManualEdit={onManualEdit}
           onPrepareMedia={onPrepareMedia}
-          onShortenLine={() => setLeftTab("audio")}
+          onShortenLine={() => onLeftTabChange("audio")}
           t={t}
         />
 
@@ -290,13 +301,13 @@ export function EditScreen({
         onSelectClip={(id) => {
           setSelectedClipId(id);
           if (id && voiceProblemIds.has(id)) {
-            setLeftTab("audio");
+            onLeftTabChange("audio");
           }
         }}
         onSeek={seekToFrame}
         onManualEdit={onManualEdit}
         onClipContextMenu={onTimelineClipContextMenu}
-        onOpenAudio={() => setLeftTab("audio")}
+        onOpenAudio={() => onLeftTabChange("audio")}
         t={t}
       />
     </div>

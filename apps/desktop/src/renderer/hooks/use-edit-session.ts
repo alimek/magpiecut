@@ -17,7 +17,7 @@ export interface UseEditSessionOptions {
   readonly api: DesktopApi;
   readonly activeProject: Project | null;
   readonly voiceLanguage: string;
-  readonly onCutCreated: (projectId: Project["id"], cut: Cut) => void;
+  readonly onCutCreated: (projectId: Project["id"], cut: Cut, from: Cut) => void;
   readonly onError: (code: DesktopError) => void;
 }
 
@@ -119,21 +119,27 @@ export function useEditSession({
     };
   }, [api, voiceLanguage]);
 
-  const applyManualEdit = useCallback(
-    async (edit: CutEdit) => {
+  /** Shows the version that `request` makes from the one on screen. */
+  const applyChange = useCallback(
+    async (request: (id: Project["id"], version: number) => ReturnType<DesktopApi["editCut"]>) => {
       if (!activeProject || !activeCut) {
         return false;
       }
-      const reply = await api.editCut(activeProject.id, activeCut.version, edit);
+      const reply = await request(activeProject.id, activeCut.version);
       if (reply._tag !== "Ok") {
         onError(reply.error);
         return false;
       }
-      onCutCreated(activeProject.id, reply.value);
+      onCutCreated(activeProject.id, reply.value, activeCut);
       setActiveCutVersion(reply.value.version);
       return true;
     },
-    [api, activeProject, activeCut, onCutCreated, onError],
+    [activeProject, activeCut, onCutCreated, onError],
+  );
+
+  const applyManualEdit = useCallback(
+    (edit: CutEdit) => applyChange((id, from) => api.editCut(id, from, edit)),
+    [api, applyChange],
   );
 
   const refreshPreview = useCallback(() => {
@@ -151,6 +157,7 @@ export function useEditSession({
     onlyBasicVoices,
     selectedVoiceId,
     setSelectedVoiceId,
+    applyChange,
     applyManualEdit,
     refreshPreview,
   };

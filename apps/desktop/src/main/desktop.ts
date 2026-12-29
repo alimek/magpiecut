@@ -23,6 +23,7 @@ import {
   narrationUse,
   filmUse,
   setRecording,
+  correctVoiceLines,
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { closing } from "./closing";
@@ -73,6 +74,11 @@ const pickSound = (name: string, extensions: ReadonlyArray<string>) =>
       filters: [{ name, extensions: [...extensions] }],
     }),
   ).pipe(Effect.map(({ canceled, filePaths }) => (canceled ? undefined : filePaths[0])));
+const withText = (cut: Cut, lineId: ClipId, text: string) =>
+  Effect.fromResult(correctVoiceLines(cut.voiceScript ?? [], [{ id: lineId, text }])).pipe(
+    Effect.map((voiceScript) => ({ ...cut, voiceScript })),
+    Effect.mapError(() => "VoiceLineRejected" as const),
+  );
 export async function desktop(
   resources: string,
   helperPath: string,
@@ -153,8 +159,11 @@ export async function desktop(
     return found;
   });
   /** A film stays usable without some of its footage, so it can be watched and corrected. */
-  const usable = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>) {
-    const found = yield* source.metadata(yield* store.intact([...new Set(ids)]));
+  const usable = Effect.fnUntraced(function* (
+    ids: ReadonlyArray<AssetId>,
+    refresh: boolean = false,
+  ) {
+    const found = yield* source.metadata(yield* store.intact([...new Set(ids)]), refresh);
     const known = new Set(found.map((asset) => asset.id));
     const lost = [...new Set(ids)].flatMap((assetId): ReadonlyArray<LostFootage> => {
       if (known.has(assetId)) {
@@ -202,13 +211,19 @@ export async function desktop(
         yield* ai.plan(project, items, report, publish, revision);
       }).pipe(Semaphore.withPermit(lock)),
     );
-  const ownVoice = (id: ProjectId, version: number, lineId: ClipId, take: string | Uint8Array) =>
+  const ownVoice = (
+    id: ProjectId,
+    version: number,
+    lineId: ClipId,
+    take: string | Uint8Array,
+    text: string | null,
+  ) =>
     job.start("voice", (report, publish) =>
       Effect.gen(function* () {
         report("recording", 0, 1);
         const { cut, project, directory } = yield* versionOf(id, version);
         const result = yield* addOwnVoice({
-          cut,
+          cut: text === null ? cut : yield* withText(cut, lineId, text),
           lineId,
           newVersion: newVersion(project, "voice"),
           projectFolder: directory,
@@ -243,9 +258,12 @@ export async function desktop(
       }),
     prepareMedia: (id, version) =>
       job.start("prepare", (report) =>
-        select(id, version, true).pipe(
-          Effect.flatMap((selected) => film.prepare(selected, report)),
-        ),
+        // A lost file must not keep the shots in iCloud from coming.
+        Effect.gen(function* () {
+          const base = yield* versionOf(id, version);
+          const { assets: items } = yield* usable(usedIds(base.cut), true);
+          yield* film.prepare({ ...base, assets: items }, report);
+        }),
       ),
     getRecordingUrl: (id, version, lineId) =>
       Effect.gen(function* () {
@@ -306,11 +324,17 @@ export async function desktop(
         }).pipe(Semaphore.withPermit(lock)),
       ),
     recordVoiceLine: ownVoice,
-    importVoiceLine: (id, version, lineId) =>
+    importVoiceLine: (id, version, lineId, text) =>
       Effect.gen(function* () {
         const file = yield* pickSound("Audio", VOICE_EXTENSIONS);
-        return file ? yield* ownVoice(id, version, lineId, file) : null;
+        return file ? yield* ownVoice(id, version, lineId, file, text) : null;
       }),
+    correctVoiceLine: (id, version, lineId, text) =>
+      Effect.gen(function* () {
+        const { cut, project } = yield* versionOf(id, version);
+        const { voiceScript } = yield* withText(cut, lineId, text);
+        return yield* saveCut(project, placeVoice(cut, voiceScript, newVersion(project, "voice")));
+      }).pipe(Semaphore.withPermit(lock)),
     removeRecording: (id, version, lineId) =>
       Effect.gen(function* () {
         const { cut, project } = yield* versionOf(id, version);
@@ -348,6 +372,12 @@ export async function desktop(
           }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
         );
       }),
+    removeMusic: (id, version) =>
+      Effect.gen(function* () {
+        const { cut, project } = yield* versionOf(id, version);
+        const { frameRate: _, ...next } = newVersion(project, "music");
+        return yield* saveCut(project, { ...cut, ...next, music: [] });
+      }).pipe(Semaphore.withPermit(lock)),
     photosAccess: () => library.photosAccess,
     requestPhotosAccess: () => library.requestPhotosAccess,
     listAlbums: () =>

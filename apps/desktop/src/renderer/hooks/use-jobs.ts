@@ -15,7 +15,6 @@ import type {
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Language } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
-import type { CutVoiceProblem } from "../rules/edit-rules.ts";
 import { createLiveValue } from "./live-value.ts";
 
 export interface ActiveJob {
@@ -39,12 +38,21 @@ export interface ExportedResult {
   readonly use: FilmUse;
 }
 
+export interface JobSource {
+  readonly projectId: ProjectId;
+  /** Missing for a job about the film itself, not about one version of it. */
+  readonly version?: number;
+}
+
+export type EndedJob = Extract<JobEvent, { _tag: "Completed" | "Cancelled" | "Failed" }>;
+
 export interface UseJobsOptions {
   readonly api: DesktopApi;
   readonly onDescribed: (description: AssetDescription) => void;
-  readonly onCutReady: (cut: Cut, kind: JobEvent["kind"], projectId: ProjectId | null) => void;
+  /** `from` is the film and the version the job started from, once they are known. */
+  readonly onCutReady: (cut: Cut, kind: JobEvent["kind"], from: JobSource | null) => void;
   readonly onPrepareCompleted: (projectId: ProjectId | null) => void;
-  readonly onCancelled: () => void;
+  readonly onEnded: (event: EndedJob) => void;
   readonly onError: (code: DesktopError) => void;
 }
 
@@ -53,7 +61,7 @@ export function useJobs({
   onDescribed,
   onCutReady,
   onPrepareCompleted,
-  onCancelled,
+  onEnded,
   onError,
 }: UseJobsOptions) {
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null);
@@ -61,11 +69,8 @@ export function useJobs({
   const [changesByCutId, setChangesByCutId] = useState<Map<string, ReadonlyArray<string>>>(
     () => new Map(),
   );
-  const [voiceProblemsByCutId, setVoiceProblemsByCutId] = useState<
-    Map<string, ReadonlyArray<CutVoiceProblem>>
-  >(() => new Map());
   const [exportedResult, setExportedResult] = useState<ExportedResult | null>(null);
-  const jobProjectRef = useRef<Map<JobId, ProjectId>>(new Map());
+  const jobSourceRef = useRef<Map<JobId, JobSource>>(new Map());
 
   /** The project comes with the reply to a start, which can arrive after the first progress. */
   const trackJob = useCallback(
@@ -74,9 +79,13 @@ export function useJobs({
       kind: JobEvent["kind"],
       { stage, done, total }: JobProgress,
       projectId: ProjectId | null,
+      version?: number,
     ) => {
-      if (projectId) {
-        jobProjectRef.current.set(jobId, projectId);
+      if (projectId && !jobSourceRef.current.has(jobId)) {
+        jobSourceRef.current.set(jobId, {
+          projectId,
+          ...(version !== undefined && { version }),
+        });
       }
       progress.set({ stage, done, total });
       setActiveJob((prev) => {
@@ -91,7 +100,8 @@ export function useJobs({
   );
 
   const handleEvent = useEffectEvent((event: JobEvent) => {
-    const projectId = jobProjectRef.current.get(event.jobId) ?? null;
+    const source = jobSourceRef.current.get(event.jobId) ?? null;
+    const projectId = source?.projectId ?? null;
     switch (event._tag) {
       case "Progress":
         trackJob(event.jobId, event.kind, event, projectId);
@@ -105,12 +115,7 @@ export function useJobs({
           next.set(event.cut.id, event.changes);
           return next;
         });
-        setVoiceProblemsByCutId((prev) => {
-          const next = new Map(prev);
-          next.set(event.cut.id, event.voiceProblems);
-          return next;
-        });
-        onCutReady(event.cut, event.kind, projectId);
+        onCutReady(event.cut, event.kind, source);
         break;
       case "Exported":
         setExportedResult({
@@ -121,21 +126,22 @@ export function useJobs({
         });
         break;
       case "Completed":
-        jobProjectRef.current.delete(event.jobId);
+        jobSourceRef.current.delete(event.jobId);
         setActiveJob(null);
         if (event.kind === "prepare") {
           onPrepareCompleted(projectId);
         }
+        onEnded(event);
         break;
       case "Cancelled":
-        jobProjectRef.current.delete(event.jobId);
+        jobSourceRef.current.delete(event.jobId);
         setActiveJob(null);
-        onCancelled();
+        onEnded(event);
         break;
       case "Failed":
-        jobProjectRef.current.delete(event.jobId);
+        jobSourceRef.current.delete(event.jobId);
         setActiveJob(null);
-        onError(event.error);
+        onEnded(event);
         break;
     }
   });
@@ -185,7 +191,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "revise", { stage: "planning", done: 0, total: 0 }, projectId);
+      trackJob(reply.value, "revise", { stage: "planning", done: 0, total: 0 }, projectId, version);
       return true;
     },
     [api, trackJob, onError],
@@ -221,6 +227,7 @@ export function useJobs({
         "voice",
         { stage: "recording", done: 0, total: Math.max(1, corrections.length) },
         projectId,
+        version,
       );
       return true;
     },
@@ -235,7 +242,7 @@ export function useJobs({
         return false;
       }
       if (reply.value) {
-        trackJob(reply.value, "music", { stage: "music", done: 0, total: 1 }, projectId);
+        trackJob(reply.value, "music", { stage: "music", done: 0, total: 1 }, projectId, version);
       }
       return true;
     },
@@ -269,8 +276,8 @@ export function useJobs({
   return {
     activeJob,
     progress,
+    trackJob,
     changesByCutId,
-    voiceProblemsByCutId,
     exportedResult,
     startDescribe,
     startPlan,

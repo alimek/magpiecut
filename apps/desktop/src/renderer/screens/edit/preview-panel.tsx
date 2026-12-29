@@ -5,6 +5,7 @@ import {
   Banner,
   Button,
   IconButton,
+  LoaderIcon,
   PauseIcon,
   PlayIcon,
   SkipBackIcon,
@@ -54,6 +55,9 @@ export interface PreviewPanelProps {
   readonly voiceProblem: CutVoiceProblem | undefined;
   readonly preparingMedia: boolean;
   readonly busyReason: string | null;
+  /** The microphone is on, so the film must stay quiet. */
+  readonly playLocked: boolean;
+  readonly onTogglePlay: () => void;
   readonly onSeek: (frame: number) => void;
   readonly onManualEdit: EditScreenProps["onManualEdit"];
   readonly onPrepareMedia: () => void;
@@ -73,13 +77,17 @@ export function PreviewPanel({
   voiceProblem,
   preparingMedia,
   busyReason,
+  playLocked,
+  onTogglePlay,
   onSeek,
   onManualEdit,
   onPrepareMedia,
   onShortenLine,
   t,
 }: PreviewPanelProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
+  // Another version is another player, and that one starts paused.
+  const [playingCutId, setPlayingCutId] = useState<string | null>(null);
+  const isPlaying = preview !== null && playingCutId === preview.cut.id;
   // Sound in preview is on by default.
   const [isMuted, setIsMuted] = useState(false);
 
@@ -103,6 +111,7 @@ export function PreviewPanel({
     }
   };
 
+  const pictureWidth = `min(100cqw, (100cqh - var(--spacing-control-md) - 0.75rem) * ${project.width / project.height})`;
   const lost = preview?.lost ?? [];
   const lostNames = lost.flatMap(({ filename }) => filename ?? []);
   const missingCloudCount = preview?.missingAssetIds.length ?? 0;
@@ -166,17 +175,20 @@ export function PreviewPanel({
         />
       ) : null}
 
-      <div className="@container-size flex min-h-0 w-full flex-1 items-center justify-center">
+      <div className="@container-size flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-3">
+        {/* The largest frame of the film's shape that fits above the controls, which are as wide. */}
         <div
-          className="overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-md"
-          // The largest frame of the film's shape that fits between the banners and the controls.
+          className="shrink-0 overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-md"
           style={{
             aspectRatio: `${project.width} / ${project.height}`,
-            width: `min(100cqw, 100cqh * ${project.width / project.height})`,
+            width: pictureWidth,
           }}
         >
           {preview ? (
             <CutPreview
+              // Another version opens where the last one was.
+              key={preview.cut.id}
+              initialFrame={Math.min(playhead.get(), totalFrames - 1)}
               ref={previewRef}
               aspectRatio={preview.aspectRatio}
               cut={preview.cut}
@@ -187,57 +199,66 @@ export function PreviewPanel({
               mediaUrls={preview.mediaUrls}
               muted={isMuted}
               onFrameChange={playhead.set}
-              onPlayStateChange={setIsPlaying}
+              onPlayStateChange={(playing) => setPlayingCutId(playing ? preview.cut.id : null)}
             />
           ) : (
-            <div className="flex size-full items-center justify-center text-sm text-muted">
+            <div
+              role="status"
+              className="flex size-full items-center justify-center gap-2 text-sm text-muted"
+            >
+              <LoaderIcon size={16} className="animate-spin motion-reduce:animate-none" />
               {t.common.working}
             </div>
           )}
         </div>
-      </div>
 
-      {/* Transport bar */}
-      <div className="flex w-full max-w-3xl items-center justify-between gap-4">
-        <div className="font-mono text-xs text-ink tabular-nums">
-          <PlayheadTime playhead={playhead} fps={fps} />
-          <span className="text-muted"> / {formatTimecodeLong(totalFrames, fps)}</span>
-        </div>
+        <div
+          className="@container flex h-control-md min-w-xs shrink-0 items-center justify-between gap-4"
+          style={{ width: pictureWidth }}
+        >
+          <div className="font-mono text-xs whitespace-nowrap text-ink tabular-nums">
+            <PlayheadTime playhead={playhead} fps={fps} />
+            <span className="text-muted"> / {formatTimecodeLong(totalFrames, fps)}</span>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <IconButton
-            icon={<SkipBackIcon size={15} />}
-            label={t.edit.prevScene}
-            size="sm"
-            variant="ghost"
-            onClick={jumpPrevScene}
-          />
-          <IconButton
-            icon={isPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-            label={isPlaying ? t.edit.pause : t.edit.play}
-            size="md"
-            variant="secondary"
-            shape="circle"
-            onClick={() => previewRef.current?.toggle()}
-          />
-          <IconButton
-            icon={<SkipForwardIcon size={15} />}
-            label={t.edit.nextScene}
-            size="sm"
-            variant="ghost"
-            onClick={jumpNextScene}
-          />
-        </div>
+          <div className="flex items-center gap-2">
+            <IconButton
+              icon={<SkipBackIcon size={15} />}
+              label={t.edit.prevScene}
+              size="sm"
+              variant="ghost"
+              onClick={jumpPrevScene}
+            />
+            <IconButton
+              icon={isPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+              label={isPlaying ? t.edit.pause : t.edit.play}
+              size="md"
+              variant="secondary"
+              shape="circle"
+              disabled={playLocked || preview === null}
+              onClick={onTogglePlay}
+            />
+            <IconButton
+              icon={<SkipForwardIcon size={15} />}
+              label={t.edit.nextScene}
+              size="sm"
+              variant="ghost"
+              onClick={jumpNextScene}
+            />
+          </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted">{t.edit.previewMeta(project.height, fps)}</span>
-          <IconButton
-            icon={isMuted ? <VolumeMuteIcon size={14} /> : <VolumeIcon size={14} />}
-            label={isMuted ? t.edit.unmute : t.edit.mute}
-            size="sm"
-            variant="ghost"
-            onClick={() => setIsMuted((prev) => !prev)}
-          />
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs whitespace-nowrap text-muted @md:inline">
+              {t.edit.previewMeta(project.height, fps)}
+            </span>
+            <IconButton
+              icon={isMuted ? <VolumeMuteIcon size={14} /> : <VolumeIcon size={14} />}
+              label={isMuted ? t.edit.unmute : t.edit.mute}
+              size="sm"
+              variant="ghost"
+              onClick={() => setIsMuted((prev) => !prev)}
+            />
+          </div>
         </div>
       </div>
     </main>
