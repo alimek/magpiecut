@@ -410,6 +410,7 @@ export function PickPhotosDialog({
     );
   }
 
+  const removesAll = selectedIdsArray.length === 0 && initialSelectedIds.length > 0;
   const canConfirm = canConfirmPickerSelection(selectedIdsArray.length, initialSelectedIds.length);
 
   return (
@@ -438,7 +439,9 @@ export function PickPhotosDialog({
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-ink">
-                {t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
+                {removesAll
+                  ? t.pickPhotos.nothingSelected
+                  : t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
               </span>
               {selectedIdsArray.length > 0 ? (
                 <Button size="sm" variant="ghost" onClick={handleClearSelection}>
@@ -447,30 +450,34 @@ export function PickPhotosDialog({
               ) : null}
             </div>
             <span className="text-xs text-muted">
-              {t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
+              {removesAll
+                ? t.pickPhotos.filesLeaveFilm(initialSelectedIds.length)
+                : t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
             </span>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <div className="flex flex-col items-end gap-0.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-secondary">{t.pickPhotos.qualityLabel}</span>
-                <SegmentedControl
-                  ariaLabel={t.pickPhotos.qualityLabel}
-                  value={quality}
-                  onValueChange={(value) => {
-                    if (value === "automatic" || value === "high") {
-                      onQualityChange(value);
-                    }
-                  }}
-                  options={[
-                    { value: "automatic", label: t.pickPhotos.qualityAuto },
-                    { value: "high", label: t.pickPhotos.qualityHigh },
-                  ]}
-                />
+            {removesAll ? null : (
+              <div className="flex flex-col items-end gap-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-secondary">{t.pickPhotos.qualityLabel}</span>
+                  <SegmentedControl
+                    ariaLabel={t.pickPhotos.qualityLabel}
+                    value={quality}
+                    onValueChange={(value) => {
+                      if (value === "automatic" || value === "high") {
+                        onQualityChange(value);
+                      }
+                    }}
+                    options={[
+                      { value: "automatic", label: t.pickPhotos.qualityAuto },
+                      { value: "high", label: t.pickPhotos.qualityHigh },
+                    ]}
+                  />
+                </div>
+                <span className="text-xs text-muted">{t.pickPhotos.qualityHint}</span>
               </div>
-              <span className="text-xs text-muted">{t.pickPhotos.qualityHint}</span>
-            </div>
+            )}
 
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t.common.cancel}
@@ -494,7 +501,7 @@ export function PickPhotosDialog({
                 onConfirm(selectedIdsArray, [...inFilmAlbumIdSet], albumTitlesByAsset);
               }}
             >
-              {selectedIdsArray.length === 0 && initialSelectedIds.length > 0
+              {removesAll
                 ? t.pickPhotos.removeFromFilm
                 : t.pickPhotos.useSelected(selectedIdsArray.length)}
             </Button>

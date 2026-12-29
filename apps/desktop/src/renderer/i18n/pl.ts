@@ -354,6 +354,9 @@ export const pl: Messages = {
       photos: "Zdjęcia",
       undescribed: "Do opisania",
     },
+    nothingSelected: "Nic nie wybrano",
+    filesLeaveFilm: (count) =>
+      `${count} ${pluralPl(count, "plik zniknie", "pliki znikną", "plików zniknie")} z filmu. Oryginały zostają w Zdjęciach.`,
     footerSelected: (selected, count, renew) =>
       `Wybrano ${selected}, do opisania ${count}${renew ? ` (${renew} ponownie)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>

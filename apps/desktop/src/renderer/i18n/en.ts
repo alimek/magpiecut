@@ -350,6 +350,9 @@ export const en: Messages = {
       photos: "Photos",
       undescribed: "To describe",
     },
+    nothingSelected: "Nothing selected",
+    filesLeaveFilm: (count) =>
+      `${count} ${count === 1 ? "file" : "files"} will leave the film. The originals stay in Photos.`,
     footerSelected: (selected, count, renew) =>
       `${selected} selected, ${count} to describe${renew ? ` (${renew} again)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>

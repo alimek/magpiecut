@@ -262,6 +262,8 @@ export interface Messages {
       readonly photos: string;
       readonly undescribed: string;
     };
+    readonly nothingSelected: string;
+    readonly filesLeaveFilm: (count: number) => string;
     readonly footerSelected: (selected: number, toDescribe: number, renew: number) => string;
     readonly footerDetails: (alreadyDescribed: number, cloudOnly: number) => string;
     readonly qualityLabel: string;
