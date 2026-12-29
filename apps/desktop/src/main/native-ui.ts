@@ -6,6 +6,7 @@ type UiLanguage = "en" | "pl";
 
 interface NativeMenuLabels {
   readonly about: string;
+  readonly checkForUpdates: string;
   readonly settings: string;
   readonly hide: string;
   readonly hideOthers: string;
@@ -36,6 +37,7 @@ interface NativeMenuLabels {
 const LABELS: Record<UiLanguage, NativeMenuLabels> = {
   en: {
     about: "About MagpieCut",
+    checkForUpdates: "Check for Updates…",
     settings: "Settings…",
     hide: "Hide MagpieCut",
     hideOthers: "Hide Others",
@@ -72,6 +74,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
   },
   pl: {
     about: "O MagpieCut",
+    checkForUpdates: "Sprawdź uaktualnienia…",
     settings: "Ustawienia…",
     hide: "Ukryj MagpieCut",
     hideOthers: "Ukryj pozostałe",
@@ -117,6 +120,7 @@ export function setApplicationMenu(
   language: UiLanguage,
   canExport: boolean,
   onAction: (action: MenuAction) => void,
+  checkForUpdates: () => void,
 ): void {
   const l = LABELS[language];
 
@@ -132,6 +136,7 @@ export function setApplicationMenu(
             label: "MagpieCut",
             submenu: [
               { role: "about" as const, label: l.about },
+              { label: l.checkForUpdates, click: checkForUpdates },
               { type: "separator" as const },
               {
                 label: l.settings,

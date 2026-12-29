@@ -72,51 +72,49 @@ export function PickPhotosDialog({
   const [selectedSet, setSelectedSet] = useState<Set<AssetId>>(() => new Set(initialSelectedIds));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PickerFilter>("all");
-  const loadingRef = useRef<Set<AlbumId>>(new Set());
+  const loadsRef = useRef<Map<AlbumId, Promise<ReadonlyArray<FootageItem>>>>(new Map());
   const loadingAlbums =
     open && (photosAccess === "granted" || photosAccess === "limited") && !albumsLoaded;
 
+  // Everything here stays the same between renders: the effect below must run once per opening,
+  // or each loaded album would throw the user back to the first one.
   const loadAlbumAssets = useCallback(
-    async (albumId: AlbumId): Promise<ReadonlyArray<FootageItem>> => {
-      const existing = assetsByAlbum.get(albumId);
-      if (existing) {
-        return existing;
+    (albumId: AlbumId): Promise<ReadonlyArray<FootageItem>> => {
+      const known = loadsRef.current.get(albumId);
+      if (known) {
+        return known;
       }
-      if (loadingRef.current.has(albumId)) {
-        return [];
-      }
-      loadingRef.current.add(albumId);
-      setLoadingAlbumIds((prev) => new Set(prev).add(albumId));
-
-      try {
-        const reply = await api.listAssets(albumId);
-        if (reply._tag !== "Ok") {
-          onError(reply.error);
-          return [];
-        }
-        setAssetsByAlbum((prev) => {
-          const next = new Map(prev);
-          next.set(albumId, reply.value);
-          return next;
-        });
-        const ids = reply.value.map((item) => item.id);
-        if (ids.length > 0) {
-          const descReply = await api.getDescriptions(ids);
-          if (descReply._tag === "Ok" && descReply.value.length > 0) {
-            onDescriptionsLoaded(descReply.value);
+      const load = async () => {
+        setLoadingAlbumIds((prev) => new Set(prev).add(albumId));
+        try {
+          const reply = await api.listAssets(albumId);
+          if (reply._tag !== "Ok") {
+            loadsRef.current.delete(albumId);
+            onError(reply.error);
+            return [];
           }
+          setAssetsByAlbum((prev) => new Map(prev).set(albumId, reply.value));
+          const ids = reply.value.map((item) => item.id);
+          if (ids.length > 0) {
+            const descReply = await api.getDescriptions(ids);
+            if (descReply._tag === "Ok") {
+              onDescriptionsLoaded(descReply.value);
+            }
+          }
+          return reply.value;
+        } finally {
+          setLoadingAlbumIds((prev) => {
+            const next = new Set(prev);
+            next.delete(albumId);
+            return next;
+          });
         }
-        return reply.value;
-      } finally {
-        loadingRef.current.delete(albumId);
-        setLoadingAlbumIds((prev) => {
-          const next = new Set(prev);
-          next.delete(albumId);
-          return next;
-        });
-      }
+      };
+      const loading = load();
+      loadsRef.current.set(albumId, loading);
+      return loading;
     },
-    [api, assetsByAlbum, onDescriptionsLoaded, onError],
+    [api, onDescriptionsLoaded, onError],
   );
 
   // Only list albums when the picker opens (never on app startup)

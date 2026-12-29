@@ -1,8 +1,10 @@
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 import { filmLengthFrames } from "./cut-rules.ts";
 import type { NewVersion } from "./cut-rules.ts";
-import type { ClipId, Cut, VoiceClip, VoiceLine, VoiceRecording } from "./cut.ts";
+import { ClipId, OWN_VOICE_ID } from "./cut.ts";
+import type { Cut, VoiceClip, VoiceLine, VoiceRecording } from "./cut.ts";
 import type { FrameRate } from "./media.ts";
+import { UseTerms } from "./voice.ts";
 
 type Script = ReadonlyArray<VoiceLine>;
 
@@ -47,9 +49,55 @@ export const correctVoiceLines = (
   return Result.succeed([...lines.values()]);
 };
 
-/** Another voice means recording everything again, so a film never changes its narrator halfway. */
+/**
+ * Another voice means recording everything again, so a film never changes its narrator halfway.
+ * Lines the user has spoken stay: only they can record them again.
+ */
 export const linesToRecord = (script: Script, voiceId: string): Script =>
-  script.filter(({ recording }) => recording?.voiceId !== voiceId);
+  script.filter(
+    ({ recording }) => recording?.voiceId !== voiceId && recording?.voiceId !== OWN_VOICE_ID,
+  );
+
+/** Gives one line a recording, or takes it away. Nothing when the script has no such line. */
+export const setRecording = (
+  script: Script,
+  lineId: ClipId,
+  recording?: VoiceRecording,
+): Script | undefined =>
+  script.some(({ id }) => id === lineId)
+    ? script.map((line) => {
+        const { recording: _old, ...rest } = line;
+        return line.id === lineId ? { ...rest, ...(recording && { recording }) } : line;
+      })
+    : undefined;
+
+/** What the narration of a whole film allows: as much as its strictest line does. */
+export const NarrationUse = Schema.Struct({
+  allows: UseTerms.fields.allows,
+  /** What has to be written next to the published film. */
+  credits: Schema.Array(Schema.String),
+  /** The lines that don't allow everything. Record them in another voice to lift the limit. */
+  limitedLineIds: Schema.Array(ClipId),
+});
+export type NarrationUse = typeof NarrationUse.Type;
+
+const STRICTEST_FIRST = ["private", "nonCommercial", "anything"] as const;
+
+/** Looks only at the lines that play. A recording that doesn't say is for private use. */
+export const narrationUse = ({
+  voice,
+  voiceScript = [],
+}: Pick<Cut, "voice" | "voiceScript">): NarrationUse => {
+  const terms = new Map(voiceScript.map(({ id, recording }) => [id, recording?.use]));
+  const lines = voice.map(({ id }) => ({ id, use: terms.get(id) ?? { allows: "private" } }));
+  return {
+    allows:
+      STRICTEST_FIRST.find((allows) => lines.some(({ use }) => use.allows === allows)) ??
+      "anything",
+    credits: [...new Set(lines.flatMap(({ use }) => ("credit" in use ? [use.credit] : [])))],
+    limitedLineIds: lines.filter(({ use }) => use.allows !== "anything").map(({ id }) => id),
+  };
+};
 
 /** Each line starts where it should, or as soon as the line before it has ended. */
 const startTimes = (script: Script, frameRate: FrameRate) => {

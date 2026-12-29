@@ -6,9 +6,8 @@ import type { ClipId, Cut, NewVersion, VoiceCorrection, VoiceProblem } from "@ma
 import { Effect } from "effect";
 import { AudioProvider } from "./audio-provider.ts";
 import { NoVoiceScript, VoiceLineRejected } from "./errors.ts";
-import { makeWorkFolder, writing } from "./project-folder.ts";
+import { makeWorkFolder, VOICE_FOLDER, writing } from "./project-folder.ts";
 
-const VOICE_FOLDER = "voice";
 /** Each one is a process that uses a whole core. */
 const LINES_AT_ONCE = 3;
 
@@ -30,8 +29,8 @@ export type VoiceOver = {
 };
 
 /**
- * Records the lines that have no recording in this voice yet and returns the version that plays
- * them. Either every line is recorded or nothing is kept. Files of older versions stay.
+ * Records the lines that have no recording in this voice yet, except those the user has spoken, and
+ * returns the version that plays them. Either every line is recorded or nothing is kept. Files of older versions stay.
  */
 export const recordVoiceOver = Effect.fn("recordVoiceOver")(function* ({
   corrections = [],
@@ -68,7 +67,7 @@ export const recordVoiceOver = Effect.fn("recordVoiceOver")(function* ({
         lines,
         Effect.fnUntraced(function* ({ id, text }) {
           const name = `${randomUUID()}.wav`;
-          const { durationMs } = yield* provider
+          const { durationMs, use } = yield* provider
             .speak({ file: join(workFolder, name), text, voiceId })
             .pipe(
               Effect.catchTag("NothingSpoken", ({ message }) =>
@@ -79,7 +78,7 @@ export const recordVoiceOver = Effect.fn("recordVoiceOver")(function* ({
             );
           done += 1;
           onProgress?.({ done, total: lines.length });
-          return { durationMs, id, name };
+          return { durationMs, id, name, use };
         }),
         { concurrency: LINES_AT_ONCE },
       );
@@ -87,9 +86,9 @@ export const recordVoiceOver = Effect.fn("recordVoiceOver")(function* ({
         yield* writing(() => rename(join(workFolder, name), join(folder, name)));
       }
       return new Map(
-        spoken.map(({ durationMs, id, name }) => [
+        spoken.map(({ durationMs, id, name, use }) => [
           id,
-          { durationMs, path: `${VOICE_FOLDER}/${name}`, voiceId },
+          { durationMs, path: `${VOICE_FOLDER}/${name}`, use, voiceId },
         ]),
       );
     }),

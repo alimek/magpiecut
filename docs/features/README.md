@@ -15,7 +15,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Export](export.md)             | Working | MP4, and timelines for DaVinci Resolve and Final Cut Pro         |
 | [Updates](updates.md)           | Built   | Checks for updates and asks before restarting from the app menu  |
 
-Planned: [narration the user may publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
+Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
 
 What each AI tool can make is in [AI tools](../ai-tools.md), the screens are in [Design](../design/README.md).
 

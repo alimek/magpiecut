@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { desktop } from "./desktop";
+import { allowOnlyMicrophone } from "./microphone";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, shell, protocol } from "electron";
 
@@ -72,12 +73,9 @@ if (!app.requestSingleInstanceLock()) {
     const helper = app.isPackaged
       ? join(resources, "magpie-photos")
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
-    const { stop, start } = await desktop(
-      resources,
-      helper,
-      pathToFileURL(fromDist("renderer/index.html")).href,
-      () => current,
-    );
+    const page = pathToFileURL(fromDist("renderer/index.html")).href;
+    allowOnlyMicrophone(page, () => current?.webContents);
+    const { stop, start } = await desktop(resources, helper, page, () => current);
     let stopped = false;
     let stopping = false;
     app.on("before-quit", (event) => {

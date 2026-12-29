@@ -1,6 +1,6 @@
 import Foundation
 
-/// Speaks text with the voices of macOS and reads music files for MagpieCut.
+/// Speaks text with the voices of macOS and reads recordings and music files for MagpieCut.
 ///
 /// Every answer is one JSON object per line on stdout. A failure is a last line of type `error`
 /// and exit code 1. Nothing here plays sound, listens to the microphone or uses the network.
@@ -28,6 +28,8 @@ struct Helper {
       }
       emit(
         try await speak(text, voice: arguments.text("voice"), to: arguments.file("output")))
+    case "own-voice":
+      emit(try await readVoice(arguments.file("path"), to: arguments.file("output")))
     case "music":
       emit(try readMusic(arguments.file("path"), wav: arguments.file("wav")))
     default: throw Failure(.invalidArguments, "Unknown command \(arguments.command)")

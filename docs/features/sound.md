@@ -2,20 +2,25 @@
 
 A film has its own sound, a voice-over and music.
 
-- **Voice-over.** A macOS voice speaks the lines of the plan into files. The user can correct a line and record just that one, or pick another voice, which records everything again.
+- **Voice-over.** A macOS voice speaks the lines of the plan into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken.
+- **The user's own voice.** Any line can get a recording made in the app, or an mp3, m4a, wav, aiff or flac file of up to 5 minutes. The app cuts the silence around the words and makes it as loud as a macOS voice.
 - **Music.** The user picks an mp3, m4a, wav, aiff or flac file. It is copied into the film's folder and placed to end with the film.
 - **Mix.** Music and the sound of the shots get quieter under the voice.
 
 ## Rules
 
-- Everything happens on the Mac. Nothing is sent anywhere and nothing is played while recording.
+- Today everything happens on the Mac. Nothing is sent anywhere and nothing is played while recording.
 - Each change of sound makes a new version. Older versions keep their recordings.
 - When a manual edit changes the film length, the app trims or repeats the music so it still ends with the film.
-- The app says when the end of the film cuts a line off.
+- The app says when the end of the film cuts a line off, whoever speaks it.
+- Each recording keeps what it may be used for (private, non-commercial or anything) and the credit it asks for. A film allows only what its strictest line does. The app reports this before and after an export. A recording that doesn't say is private.
+- A new voice leaves the user's own lines alone. Changing the text of such a line, or removing its recording, lets a voice speak it.
+- macOS asks for the microphone when somebody starts recording for the first time, never earlier. The camera and every other permission are refused.
 
 ## Limits
 
-- **Films with a macOS voice are for private use.** Apple's licence allows system voices for personal, non-commercial use, so such a film may not be published. A voice for publishing is [issue 25](https://github.com/alimek/magpiecut/issues/25).
+- **Films with a macOS voice are for private use.** Apple's licence allows system voices for personal, non-commercial use, so such a film may not be published. For one to publish, speak every line yourself. The user answers for the rights to a file they import.
+- **No free offline voice for publishing yet.** Piper has Polish and English voices that would do, but no official build that runs on a Mac without Python. See [AI tools](../ai-tools.md#local-speech).
 - The user is responsible for the rights to the music.
 - No AI tool we run makes speech or music. See [AI tools](../ai-tools.md).
 

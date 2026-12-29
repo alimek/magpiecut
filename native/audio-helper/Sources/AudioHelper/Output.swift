@@ -2,7 +2,8 @@ import Foundation
 
 struct Failure: Error {
   enum Code: String, Encodable {
-    case invalidArguments, nothingSpoken, unexpected, unreadable, voiceNotFound, writeFailed
+    case invalidArguments, nothingSpoken, tooLong, unexpected, unreadable, voiceNotFound
+    case writeFailed
   }
 
   let code: Code

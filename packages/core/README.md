@@ -16,6 +16,8 @@ A line in `voiceScript` says what is spoken, where it should start and, once rec
 
 - `placeVoice(cut, script, version)` lays recordings out at their real length. A line starts where it was planned, or when the line before it ends. Plans are kept, so shortening one line lets the next ones move back.
 - `findVoiceProblems(cut, frameRate)` lists recorded lines that the end of the film cuts off or leaves out. It works after any edit.
+- `narrationUse(cut)` says what the narration that plays allows, which credits it needs and which lines limit it.
+- `setRecording(script, lineId, recording)` gives a line a recording or takes it away. Place the result with `placeVoice`.
 - `placeMusic(cut, track, version)` makes music end with the film. A longer file stops there. A shorter one repeats, except when the last repeat would be under 3 seconds: then the film opens without music and the song's own ending closes it.
 - `editCut` leaves music where it was. To fit it to a new length, call `placeMusic` with `musicOf(cut)`.
 - `musicSearchWords(brief)` gives words for a music library.

@@ -1,10 +1,4 @@
-export type Voice = {
-  readonly id: string;
-  /** BCP 47 language tag, such as `pl-PL`. */
-  readonly language: string;
-  readonly name: string;
-  readonly quality: "enhanced" | "premium" | "standard";
-};
+import type { Voice } from "@magpiecut/core";
 
 export type VoiceChoice = {
   /** Nothing better than the voices every Mac has. The user can download one in System Settings. */
@@ -35,9 +29,11 @@ export const chooseVoices = (voices: ReadonlyArray<Voice>, language: string): Vo
       ? [
           {
             rank: [
+              // The first voice is the one people get without choosing, so it must not cost them.
+              voice.cost._tag === "PerUse" ? 1 : 0,
               QUALITIES.indexOf(voice.quality),
-              // Next to these, the Eloquence voices macOS lists as equally good sound like a robot.
-              voice.id.startsWith("com.apple.voice.") ? 0 : 1,
+              // The Eloquence voices macOS lists as equally good sound like a robot.
+              voice.source === "macos" && !voice.id.startsWith("com.apple.voice.") ? 1 : 0,
               spoken.region === wanted.region ? 0 : 1,
             ],
             voice,

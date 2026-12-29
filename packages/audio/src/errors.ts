@@ -26,6 +26,15 @@ export class VoiceLineRejected extends Schema.TaggedError<VoiceLineRejected>()(
   },
 ) {}
 
+/** What the user recorded, or picked for a line, can't be read as their voice. */
+export class VoiceFileUnusable extends Schema.TaggedError<VoiceFileUnusable>()(
+  "VoiceFileUnusable",
+  {
+    message: Schema.String,
+    reason: Schema.Literals(["tooLong", "unreadable", "unsupportedType"]),
+  },
+) {}
+
 /** The file is gone, damaged, protected, or not music we can use. */
 export class MusicUnusable extends Schema.TaggedError<MusicUnusable>()("MusicUnusable", {
   message: Schema.String,

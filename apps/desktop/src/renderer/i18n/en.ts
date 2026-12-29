@@ -381,6 +381,9 @@ export const en: Messages = {
     InvalidVideo: "That change would leave the video timeline invalid.",
     VoiceMissing: "The chosen system voice is not available on this Mac.",
     NothingSpoken: "The voice-over recording produced no speech.",
+    VoiceFileUnusable:
+      "That recording could not be used. Choose an MP3, M4A, WAV, AIFF or FLAC file of up to 5 minutes.",
+    VoiceSourceFailed: "The tool that speaks this voice stopped. Try again or pick another voice.",
     VoiceLineRejected: "One of the voice-over lines could not be spoken.",
     NoVoiceScript: "This cut has no voice-over script to record.",
     MusicUnusable: "That music file could not be used. Try an MP3, M4A, WAV, or AIFF file.",

@@ -10,9 +10,19 @@ import {
   MediaAsset,
   ResolvedMedia,
 } from "./media.ts";
+import { NarrationUse } from "./voice-over.ts";
+import { Voice } from "./voice.ts";
 
 const PhotosAccess = S.Literals(["granted", "limited", "denied", "notDetermined"]);
 export type PhotosAccess = typeof PhotosAccess.Type;
+const MicrophoneAccess = S.Literals(["granted", "denied", "notDetermined"]);
+export type MicrophoneAccess = typeof MicrophoneAccess.Type;
+/** What `MediaRecorder` has to make. macOS can't read its default, which is Opus. */
+export const RECORDING_TYPE = "audio/mp4;codecs=mp4a.40.2";
+/** Five minutes, the longest line, take about 7 MB. */
+const RecordedBytes = S.Uint8Array.check(
+  S.makeFilter((bytes) => bytes.byteLength > 0 && bytes.byteLength <= 32 * 1024 * 1024),
+);
 const DescriptionQuality = S.Literals(["automatic", "high"]);
 export type DescriptionQuality = typeof DescriptionQuality.Type;
 const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
@@ -70,6 +80,8 @@ export const DesktopError = S.Literals([
   "VoiceMissing",
   "NothingSpoken",
   "VoiceLineRejected",
+  "VoiceFileUnusable",
+  "VoiceSourceFailed",
   "NoVoiceScript",
   "MusicUnusable",
   "Busy",
@@ -139,6 +151,7 @@ export const JobEvent = S.Union([
     folderId: S.String,
     folderPath: S.String,
     files: S.Array(S.String),
+    narration: NarrationUse,
   }),
   S.TaggedStruct("Completed", job),
   S.TaggedStruct("Cancelled", job),
@@ -153,6 +166,7 @@ export const JobEvent = S.Union([
         "nothingSpoken",
         "unknown",
         "missing",
+        "tooLong",
         "tooShort",
         "unreadable",
         "unsupportedType",
@@ -234,20 +248,22 @@ export const desktopMethods = {
     [S.String],
     S.Struct({
       onlyBasic: S.Boolean,
-      voices: S.Array(
-        S.Struct({
-          id: S.String,
-          name: S.String,
-          language: S.String,
-          quality: S.Literals(["standard", "enhanced", "premium"]),
-        }),
-      ),
+      voices: S.Array(Voice),
     }),
   ),
   recordVoiceOver: method(
     [ProjectId, version, S.String, S.Array(S.Struct({ id: ClipId, text: S.String }))],
     S.String,
   ),
+  /** Gives a line the user's own recording, made with `RECORDING_TYPE`. A job like the voice-over. */
+  recordVoiceLine: method([ProjectId, version, ClipId, RecordedBytes], S.String),
+  /** Lets the user pick a file for a line. Null when they close the window. */
+  importVoiceLine: method([ProjectId, version, ClipId], S.NullOr(S.String)),
+  /** Takes the recording of a line away, so that a voice can speak it again. */
+  removeRecording: method([ProjectId, version, ClipId], Cut),
+  /** Never asks. macOS asks when the window starts recording for the first time. */
+  microphoneAccess: method([], MicrophoneAccess),
+  openMicrophoneSettings: method([], S.Void),
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),
   getToolGuides: method([], S.Array(ToolGuide)),
@@ -274,7 +290,12 @@ export const desktopMethods = {
   getPreview: method([ProjectId, version], Preview),
   getExportInfo: method(
     [ProjectId, version],
-    S.Struct({ cloudItems: S.Int, usedItems: S.Int, truncatedVoiceIds: S.Array(ClipId) }),
+    S.Struct({
+      cloudItems: S.Int,
+      usedItems: S.Int,
+      truncatedVoiceIds: S.Array(ClipId),
+      narration: NarrationUse,
+    }),
   ),
   exportCut: method([ProjectId, version, ExportOptions], S.String),
   showInFinder: method([S.String], S.Void),

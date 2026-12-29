@@ -2,7 +2,7 @@ import { access, constants } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import type { UpdateFailure, UpdateState } from "@magpiecut/core";
 import { Effect, Schema } from "effect";
-import { app, dialog, Menu, MenuItem } from "electron";
+import { app, dialog } from "electron";
 import electronUpdater from "electron-updater";
 import { plainNotes, updateFailure } from "./update-policy";
 
@@ -211,37 +211,27 @@ export function updates(send: (state: UpdateState) => void) {
         check();
       }
     },
-    start() {
-      const menu = Menu.getApplicationMenu();
-      const submenu = menu?.items[0]?.submenu;
-      if (menu && submenu) {
-        submenu.insert(
-          1,
-          new MenuItem({
-            label: "Check for Updates…",
-            click: () => {
-              if (state._tag === "Installing") {
-                return;
-              }
-              if (busy) {
-                check();
-                void dialog.showMessageBox({
-                  message: "Check for Updates",
-                  detail: "Try again when the current job finishes.",
-                });
-                return;
-              }
-              if (state._tag === "Ready") {
-                showResult();
-              } else {
-                manual = true;
-                check();
-              }
-            },
-          }),
-        );
-        Menu.setApplicationMenu(menu);
+    /** The user asked, so the answer is a window even when there is nothing new. */
+    checkFromMenu: () => {
+      if (state._tag === "Installing") {
+        return;
       }
+      if (busy) {
+        check();
+        void dialog.showMessageBox({
+          message: "Check for Updates",
+          detail: "Try again when the current job finishes.",
+        });
+        return;
+      }
+      if (state._tag === "Ready") {
+        showResult();
+      } else {
+        manual = true;
+        check();
+      }
+    },
+    start() {
       if (app.isPackaged) {
         check();
         timer = setInterval(check, 4 * 60 * 60 * 1000);

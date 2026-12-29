@@ -92,33 +92,48 @@ export function useProjects({
     };
   }, []);
 
+  const mergeDescriptions = useCallback((found: ReadonlyArray<AssetDescription>) => {
+    if (found.length === 0) {
+      return;
+    }
+    setDescriptions((prev) => {
+      const next = new Map(prev);
+      for (const description of found) {
+        next.set(description.assetId, description);
+      }
+      return next;
+    });
+  }, []);
+
+  // The film the user looks at now. Answers for a film they have left are dropped.
+  const openedRef = useRef<ProjectId | null>(null);
+
   const loadProjectDetails = useCallback(
     async (project: Project) => {
+      openedRef.current = project.id;
       setActiveProjectId(project.id);
       setFilmName(project.name);
       setBrief(project.brief);
       setSelectedAssetIds(project.assetIds);
+      setSelectedAssets([]);
+      onProjectLoaded(project);
 
       const [assetsReply, descReply] = await Promise.all([
         api.getAssets(project.assetIds),
         api.getDescriptions(project.assetIds),
       ]);
+      if (openedRef.current !== project.id) {
+        return;
+      }
 
       if (assetsReply._tag === "Ok") {
         setSelectedAssets(assetsReply.value);
       }
       if (descReply._tag === "Ok") {
-        setDescriptions((prev) => {
-          const next = new Map(prev);
-          for (const d of descReply.value) {
-            next.set(d.assetId, d);
-          }
-          return next;
-        });
+        mergeDescriptions(descReply.value);
       }
-      onProjectLoaded(project);
     },
-    [api, onProjectLoaded],
+    [api, mergeDescriptions, onProjectLoaded],
   );
 
   const reloadProjects = useCallback(
@@ -178,6 +193,7 @@ export function useProjects({
 
   const startNewFilm = useCallback(async () => {
     await flushProjectUpdate();
+    openedRef.current = null;
     setActiveProjectId(null);
     setFilmName("");
     setBrief(makeDefaultBrief(language));
@@ -200,6 +216,7 @@ export function useProjects({
       return null;
     }
     setProjects((prev) => [created.value, ...prev]);
+    openedRef.current = created.value.id;
     setActiveProjectId(created.value.id);
     return created.value;
   }, [flushProjectUpdate, activeProject, api, filmName, t, brief, selectedAssetIds, onError]);
@@ -218,13 +235,7 @@ export function useProjects({
         setSelectedAssets(assetsReply.value);
       }
       if (descReply._tag === "Ok") {
-        setDescriptions((prev) => {
-          const next = new Map(prev);
-          for (const d of descReply.value) {
-            next.set(d.assetId, d);
-          }
-          return next;
-        });
+        mergeDescriptions(descReply.value);
       }
 
       if (activeProject) {
@@ -236,7 +247,7 @@ export function useProjects({
         }
       }
     },
-    [selectedAssets, api, activeProject, onError],
+    [selectedAssets, api, activeProject, mergeDescriptions, onError],
   );
 
   const addFromDisk = useCallback(async () => {
@@ -264,13 +275,7 @@ export function useProjects({
 
     const descReply = await api.getDescriptions(merged);
     if (descReply._tag === "Ok") {
-      setDescriptions((prev) => {
-        const next = new Map(prev);
-        for (const d of descReply.value) {
-          next.set(d.assetId, d);
-        }
-        return next;
-      });
+      mergeDescriptions(descReply.value);
     }
 
     if (activeProject) {
@@ -281,15 +286,12 @@ export function useProjects({
         onError(updated.error);
       }
     }
-  }, [api, selectedAssetIds, activeProject, onError, onWarning, t]);
+  }, [api, selectedAssetIds, activeProject, mergeDescriptions, onError, onWarning, t]);
 
-  const mergeDescription = useCallback((description: AssetDescription) => {
-    setDescriptions((prev) => {
-      const next = new Map(prev);
-      next.set(description.assetId, description);
-      return next;
-    });
-  }, []);
+  const mergeDescription = useCallback(
+    (description: AssetDescription) => mergeDescriptions([description]),
+    [mergeDescriptions],
+  );
 
   const appendCutToProject = useCallback(
     (projectId: ProjectId, nextCut: Project["cuts"][number]) => {
@@ -320,6 +322,7 @@ export function useProjects({
     confirmPhotosSelection,
     addFromDisk,
     mergeDescription,
+    mergeDescriptions,
     appendCutToProject,
   };
 }

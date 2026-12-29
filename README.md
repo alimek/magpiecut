@@ -18,7 +18,7 @@ _Design mock-up with generated pictures._
 - Originals stay in Apple Photos or on your disk. MagpieCut stores descriptions and identifiers.
 - Only the clips used in a film are copied, into that film's folder on your Mac.
 - To describe footage, MagpieCut sends small frames to the AI tool you choose. Nothing is sent before you pick what to describe.
-- The voice-over is spoken by a macOS voice on your Mac. Music is a file you choose and is copied into the film's folder. **You are responsible for having the rights to use it.**
+- The voice-over is spoken by a macOS voice on your Mac, or by you. **Apple allows its voices only in films you keep private**, so record the lines yourself in a film you want to publish. MagpieCut asks for the microphone only when you start recording, and the recording stays in the film's folder. Music is a file you choose and is copied into the film's folder. **You are responsible for having the rights to use it.**
 
 What works today is in [docs/features](docs/features/README.md).
 
@@ -29,7 +29,7 @@ What works today is in [docs/features](docs/features/README.md).
 
 ## Development
 
-You need Node 24, pnpm and Xcode. [Vite+](https://viteplus.dev) is installed with the other dependencies.
+You need Node 26 LTS, pnpm and Xcode 26 or newer. [Vite+](https://viteplus.dev) is installed with the other dependencies.
 
 ```sh
 pnpm install

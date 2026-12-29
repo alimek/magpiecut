@@ -559,11 +559,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           photosAccess={photosAccess}
           onPhotosAccessChange={setPhotosAccess}
           descriptions={proj.descriptions}
-          onDescriptionsLoaded={(items) => {
-            for (const item of items) {
-              proj.mergeDescription(item);
-            }
-          }}
+          onDescriptionsLoaded={proj.mergeDescriptions}
           initialSelectedIds={proj.selectedAssetIds}
           quality={descriptionQuality}
           onQualityChange={setDescriptionQuality}

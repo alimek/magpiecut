@@ -382,6 +382,10 @@ export const pl: Messages = {
     InvalidVideo: "Ta zmiana spowodowałaby nieprawidłową ścieżkę wideo.",
     VoiceMissing: "Wybrany głos systemowy nie jest dostępny na tym Macu.",
     NothingSpoken: "Nagranie lektora nie zawierało mowy.",
+    VoiceFileUnusable:
+      "Nie udało się użyć tego nagrania. Wybierz plik MP3, M4A, WAV, AIFF lub FLAC do 5 minut.",
+    VoiceSourceFailed:
+      "Narzędzie z tym głosem przerwało pracę. Spróbuj ponownie lub wybierz inny głos.",
     VoiceLineRejected: "Nie udało się nagrać jednej z kwestii lektora.",
     NoVoiceScript: "Ta wersja nie ma tekstu lektora do nagrania.",
     MusicUnusable: "Nie udało się użyć tego pliku muzycznego. Wybierz MP3, M4A, WAV lub AIFF.",
