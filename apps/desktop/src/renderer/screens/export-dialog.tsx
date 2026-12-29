@@ -1,4 +1,5 @@
 import type {
+  Cut,
   DesktopApi,
   DesktopError,
   ExportFormat,
@@ -7,6 +8,7 @@ import type {
 } from "@magpiecut/core";
 import { Banner, Button, Checkbox, Dialog, Progress, SegmentedControl } from "@magpiecut/ui";
 import { useState } from "react";
+import { FilmUseNotice } from "../components/film-use-notice.tsx";
 import type { Messages } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
 import type { CutContents } from "../rules/edit-rules.ts";
@@ -37,6 +39,7 @@ export interface ExportDialogProps {
   readonly projectId: ProjectId;
   readonly filmName: string;
   readonly version: number;
+  readonly cut: Cut;
   readonly cutContents: CutContents;
   readonly exportInfoState: ExportInfoState | null;
   readonly onRetryExportInfo: () => void;
@@ -48,6 +51,7 @@ export interface ExportDialogProps {
   readonly busyReason: string | null;
   readonly onExport: (options: ExportOptions) => void;
   readonly onCancelJob: () => void;
+  readonly onCopy: (text: string) => Promise<boolean>;
   readonly t: Messages;
 }
 
@@ -57,6 +61,7 @@ export function ExportDialog({
   projectId,
   filmName,
   version,
+  cut,
   cutContents,
   exportInfoState,
   onRetryExportInfo,
@@ -64,6 +69,7 @@ export function ExportDialog({
   busyReason,
   onExport,
   onCancelJob,
+  onCopy,
   t,
 }: ExportDialogProps) {
   const [includeMp4, setIncludeMp4] = useState(true);
@@ -151,7 +157,9 @@ export function ExportDialog({
                   {...(busyReason ? { title: busyReason } : null)}
                   onClick={handleExportClick}
                 >
-                  {t.exportDialog.exportButton}
+                  {readyInfo?.use.allows === "private"
+                    ? t.exportDialog.exportAnywayButton
+                    : t.exportDialog.exportButton}
                 </Button>
               </>
             )}
@@ -184,6 +192,8 @@ export function ExportDialog({
           }
         />
       ) : null}
+
+      {readyInfo ? <FilmUseNotice cut={cut} use={readyInfo.use} onCopy={onCopy} t={t} /> : null}
 
       <div className="flex flex-col gap-2">
         {/* MP4 option */}

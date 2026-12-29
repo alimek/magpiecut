@@ -92,6 +92,7 @@ From the design system:
 | ---------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Badge                  | [18:26](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-26)     | [`badge.tsx`](../../packages/ui/src/components/badge.tsx)                         |
 | Banner                 | [29:1219](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-1219) | [`banner.tsx`](../../packages/ui/src/components/banner.tsx)                       |
+| CreditLine             | [63:3158](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3158) | [`credit-line.tsx`](../../packages/ui/src/components/credit-line.tsx)             |
 | Button                 | [18:461](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-461)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
 | IconButton             | [18:828](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-828)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
 | Checkbox               | [20:245](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-245)   | [`checkbox.tsx`](../../packages/ui/src/components/checkbox.tsx)                   |
@@ -187,7 +188,6 @@ Drawn first, not in the code yet:
 | FramedPicture              | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480) | How a picture of another shape sits in the frame                     | [`framing.ts`](../../packages/core/src/framing.ts)         |
 | VoiceLineSource            | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588) | Who speaks a line, and recording it yourself                         | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
 | VoiceOption                | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023) | One voice to choose: what it allows and its price                    | [`voice.ts`](../../packages/core/src/voice.ts)             |
-| CreditLine                 | [63:3158](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3158) | A credit to publish with the film, with “Copy”                       | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
 | LevelMeter                 | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user                               | `packages/ui`, to add                                      |
 | PanelNotice                | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494) | A short note in a narrow panel. Styled text in the app today         | `packages/ui`, to add                                      |
 | Select                     | [57:2605](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2605) | A closed list that opens the menu of macOS. A plain `<select>` today | `packages/ui`, to add                                      |
@@ -199,4 +199,4 @@ Four components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, update notices, installation guides, picture framing, the user’s own voice, what each voice and the whole film may be used for, and a tool for each job in Settings. The photo picker runs edge to edge and shows chosen albums one under another. Both export dialogs are wider. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, update notices, installation guides, picture framing, the user’s own voice, what each voice may be used for, the way from an export to the lines that limit it, and a tool for each job in Settings. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.

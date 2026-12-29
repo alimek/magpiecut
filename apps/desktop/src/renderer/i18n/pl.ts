@@ -2,6 +2,7 @@ import { pluralPl } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
 const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short" });
+const joinPl = new Intl.ListFormat("pl");
 
 export const pl: Messages = {
   app: {
@@ -26,6 +27,8 @@ export const pl: Messages = {
     close: "Zamknij",
     retry: "Spróbuj ponownie",
     done: "Gotowe",
+    copy: "Kopiuj",
+    copied: "Skopiowano",
     save: "Zapisz",
     openSettings: "Otwórz ustawienia",
     dismiss: "Zamknij powiadomienie",
@@ -392,7 +395,41 @@ export const pl: Messages = {
     finishHeading: "Dokończysz tam ręcznie",
     finishItems: ["Korekcja kolorów", "Efekty i przejścia", "Końcowy render"],
     exportButton: "Eksportuj",
+    exportAnywayButton: "Eksportuj mimo to",
     destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
+  },
+  filmUse: {
+    title: {
+      private: "Ten film jest tylko do użytku prywatnego",
+      nonCommercial: "Możesz opublikować ten film, ale nie możesz na nim zarabiać",
+    },
+    reason: ({ allows, everyLine, lines, macOSVoice, pictures }) => {
+      const films =
+        allows === "private" ? "tylko do filmów prywatnych" : "do filmów niekomercyjnych";
+      const one = lines.length === 1;
+      const sentences: Array<string> = [];
+      if (lines.length > 0) {
+        const voice = macOSVoice ? "głosem systemu macOS" : `głosem ${films}`;
+        sentences.push(
+          everyLine
+            ? `Wszystkie zdania są czytane ${voice}.`
+            : one
+              ? `Zdanie ${lines.join("")} jest czytane ${voice}.`
+              : `Zdania ${joinPl.format(lines.map(String))} są czytane ${voice}.`,
+        );
+        if (allows === "private") {
+          sentences.push("Nagraj je własnym głosem, aby opublikować film.");
+        }
+      }
+      if (pictures.length > 0) {
+        const names = joinPl.format(pictures.map((name) => `„${name}”`));
+        sentences.push(
+          `${pictures.length === 1 ? "Obraz" : "Obrazy"} ${names} ${pictures.length === 1 ? "jest" : "są"} ${films}.`,
+        );
+      }
+      return sentences.join(" ");
+    },
+    creditLabel: "Podaj to obok filmu, gdy go opublikujesz",
   },
   exportedDialog: {
     filmReady: "Film jest gotowy",

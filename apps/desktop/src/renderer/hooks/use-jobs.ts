@@ -7,6 +7,7 @@ import type {
   DesktopApi,
   DesktopError,
   ExportOptions,
+  FilmUse,
   JobEvent,
   JobId,
   ProjectId,
@@ -35,6 +36,7 @@ export interface ExportedResult {
   readonly folderId: string;
   readonly folderPath: string;
   readonly files: ReadonlyArray<string>;
+  readonly use: FilmUse;
 }
 
 export interface UseJobsOptions {
@@ -115,6 +117,7 @@ export function useJobs({
           folderId: event.folderId,
           folderPath: event.folderPath,
           files: event.files,
+          use: event.use,
         });
         break;
       case "Completed":

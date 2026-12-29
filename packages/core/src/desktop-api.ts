@@ -307,6 +307,7 @@ export const desktopMethods = {
   ),
   exportCut: method([ProjectId, version, ExportOptions], S.String),
   showInFinder: method([S.String], S.Void),
+  copyText: method([S.String], S.Void),
   cancelJob: method([S.String], S.Void),
   /** While true, closing the window or quitting first asks the page through `onCloseRequested`. */
   setUnsaved: method([S.Boolean], S.Void),
