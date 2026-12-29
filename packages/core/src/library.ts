@@ -30,7 +30,6 @@ export const LibrarySource = S.Struct({
 });
 export type LibrarySource = typeof LibrarySource.Type;
 
-const momentKind = S.Literals(["scene", "event", "speech", "sound"]);
 const nonnegative = S.Int.check(S.isGreaterThanOrEqualTo(0));
 const page = {
   sourceId: S.optionalKey(S.String),
@@ -41,7 +40,7 @@ const page = {
 export const LibraryQuery = S.Struct({
   ...page,
   text: S.optionalKey(S.String.check(S.isMaxLength(512))),
-  kind: S.optionalKey(momentKind),
+  kind: Moment.fields.kind,
   mediaKind: S.optionalKey(MediaAsset.fields.kind),
   quality: S.optionalKey(Moment.fields.quality),
   from: S.optionalKey(S.String),
@@ -55,7 +54,7 @@ export const LibraryQuery = S.Struct({
 export type LibraryQuery = typeof LibraryQuery.Type;
 export const LibraryHit = S.Struct({
   ...Moment.fields,
-  kind: momentKind,
+  kind: S.requiredKey(Moment.fields.kind),
   item: AssetId,
 });
 export type LibraryHit = typeof LibraryHit.Type;
@@ -78,7 +77,9 @@ export type PauseReason = typeof PauseReason.Type;
 export const DescribingState = S.Struct({
   options: S.NullOr(DescribingOptions),
   paused: S.NullOr(PauseReason),
-  current: S.NullOr(AssetId),
+  current: S.Array(AssetId),
+  /** Fraction completed for active videos with at least one finished part. */
+  progress: S.Record(AssetId, S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))),
   waiting: S.Int,
   cloud: S.Int,
   failed: S.Int,

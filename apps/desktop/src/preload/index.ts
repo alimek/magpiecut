@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("magpie", {
   onCloseRequested: subscribe("magpie:close", Schema.Null),
   onJobEvent: subscribe("magpie:event", JobEvent),
   onMenuAction: subscribe("magpie:menu", MenuAction),
+  onLibraryChanged: subscribe("magpie:library", Schema.Null),
   onToolsChanged: subscribe("magpie:tools", Tools),
   onUpdateState: subscribe("magpie:update", UpdateState),
 });

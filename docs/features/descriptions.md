@@ -6,9 +6,9 @@ Videos also get a list of moments. Each has a start, an end, a description and a
 
 ## What the AI sees
 
-- Automatic and High sample about once a second. On this Mac, MagpieCut compares small pictures every quarter second and adds frames around up to ten of the strongest changes per minute. High uses larger pictures. Automatic tries larger local pictures if the model is unsure.
+- Automatic and High sample about once a second. On this Mac, MagpieCut compares small pictures every quarter second and adds frames around up to ten of the strongest changes per minute. High uses larger pictures. Automatic tries larger pictures if the model is unsure.
 - Quick takes a frame about every five seconds for a first pass. Automatic and High can replace a Quick video description later.
-- The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go a minute at a time. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
+- The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go up to a minute at a time. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
 - MagpieCut moves estimated boundaries to the closest detected picture change or phrase edge within half a second. Times are stored in milliseconds from the start of the video.
 
 ## Your own model · Built
@@ -27,7 +27,7 @@ The original is only read. Temporary audio stays on the Mac. The microphone is n
 
 ## Reuse and limits
 
-- Nothing is described before the user chooses it. Only items approved in the iCloud download dialog may use the network to fetch footage.
+- Nothing is described before the user chooses it. Only items approved in the iCloud download dialog may use the network to fetch footage. Approval keeps the chosen quality and also applies to an automatic second look.
 - The picker and film screen count new and repeat requests. A description belongs to its item across films. Older notes still work, with unlabelled moments treated as scenes. They count toward the next refresh. High also refreshes descriptions made from previews.
 - Fast action between samples can be missed. Speech can be missed, especially at part boundaries or after a change of language. Sound labels and times are estimates. One unreadable item does not stop the rest.
 
@@ -38,8 +38,8 @@ Films now share one local SQLite database. On the first run the app imports exis
 The following controls are built into `DesktopApi` for the [library screens](../design/README.md) in [#102](https://github.com/alimek/magpiecut/issues/102).
 
 - The queue starts paused. After confirmation it uses the chosen tool, quality and language, including for new items in [chosen sources](footage.md#shared-library). It runs alongside editing, preview and export. Restarting keeps the user's pause or resumes unfinished work.
-- Progress separates completed, waiting, failed and iCloud items. The current item counts as waiting until its note is saved. Each cloud-only Photos item needs approval for its own download. An approved download uses high quality.
-- A sign-out or usage limit pauses the queue with a reason. Resume after resolving the problem or choosing and confirming another tool. A failed item stays available to retry on resume.
+- Progress separates completed, waiting, failed and iCloud items. Each cloud-only Photos item needs approval for its own download. Two requests can run together. Each takes up to four photos or one video. High quality and a user’s own model take one item per request. The queue uses the model selected for describing. The library reports the fraction completed after each part of a long video. Each item in progress counts as waiting until its note is saved. Pausing keeps the finished notes.
+- A missing tool, sign-out or usage limit pauses the queue immediately with a reason. A bad item is marked failed while the rest continue. If a tool fails without saying why, the queue retries unfinished items individually and pauses after three consecutive tool failures on those retries. Resume retries failed items.
 - Search matches word prefixes across the summary, details and individual moments, with or without Polish accents. Filters cover media and moment kind, capture dates, a geographic rectangle, item length, source and moment quality. Each hit gives the item, start and end in milliseconds, kind, quality and summary. Older moments count as scenes. A note with no moments matches as one scene covering the item, with both times zero for a still. Full notes can be read by item ID.
 
 ## Code

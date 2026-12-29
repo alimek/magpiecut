@@ -22,13 +22,6 @@ import { Effect, Schema as S } from "effect";
 
 export const io = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => "StorageFailed" as const });
-export function descriptionWorkspace(root: string) {
-  const scratch = join(root, randomUUID());
-  return {
-    scratch,
-    clearFrames: io(() => rm(scratch, { recursive: true, force: true })).pipe(Effect.ignore),
-  };
-}
 export const opaque = (value: string) =>
   AssetId.make(createHash("sha256").update(value).digest("hex"));
 // Keep the facts from the picker so reopening a film only needs stat, never ffprobe.

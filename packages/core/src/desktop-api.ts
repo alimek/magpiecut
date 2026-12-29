@@ -409,6 +409,8 @@ export type DesktopApi = {
 } & {
   readonly onCloseRequested: (listener: () => void) => () => void;
   readonly onUpdateState: (listener: (event: UpdateState) => void) => () => void;
+  /** Sources, progress or saved notes changed. Read the visible page again. */
+  readonly onLibraryChanged: (listener: () => void) => () => void;
   readonly onToolsChanged: (listener: (tools: Tools) => void) => () => void;
   readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;
   readonly onMenuAction: (listener: (action: MenuAction) => void) => () => void;

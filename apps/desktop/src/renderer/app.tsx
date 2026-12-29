@@ -1453,7 +1453,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             const all = [...cloudPromptIds.localIds, ...cloudPromptIds.cloudIds];
             setCloudPromptIds(null);
             requireAiConsent("describe", () => {
-              void runDescribeIds(all, "high", cloudPromptIds.cloudIds);
+              void runDescribeIds(all, descriptionQuality, cloudPromptIds.cloudIds);
             });
           }}
           onSkipCloud={() => {

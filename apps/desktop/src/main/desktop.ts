@@ -135,7 +135,6 @@ export async function desktop(
     });
   const servers = modelServers(store, modelKeys, ask);
   const ai = editing(store, library, scratch, audioHelper, servers, ask);
-  const shared = libraryService(store, library, ai);
   const folder = exportFolder(home, app.getPath("videos"));
   const film = films(
     library,
@@ -159,6 +158,7 @@ export async function desktop(
       target.send(channel, value);
     }
   };
+  const shared = libraryService(store, library, ai, () => send("magpie:library", null));
   const sendMenuAction = (action: MenuAction) => send("magpie:menu", action);
   const updater = updates((state) =>
     send("magpie:update", Schema.decodeUnknownSync(UpdateState)(state)),
@@ -168,6 +168,9 @@ export async function desktop(
     const win = currentWindow();
     updateDockProgress(win, event);
     notifyBackgroundJobDone(win, event, menuLanguage);
+    if (event._tag === "Described") {
+      shared.notify();
+    }
     send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
   }, updater);
   const lock = Semaphore.makeUnsafe(1);

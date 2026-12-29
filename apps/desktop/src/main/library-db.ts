@@ -145,6 +145,13 @@ const activeSource =
   "SELECT item FROM members JOIN sources ON sources.id=members.source WHERE members.source=? AND NOT unavailable";
 
 function libraryDatabase(db: DatabaseSync) {
+  // FTS5 writes to shadow tables. Even a subsequent unrelated UPDATE can return their
+  // last row ID from run(), outside the range Node can safely represent as a number.
+  function prepareWrite(sql: string) {
+    const statement = db.prepare(sql);
+    statement.setReadBigInts(true);
+    return statement;
+  }
   function transaction<A>(run: () => A) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -161,16 +168,16 @@ function libraryDatabase(db: DatabaseSync) {
     const row = lookup.get(id);
     return row && decodeDescription(row["document"]);
   };
-  const write = db.prepare("INSERT OR REPLACE INTO descriptions VALUES(?,?,?,?)");
-  const clearText = db.prepare(
+  const write = prepareWrite("INSERT OR REPLACE INTO descriptions VALUES(?,?,?,?)");
+  const clearText = prepareWrite(
     "DELETE FROM words WHERE rowid IN (SELECT id FROM moments WHERE item=?)",
   );
-  const clearMoments = db.prepare("DELETE FROM moments WHERE item=?");
-  const addMoment = db.prepare(
+  const clearMoments = prepareWrite("DELETE FROM moments WHERE item=?");
+  const addMoment = prepareWrite(
     "INSERT INTO moments(item,startMs,endMs,kind,quality,summary) VALUES(?,?,?,?,?,?)",
   );
-  const index = db.prepare("INSERT INTO words(rowid,text) VALUES(?,?)");
-  const completed = db.prepare("UPDATE items SET failed=0, approved=0 WHERE id=?");
+  const index = prepareWrite("INSERT INTO words(rowid,text) VALUES(?,?)");
+  const completed = prepareWrite("UPDATE items SET failed=0, approved=0 WHERE id=?");
   function put(note: AssetDescription) {
     const { assetId: id, summary, details, moments } = note;
     clearText.run(id);
@@ -180,8 +187,8 @@ function libraryDatabase(db: DatabaseSync) {
     // Stills and old notes with no ranges have one whole-item match.
     for (const moment of moments.length
       ? moments
-      : [{ startMs: 0, endMs: null, summary, quality: "good" }]) {
-      const kind = "kind" in moment && typeof moment.kind === "string" ? moment.kind : "scene";
+      : [{ startMs: 0, endMs: null, summary, quality: "good", kind: "scene" }]) {
+      const kind = moment.kind ?? "scene";
       const { lastInsertRowid } = addMoment.run(
         id,
         moment.startMs,
@@ -195,7 +202,7 @@ function libraryDatabase(db: DatabaseSync) {
     completed.run(id);
   }
 
-  const saveItem = db.prepare(`INSERT INTO items
+  const saveItem = prepareWrite(`INSERT INTO items
     (id,asset,stamp,mediaKind,captured,duration,latitude,longitude,cloud) VALUES(?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET asset=excluded.asset, mediaKind=excluded.mediaKind,
       captured=excluded.captured,duration=excluded.duration,latitude=excluded.latitude,
@@ -215,7 +222,7 @@ function libraryDatabase(db: DatabaseSync) {
       Number(asset.availability === "cloudOnly"),
     );
   }
-  const link = db.prepare("INSERT OR IGNORE INTO members VALUES(?,?)");
+  const link = prepareWrite("INSERT OR IGNORE INTO members VALUES(?,?)");
   const findItem = db.prepare("SELECT asset,stamp FROM items WHERE id=?");
   function stored(id: AssetId) {
     const row = findItem.get(id);
@@ -227,7 +234,7 @@ function libraryDatabase(db: DatabaseSync) {
       stamp: S.decodeUnknownSync(S.NullOr(S.String))(row["stamp"]),
     };
   }
-  const forgetApprovals = db.prepare(
+  const forgetApprovals = prepareWrite(
     "UPDATE items SET approved=0, failed=0 WHERE (approved OR failed) AND NOT EXISTS (SELECT 1 FROM members WHERE item=items.id)",
   );
   function reconcile(
@@ -238,7 +245,7 @@ function libraryDatabase(db: DatabaseSync) {
       if (!db.prepare("SELECT 1 FROM sources WHERE id=?").get(id)) {
         return;
       }
-      db.prepare("UPDATE sources SET unavailable=0 WHERE id=?").run(id);
+      prepareWrite("UPDATE sources SET unavailable=0 WHERE id=?").run(id);
       const old = new Set(
         db
           .prepare("SELECT item FROM members WHERE source=?")
@@ -251,7 +258,7 @@ function libraryDatabase(db: DatabaseSync) {
           link.run(id, asset.id);
         }
       }
-      const unlink = db.prepare("DELETE FROM members WHERE source=? AND item=?");
+      const unlink = prepareWrite("DELETE FROM members WHERE source=? AND item=?");
       for (const item of old) {
         unlink.run(id, item);
       }
@@ -393,14 +400,17 @@ function libraryDatabase(db: DatabaseSync) {
       )
       .map((row) => decodeEntry({ item: visible(row["asset"]), status: row["status"] }));
   }
-  function state(current: AssetId | null): DescribingState {
+  function state(
+    current: ReadonlyArray<AssetId>,
+    progress: DescribingState["progress"] = {},
+  ): DescribingState {
     const counts = { done: 0, waiting: 0, cloud: 0, failed: 0 };
     for (const row of db
       .prepare(`SELECT status,count(*) AS n FROM (${queue}) GROUP BY status`)
       .all(...parameters())) {
       counts[S.decodeUnknownSync(LibraryEntry.fields.status)(row["status"])] = Number(row["n"]);
     }
-    return { ...settings(), current, ...counts };
+    return { ...settings(), current, progress, ...counts };
   }
   return {
     close: () => db.close(),
@@ -438,23 +448,23 @@ function libraryDatabase(db: DatabaseSync) {
         put(note);
       }),
     add: (id: string, source: Source, name: string) => {
-      db.prepare("INSERT OR IGNORE INTO sources(id,source,name) VALUES(?,?,?)").run(
+      prepareWrite("INSERT OR IGNORE INTO sources(id,source,name) VALUES(?,?,?)").run(
         id,
         JSON.stringify(source),
         name,
       );
     },
     unavailable: (id: string) => {
-      db.prepare("UPDATE sources SET unavailable=1 WHERE id=?").run(id);
+      prepareWrite("UPDATE sources SET unavailable=1 WHERE id=?").run(id);
     },
     remove: (id: string) =>
       transaction(() => {
-        db.prepare("DELETE FROM sources WHERE id=?").run(id);
+        prepareWrite("DELETE FROM sources WHERE id=?").run(id);
         forgetApprovals.run();
       }),
     approve: (ids: ReadonlyArray<AssetId>) =>
       transaction(() => {
-        const approve = db.prepare(
+        const approve = prepareWrite(
           "UPDATE items SET approved=1,failed=0 WHERE cloud AND id=? AND EXISTS (SELECT 1 FROM active WHERE active.id=items.id)",
         );
         for (const id of ids) {
@@ -462,15 +472,15 @@ function libraryDatabase(db: DatabaseSync) {
         }
       }),
     pause: (reason: PauseReason) => {
-      db.prepare("UPDATE settings SET paused=?").run(reason);
+      prepareWrite("UPDATE settings SET paused=?").run(reason);
     },
     resume: (options: DescribingOptions) =>
       transaction(() => {
-        db.prepare("UPDATE settings SET paused=NULL, options=?").run(JSON.stringify(options));
+        prepareWrite("UPDATE settings SET paused=NULL, options=?").run(JSON.stringify(options));
         db.exec("UPDATE items SET failed=0");
       }),
     fail: (id: AssetId) => {
-      db.prepare("UPDATE items SET failed=1 WHERE id=?").run(id);
+      prepareWrite("UPDATE items SET failed=1 WHERE id=?").run(id);
     },
   };
 }

@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { toolFailureReason } from "@magpiecut/ai";
+import { descriptionRun, runLimit, recoverRun } from "./description-queue";
 import type { AssetId, DescribingOptions, MediaAsset, PauseReason } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
 import { Cause, Effect, Exit, Fiber } from "effect";
@@ -44,10 +44,16 @@ const scan = (store: Store, media: MediaLibrary["Service"]) =>
     return items;
   });
 
-export function libraryService(store: Store, media: MediaLibrary["Service"], ai: AI) {
+export function libraryService(
+  store: Store,
+  media: MediaLibrary["Service"],
+  ai: AI,
+  sendChange: () => void,
+) {
   const { db } = store;
   const inspect = scan(store, media);
-  let current: AssetId | null = null;
+  const progress = new Map<AssetId, number>();
+  let current: ReadonlyArray<AssetId> = [];
   let worker: Fiber.Fiber<void, unknown> | undefined;
   let scanning: Fiber.Fiber<void, unknown> | undefined;
   let stopped = false;
@@ -56,7 +62,110 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
   const watchers = new Map<string, Fiber.Fiber<void, unknown>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const pause = (reason: PauseReason) => database(() => db.pause(reason));
+  // One trailing notification covers all the changes since the last redraw.
+  let notification: ReturnType<typeof setTimeout> | undefined;
+  const notify = () => {
+    if (stopped || notification) {
+      return;
+    }
+    notification = setTimeout(() => {
+      notification = undefined;
+      sendChange();
+    }, 250);
+  };
+  const setCurrent = (ids: ReadonlyArray<AssetId>) => {
+    current = ids;
+    for (const id of progress.keys()) {
+      if (!ids.includes(id)) {
+        progress.delete(id);
+      }
+    }
+    notify();
+  };
+  const pause = (reason: PauseReason) =>
+    database(() => {
+      db.pause(reason);
+      notify();
+    });
+
+  const prepare = Effect.fnUntraced(function* (id: AssetId) {
+    const saved = yield* database(() => db.stored(id));
+    if (!saved) {
+      return yield* Effect.fail("StorageFailed" as const);
+    }
+    // A file can become an iCloud Drive placeholder while earlier items are being described.
+    const source = saved.asset.source;
+    if (source._tag === "Disk") {
+      const [file] = yield* media
+        .listFiles(source.path, false)
+        .pipe(Effect.orElseSucceed(() => []));
+      if (!file || file.stamp !== saved.stamp || !(yield* Effect.isSuccess(store.checkFile(id)))) {
+        yield* database(() => db.fail(id));
+        return [];
+      }
+    }
+    return [saved.asset];
+  });
+
+  let consecutive = 0;
+  const attempt = Effect.fnUntraced(function* (
+    run: ReturnType<typeof descriptionRun>,
+    ids: ReadonlyArray<AssetId>,
+    isolated: boolean,
+  ) {
+    const waiting = yield* database(() => ids.filter(db.waiting));
+    if (!waiting.length) {
+      return [];
+    }
+    progress.clear();
+    setCurrent(waiting);
+    const assets = (yield* Effect.forEach(waiting, prepare, { concurrency: 4 })).flat();
+    setCurrent(assets.map((asset) => asset.id));
+    if (!assets.length) {
+      return [];
+    }
+    const result = yield* Effect.result(
+      ai.describe(
+        assets,
+        run.options.quality,
+        run.options.language,
+        () => undefined,
+        (event) => {
+          if (event._tag === "Described") {
+            consecutive = 0;
+            setCurrent(current.filter((id) => id !== event.description.assetId));
+          }
+        },
+        run.downloads,
+        run.options.tool,
+        (id, fraction) => {
+          progress.set(id, fraction);
+          notify();
+        },
+      ),
+    );
+    if (result._tag === "Success") {
+      consecutive = 0;
+      return [];
+    }
+    const error = result.failure;
+    if (typeof error === "string") {
+      if (error === "ToolMissing") {
+        yield* pause(yield* ai.describeBlock(run.options.tool));
+      } else {
+        yield* pause(error === "ConsentRequired" ? "consentRequired" : "storage");
+      }
+      return [];
+    }
+    const unfinished = yield* database(() => current.filter(db.waiting));
+    const recovery = recoverRun(error, unfinished, isolated, consecutive);
+    consecutive = recovery.consecutive;
+    yield* database(() => recovery.failed.forEach(db.fail));
+    if (recovery.pause) {
+      yield* pause(recovery.pause);
+    }
+    return recovery.retry;
+  });
   const run = Effect.gen(function* () {
     let afterId: AssetId | undefined;
     while (!stopped && !scanning) {
@@ -64,65 +173,24 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
       if (paused || !options) {
         return;
       }
-      const [next] = yield* database(() =>
-        db.list({ status: "waiting", limit: 1, ...(afterId && { afterId }) }),
-      );
-      if (!next) {
-        return;
-      }
-      const { id } = next.item;
-      current = id;
-      afterId = id;
-      const saved = yield* database(() => db.stored(id));
-      if (!saved) {
-        return yield* pause("storage");
-      }
-      const cloud = saved.asset.availability === "cloudOnly";
-      // A file can become an iCloud Drive placeholder while earlier items are being described.
-      const source = saved.asset.source;
-      if (source._tag === "Disk") {
-        const [file] = yield* media
-          .listFiles(source.path, false)
-          .pipe(Effect.orElseSucceed(() => []));
-        if (!file || file.stamp !== saved.stamp) {
-          yield* database(() => db.fail(id));
-          continue;
-        }
-      }
-      // Only a per-item approval lets a cloud item reach the head of the queue.
-      const describe = ai.describe(
-        [saved.asset],
-        cloud ? "high" : options.quality,
-        options.language,
-        () => undefined,
-        () => undefined,
-        new Set(cloud ? [id] : []),
-        options.tool,
-      );
-      yield* store.checkFile(id).pipe(
-        Effect.andThen(describe),
-        Effect.catch((error) =>
-          Effect.gen(function* () {
-            if (error === "ToolMissing") {
-              return yield* pause(yield* ai.describeBlock(options.tool));
-            }
-            if (error === "ConsentRequired") {
-              return yield* pause("consentRequired");
-            }
-            if (error === "StorageFailed") {
-              return yield* pause("storage");
-            }
-            if (
-              typeof error === "object" &&
-              (error._tag === "ToolFailed" || error._tag === "ToolTimedOut")
-            ) {
-              return yield* pause(toolFailureReason(error.message) ?? "failed");
-            }
-            yield* database(() => db.fail(id));
-          }),
+      const batch = yield* database(() =>
+        descriptionRun(
+          options,
+          db.list({ status: "waiting", limit: runLimit(options), ...(afterId && { afterId }) }),
         ),
       );
-      current = null;
+      if (!batch.ids.length) {
+        return;
+      }
+      afterId = batch.ids.at(-1);
+      const retry = yield* attempt(batch, batch.ids, false);
+      for (const id of retry) {
+        if ((yield* database(db.settings)).paused) {
+          return;
+        }
+        yield* attempt(batch, [id], true);
+      }
+      setCurrent([]);
       yield* Effect.yieldNow;
     }
   });
@@ -137,7 +205,7 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
     again = false;
     worker = Effect.runFork(Effect.yieldNow.pipe(Effect.andThen(run)));
     worker.addObserver((exit) => {
-      current = null;
+      setCurrent([]);
       worker = undefined;
       if (Exit.isFailure(exit) && !stopped && !Cause.hasInterrupts(exit.cause)) {
         Effect.runSyncExit(pause("storage"));
@@ -189,7 +257,8 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
           db.unavailable(info.id);
         }
       });
-      if (current && !db.waiting(current)) {
+      notify();
+      if (current.some((id) => !db.waiting(id))) {
         yield* cancel;
       }
     }
@@ -228,11 +297,13 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
         const key = "path" in source ? source.path : source._tag === "Album" ? source.albumId : "";
         db.add(opaque(JSON.stringify([source._tag, key])), source, name);
       }
+      notify();
       refresh();
     });
   const remove = Effect.fnUntraced(function* (id: string) {
     yield* database(() => db.remove(id));
-    if (current && !db.waiting(current)) {
+    notify();
+    if (current.some((id) => !db.waiting(id))) {
       yield* cancel;
     }
     refresh();
@@ -241,24 +312,30 @@ export function libraryService(store: Store, media: MediaLibrary["Service"], ai:
     if (!(yield* ai.requestConsent("describe", options.tool))) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
+    again = false;
     yield* cancel;
     yield* database(() => db.resume(options));
+    consecutive = 0;
+    notify();
     kick();
   });
   return {
+    notify,
     add,
     remove,
     refresh,
     resume,
     pause: pause("paused").pipe(Effect.andThen(cancel)),
-    state: database(() => db.state(current)),
+    state: database(() => db.state(current, Object.fromEntries(progress))),
     approve: (ids: ReadonlyArray<AssetId>) =>
       database(() => {
         db.approve(ids);
+        notify();
         kick();
       }),
     stop: Effect.suspend(() => {
       stopped = true;
+      clearTimeout(notification);
       clearTimeout(timer);
       return Fiber.interruptAll([
         ...watchers.values(),

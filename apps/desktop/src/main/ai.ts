@@ -35,7 +35,7 @@ import type {
 import type { MediaLibrary } from "@magpiecut/photos";
 import { Effect, Stream, Schema, Semaphore } from "effect";
 import type { Publish, Report } from "./jobs";
-import { descriptionWorkspace, publicCut } from "./storage";
+import { publicCut } from "./storage";
 import type { Store, Preferences, Consent } from "./storage";
 
 function model(info: ToolInfo, role: "describe" | "plan") {
@@ -140,14 +140,12 @@ const keyFor = (project: Project, cut: Cut) => JSON.stringify([project.id, cut.i
 export function editing(
   store: Store,
   library: MediaLibrary["Service"],
-  temporaryRoot: string,
+  scratch: string,
   audioHelper: string,
   servers: ReturnType<typeof modelServers>,
   ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
-  setToolTemporaryRoot(temporaryRoot);
-  // Only description frames live here. Release them between batches of a long library run.
-  const { scratch, clearFrames } = descriptionWorkspace(temporaryRoot);
+  setToolTemporaryRoot(scratch);
   // A film and the library may ask for the same note. Recheck it inside this permit.
   const descriptions = Semaphore.makeUnsafe(1);
   const failures = new Map<ToolRole, Failure>();
@@ -334,6 +332,7 @@ export function editing(
     publish: Publish,
     downloads: ReadonlySet<AssetId>,
     confirmed?: Tool,
+    onPart?: (id: AssetId, fraction: number) => void,
   ) {
     const { tool, model } = yield* select("describe", confirmed);
     const existing = yield* store.descriptions(assets.map((asset) => asset.id));
@@ -341,13 +340,8 @@ export function editing(
       needsDescription(existing.get(asset.id), quality),
     ).length;
     const partial = new Map<AssetId, number>();
-    // Automatic retries may request larger local frames without iCloud consent.
-    const loadFrames = descriptionFrames(
-      library,
-      scratch,
-      audioHelper,
-      quality === "high" ? downloads : new Set(),
-    );
+    // A second look may download only the same approved items.
+    const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads);
     let done = 0;
     const progress = () =>
       report("describing", done + [...partial.values()].reduce((sum, n) => sum + n, 0), total);
@@ -362,6 +356,7 @@ export function editing(
         loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
       onProgress(id, fraction) {
         partial.set(id, fraction);
+        onPart?.(id, fraction);
         progress();
       },
       ...((model !== "default" || tool.info.id === "own") && { model }),
@@ -380,7 +375,6 @@ export function editing(
       Effect.tap(() => Effect.sync(() => failures.delete("describe"))),
       Effect.tapErrorTag("ToolFailed", remember("describe")),
       Effect.tapErrorTag("ToolTimedOut", remember("describe")),
-      Effect.ensuring(clearFrames),
     );
   }, Semaphore.withPermit(descriptions));
   // Only retry prompts from an accepted plan, never picture data supplied by the window.

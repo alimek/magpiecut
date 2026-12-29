@@ -19,8 +19,10 @@ Built in the desktop process. The [library screens](../design/README.md) come in
 
 - A source can be an album, all of Photos, a folder including subfolders, or a single file. The native file picker chooses disk paths. The library checks for changes on launch, on focus and after a notification from Photos or the file system.
 - A folder scan skips hidden files, packages, symbolic links and iCloud Drive placeholders. Download a placeholder in Finder to include it. A changed disk file gets a new identity using the same rules as saved films.
-- An item in two sources counts once. When its last source goes away, the item leaves search and the background queue. The original, existing films and saved descriptions stay intact. Choosing the item again brings its notes back.
+- An item in two sources counts once. When its last source goes away, the item leaves search and the background queue. The original, existing films and saved descriptions stay intact. Choosing the item again brings its notes back. Removing an item’s last source stops a run that includes it. Other unfinished items return to the queue.
 - A source that cannot be read is marked unavailable. Its items return on a successful scan. Photos access is never requested by a scan.
+
+The window can subscribe to `onLibraryChanged` to refresh its visible page when sources, progress or saved descriptions change. Updates arrive at most four times a second.
 
 See [describing and searching the library](descriptions.md#shared-library) for download approval and the queue.
 

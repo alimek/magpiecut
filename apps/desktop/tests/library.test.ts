@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AssetId, DESCRIPTION_PROMPT_VERSION, ProjectId } from "@magpiecut/core";
+import { AssetId, DESCRIPTION_PROMPT_VERSION, needsDescription, ProjectId } from "@magpiecut/core";
 import type { AssetDescription, MediaAsset, Project } from "@magpiecut/core";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -57,7 +57,7 @@ describe("library choices", () => {
     db.reconcile("all", [item(boat)]);
     db.reconcile("second", [item(boat)]);
     db.save(note());
-    expect(db.state(null).done).toBe(1);
+    expect(db.state([]).done).toBe(1);
     db.reconcile("all", [item(clip("new"))]);
     expect(db.list({ sourceId: "all" }).map((entry) => entry.item.filename)).toEqual(["new.mov"]);
     expect(db.search({ sourceId: "all" })).toEqual([]);
@@ -70,14 +70,29 @@ describe("library choices", () => {
     db.unavailable("all");
     expect(db.list({})).toEqual([]);
     db.reconcile("all", [item(boat)]);
-    expect(db.state(null).done).toBe(1);
+    expect(db.state([]).done).toBe(1);
+  });
+
+  it("refreshes the same descriptions as a film for each quality and prompt version", () => {
+    db.reconcile("all", [item(boat)]);
+    const version = DESCRIPTION_PROMPT_VERSION;
+    for (const promptVersion of [version - 1, version, version + 1]) {
+      for (const inputQuality of ["quick", "preview", "high"] as const) {
+        const description = { ...note(), inputQuality, promptVersion };
+        db.save(description);
+        for (const quality of ["quick", "automatic", "high"] as const) {
+          db.resume({ ...options, quality });
+          expect(db.waiting(boat.id)).toBe(needsDescription(description, quality));
+        }
+      }
+    }
   });
 
   it("keeps a paused queue, unfinished work, and consent only for the chosen cloud item", async () => {
     const first = clip("first", true),
       second = clip("second", true);
     db.reconcile("all", [boat, first, second, clip("damaged")].map(item));
-    expect(db.state(null)).toMatchObject({ paused: "paused", waiting: 2, cloud: 2 });
+    expect(db.state([])).toMatchObject({ paused: "paused", waiting: 2, cloud: 2 });
     db.resume(options);
     db.approve([first.id]);
     db.fail(clip("damaged").id);
@@ -85,7 +100,7 @@ describe("library choices", () => {
     db.pause("limitReached");
     db.close();
     db = await open();
-    expect(db.state(null)).toMatchObject({
+    expect(db.state([])).toMatchObject({
       paused: "limitReached",
       waiting: 1,
       cloud: 1,
@@ -96,14 +111,14 @@ describe("library choices", () => {
     expect(db.waiting(first.id)).toBe(true);
     expect(db.waiting(second.id)).toBe(false);
     db.resume({ ...options, quality: "high" });
-    expect(db.state(null)).toMatchObject({ waiting: 3, cloud: 1, paused: null });
+    expect(db.state([])).toMatchObject({ waiting: 3, cloud: 1, paused: null });
     db.reconcile("all", [item(second)]);
     db.reconcile("all", [item(first), item(clip("second"))]);
     expect(db.waiting(first.id)).toBe(false);
     expect(db.waiting(second.id)).toBe(true);
     db.close();
     db = await open();
-    expect(db.state(null)).toMatchObject({ paused: null, waiting: 1, cloud: 1 });
+    expect(db.state([])).toMatchObject({ paused: null, waiting: 1, cloud: 1 });
   });
 });
 
