@@ -7,11 +7,11 @@
       "ignoreDependencies": ["@magpiecut/core", "effect", "@magpiecut/ui"]
     },
     "packages/render": {
-      "ignoreDependencies": [".+"]
+      "entry": ["src/composition/entry.ts"]
     },
     "packages/ui": {
       "ignoreDependencies": [".+"]
     }
   },
-  "ignoreBinaries": ["swift"]
+  "ignoreBinaries": ["sips", "swift"]
 }
