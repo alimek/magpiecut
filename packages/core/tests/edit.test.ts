@@ -93,6 +93,17 @@ it("moves connections with their host, leaving music and scene times in place", 
   expect(next.scenes).toEqual(cut.scenes);
   expect(next.music).toEqual(cut.music);
 });
+it("moves lines that are not spoken yet like recorded ones", () => {
+  const line = { ...overlay, id: ClipId.make("line"), text: "Voice" };
+  const next = Result.getOrThrow(
+    editCut(
+      { ...cut, voiceScript: [line] },
+      { _tag: "Trim", id: first, sourceInMs: 0, durationFrames: 10 },
+      context,
+    ),
+  );
+  expect(next.voiceScript).toEqual([{ ...line, startFrame: 15 }]);
+});
 it("keeps scene boundaries on shot boundaries after moving unequal shots", () => {
   const shorter = edit({ _tag: "Trim", id: first, sourceInMs: 0, durationFrames: 10 });
   const moved = Result.getOrThrow(

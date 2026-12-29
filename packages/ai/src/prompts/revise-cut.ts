@@ -1,0 +1,12 @@
+import { planCutPrompt } from "./plan-cut.ts";
+
+export const reviseCutPrompt = {
+  text: `${planCutPrompt.text}
+
+This time the film exists already, as "currentCut". Change it as "instruction" asks and return the whole film again.
+- Change only what the instruction needs. Copy everything else exactly, numbers included.
+- The instruction comes before the original brief, also about length.
+- Keep the id of a scene that stays, even if its contents change. Give a new scene a new id.
+- changes: what you changed, for the user to read: 1 to 6 short sentences in the language of the instruction. List only real differences.`,
+  version: 1,
+} as const;

@@ -1,0 +1,202 @@
+import { describe, expect, it } from "@effect/vitest";
+import { ClipId, diffCuts } from "@magpiecut/core";
+import type { Brief, Cut } from "@magpiecut/core";
+import { Effect } from "effect";
+import type { Draft } from "../src/draft.ts";
+import { planCut, reviseCut } from "../src/index.ts";
+import { asset, description, scriptedTool } from "./footage.ts";
+
+const brief: Brief = {
+  aspectRatio: "16:9",
+  lengthSeconds: 6,
+  pace: "calm",
+  prompt: "A weekend in the mountains",
+  voiceLanguage: "en",
+};
+
+type DraftScene = Draft["scenes"][number];
+
+const scene = (id: string, shots: DraftScene["shots"], changes: Partial<DraftScene> = {}) => ({
+  id,
+  name: id,
+  note: "",
+  shots,
+  titles: [],
+  voice: [],
+  ...changes,
+});
+const shot = (item: string, startMs: number, durationMs: number) => ({
+  durationMs,
+  item,
+  label: item,
+  startMs,
+});
+const film = (...scenes: Draft["scenes"]) => ({ music: null, scenes });
+const line = (text: string, startMs: number) => ({ startMs, text });
+const good = film(scene("s1", [shot("a1", 1000, 3000)]), scene("s2", [shot("a2", 0, 3000)]));
+
+const options = {
+  assets: [asset("road", 10_000), asset("cabin")],
+  brief,
+  cuts: [],
+  descriptions: new Map(
+    [description("road"), description("cabin")].map((known) => [known.assetId, known]),
+  ),
+  frameRate: { denominator: 1, numerator: 25 },
+};
+
+const plan = (...answers: ReadonlyArray<unknown>) => {
+  const { requests, tool } = scriptedTool(answers);
+  return planCut(tool, options).pipe(Effect.map((cut) => ({ cut, requests })));
+};
+
+const revise = (from: Cut, cuts: ReadonlyArray<Cut>, draft: Draft) => {
+  const { requests, tool } = scriptedTool([{ ...draft, changes: ["Shorter opening."] }]);
+  return reviseCut(tool, { ...options, cuts, from, instruction: "Shorten the opening" }).pipe(
+    Effect.map((revision) => ({ ...revision, requests })),
+  );
+};
+
+describe("planning a cut", () => {
+  it.effect("places shots one after another on whole frames", () =>
+    Effect.gen(function* () {
+      const { cut } = yield* plan(good);
+
+      expect(cut.version).toBe(1);
+      expect(cut.video).toMatchObject([
+        { assetId: "road", durationFrames: 75, sourceInMs: 1000, startFrame: 0 },
+        { assetId: "cabin", durationFrames: 75, sourceInMs: 0, startFrame: 75 },
+      ]);
+      expect(cut.scenes).toMatchObject([{ startFrame: 0 }, { startFrame: 75 }]);
+    }),
+  );
+
+  it.effect("sends problems back and takes the corrected plan", () =>
+    Effect.gen(function* () {
+      const tooLong = film(scene("s1", [shot("a1", 8000, 3000), shot("a7", 0, 3000)]));
+      const { cut, requests } = yield* plan(tooLong, good);
+
+      expect(requests).toHaveLength(2);
+      expect(requests[1]?.prompt).toContain("A shot of a1 runs 1000 ms past its end");
+      expect(requests[1]?.prompt).toContain('There is no footage called "a7"');
+      expect(cut.video).toHaveLength(2);
+    }),
+  );
+
+  it.effect("gives up with the remaining problems after three attempts", () =>
+    Effect.gen(function* () {
+      const empty = film(scene("s1", []));
+      const { requests, tool } = scriptedTool([empty, "nonsense", empty, good]);
+      const error = yield* planCut(tool, options).pipe(Effect.flip);
+
+      expect(requests).toHaveLength(3);
+      expect(error).toMatchObject({
+        _tag: "CutNotPlanned",
+        problems: expect.arrayContaining(["The film has no shots."]),
+      });
+    }),
+  );
+
+  it.effect("accepts a film that stays too short when nothing else is wrong", () =>
+    Effect.gen(function* () {
+      const short = film(scene("s1", [shot("a1", 0, 2000)]));
+      const { cut, requests } = yield* plan(short, short, short);
+
+      expect(requests[1]?.prompt).toContain("The film lasts 2 s instead of 6 s");
+      expect(requests).toHaveLength(3);
+      expect(cut.video).toHaveLength(1);
+    }),
+  );
+
+  it.effect("sends back near-identical neighbours, but not two moments of one video", () =>
+    Effect.gen(function* () {
+      const twice = film(scene("s1", [shot("a1", 0, 3000), shot("a1", 3200, 3000)]));
+      const apart = film(scene("s1", [shot("a1", 0, 3000), shot("a1", 6000, 3000)]));
+      const { cut, requests } = yield* plan(twice, apart);
+
+      expect(requests).toHaveLength(2);
+      expect(cut.video[1]?.sourceInMs).toBe(6000);
+    }),
+  );
+
+  it.effect("sends back a voice line that doesn't fit before the next one", () =>
+    Effect.gen(function* () {
+      const crowded = film(
+        scene("s1", [shot("a1", 0, 6000)], {
+          voice: [line("x".repeat(45), 0), line("Then we arrived.", 1000)],
+        }),
+      );
+      const { requests } = yield* plan(crowded, good);
+
+      expect(requests[1]?.prompt).toContain("needs 3 s, but has only 1 s");
+    }),
+  );
+});
+
+describe("revising a cut", () => {
+  it.effect("numbers the new version after the latest one, whichever it was made from", () =>
+    Effect.gen(function* () {
+      const { cut: first } = yield* plan(good);
+      const before = structuredClone(first);
+      const third: Cut = { ...first, version: 3 };
+      const shorter = film(
+        scene("s1", [shot("a1", 1000, 1000)]),
+        scene("s2", [shot("a2", 0, 3000)]),
+      );
+      const { changes, cut, requests } = yield* revise(first, [first, third], shorter);
+
+      expect(cut.version).toBe(4);
+      expect(cut.id).not.toBe(first.id);
+      expect(changes).toEqual(["Shorter opening."]);
+      expect(first).toEqual(before);
+      // The brief asked for 6 s, but the instruction comes first.
+      expect(requests).toHaveLength(1);
+    }),
+  );
+
+  it.effect("keeps recorded voice, music and pictures, and moves them with the film", () =>
+    Effect.gen(function* () {
+      const spoken = { voice: [{ startMs: 1000, text: "We arrived." }] };
+      const { cut: planned } = yield* plan(
+        film(scene("s1", [shot("a1", 0, 3000)]), scene("s2", [shot("a2", 0, 3000)], spoken)),
+      );
+      const clip = { durationFrames: 25, id: ClipId.make("x"), path: "x", startFrame: 100 };
+      const first: Cut = {
+        ...planned,
+        graphics: [{ ...clip, label: "Map" }],
+        music: [{ ...clip, durationFrames: 150, gainDb: 0, startFrame: 0, title: "Song" }],
+        voice: [{ ...clip, text: "We arrived." }],
+      };
+      const { cut } = yield* revise(
+        first,
+        [first],
+        film(scene("s1", [shot("a1", 0, 1000)]), scene("s2", [shot("a2", 0, 3000)], spoken)),
+      );
+
+      expect(cut.graphics).toMatchObject([{ startFrame: 50 }]);
+      expect(cut.voice).toMatchObject([{ durationFrames: 25, startFrame: 50 }]);
+      expect(cut.music).toMatchObject([{ durationFrames: 100, startFrame: 0 }]);
+    }),
+  );
+
+  it.effect("changes only what was asked when the new version is compared with the old one", () =>
+    Effect.gen(function* () {
+      const { cut: first } = yield* plan(good);
+      const { cut } = yield* revise(
+        first,
+        [first],
+        film(
+          scene("s1", [shot("a1", 2000, 1000)]),
+          scene("s2", [shot("a2", 0, 3000)]),
+          scene("s3", [shot("a1", 7000, 1000)]),
+        ),
+      );
+
+      expect(
+        diffCuts(first, cut)
+          .changes.filter(({ track }) => track === "video")
+          .map(({ _tag }) => _tag),
+      ).toEqual(["Changed", "Shifted", "Added"]);
+    }),
+  );
+});
