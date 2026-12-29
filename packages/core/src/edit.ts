@@ -124,7 +124,12 @@ export function editCut(
   if (context.id === cut.id || new Set(original.map((item) => item.id)).size !== original.length) {
     return invalid;
   }
-  const at = apply(shots, cut, edit);
+  // Trimming the left edge changes how long a still is held, never its source position.
+  const trimmed = edit._tag === "Trim" ? original.find((clip) => clip.id === edit.id) : undefined;
+  const still =
+    trimmed &&
+    (trimmed.livePart === "photo" || context.assets.get(trimmed.assetId)?.kind === "photo");
+  const at = apply(shots, cut, edit._tag === "Trim" && still ? { ...edit, sourceInMs: 0 } : edit);
   if (at === undefined) {
     return invalid;
   }

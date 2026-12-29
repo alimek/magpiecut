@@ -113,6 +113,7 @@ export const en: Messages = {
     cancelLabel: "Keep Open",
   },
   newFilm: {
+    shapeLocked: "Set by the first cut",
     sidebarHeading: "Your films",
     newFilmButton: "New film",
     noCutYet: "New, no cut yet",
@@ -452,6 +453,10 @@ export const en: Messages = {
     MusicUnusable: "That music file could not be used. Try an MP3, M4A, WAV, or AIFF file.",
     Busy: "Another task is already running. Wait for it to finish or cancel it.",
     StorageFailed: "Could not save project data on disk.",
+    NewerFile: "A newer version of MagpieCut saved this file. Update to open it.",
+    MediaChanged:
+      "A file has changed. Choose it again to use it in a new cut, or restore the original.",
+    ShapeLocked: "Start a new film to change the shape after the first cut.",
     DamagedFile: "A project or description file is damaged and could not be read.",
     ProjectMissing: "This film could not be found.",
     CutMissing: "That cut version could not be found.",

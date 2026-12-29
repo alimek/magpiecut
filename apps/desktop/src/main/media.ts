@@ -57,17 +57,19 @@ async function serve(file: string, request: Request) {
 type Track = <A>(work: Promise<A>) => Promise<A>;
 
 export function media(store: Store, library: MediaLibrary["Service"], scratch: string) {
-  const files = new Map<string, string>();
-  const url = (file: string) => {
+  const files = new Map<string, { file: string; diskId?: AssetId }>();
+  const url = (file: string, diskId?: AssetId) => {
     const key = randomUUID();
-    files.set(key, file);
+    files.set(key, { file, ...(diskId && { diskId }) });
     return "magpie-media://play/" + key;
   };
-  const get = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>, refresh = false) {
+  const metadata = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>, refresh = false) {
     const unique = [...new Set(ids)];
-    const missing = unique.filter((id) => refresh || !store.assets.has(id));
+    const missing = unique.filter((id) => !store.isDisk(id) && (refresh || !store.assets.has(id)));
     if (missing.length) {
-      const originals = yield* Effect.forEach(missing, store.original);
+      const originals = (yield* Effect.forEach(missing, store.original)).filter(
+        (source) => typeof source === "string",
+      );
       const found = yield* library.getAssets(originals);
       for (const id of missing) {
         store.assets.delete(id);
@@ -76,11 +78,15 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     }
     return unique.flatMap((id) => store.assets.get(id) ?? []);
   });
+  // Showing the selection needs only saved metadata. Validate files when their content is used.
+  const get = (ids: ReadonlyArray<AssetId>, refresh = false) =>
+    store.checkFiles([...new Set(ids)]).pipe(Effect.andThen(metadata(ids, refresh)));
   const thumbnails = new Map<AssetId, string>();
   const slots = Semaphore.makeUnsafe(4);
   type Task = { file: Promise<string | undefined>; stop: AbortController; viewers: number };
   const tasks = new Map<AssetId, Task>();
   const thumbnail = Effect.fnUntraced(function* (id: AssetId) {
+    yield* store.checkFile(id);
     const cached = thumbnails.get(id);
     if (cached) {
       return cached;
@@ -153,11 +159,17 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     if (["GET", "HEAD"].includes(request.method)) {
       const file = hostname === "play" ? files.get(key) : undefined;
       if (file) {
-        return serve(file, request).catch(() => new Response(null, { status: 404 }));
+        if (
+          file.diskId &&
+          Exit.isFailure(await Effect.runPromiseExit(store.checkFile(file.diskId)))
+        ) {
+          return new Response(null, { status: 404 });
+        }
+        return serve(file.file, request).catch(() => new Response(null, { status: 404 }));
       }
     }
     return new Response(null, { status: 404 });
   };
-  return { get, url, handle };
+  return { get, metadata, url, handle };
 }
 export const visible = (item: MediaAsset) => ({ ...item, source: item.source._tag });

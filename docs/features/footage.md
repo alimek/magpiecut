@@ -4,6 +4,7 @@ The user picks albums or single items from Apple Photos and adds files from disk
 
 ## Rules
 
+- A file on disk is identified by its path, size and modification time. If it changes, pick it again for a new plan. Earlier cuts still need the old file.
 - Originals stay where they are and are only read. The app stores identifiers. Only clips used in a film are copied into its folder.
 - The app asks for access to Photos after a user action, never on start.
 - Browsing never downloads from iCloud. Items that are only in iCloud are marked and download once the user agrees.

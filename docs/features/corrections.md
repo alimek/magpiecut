@@ -4,6 +4,7 @@ The user asks for a change in plain words ("a shorter beginning and calmer music
 
 ## Rules
 
+- The first cut fixes the film’s aspect ratio. Revisions keep older recordings when their words stay the same. A still can be trimmed from either end. Duplicate cut IDs or version numbers mean the project is damaged. Files with newer fields need a newer app and stay untouched.
 - A cut never changes. Every correction makes a new version, from any earlier one, so the user can always go back.
 - Ask for “show the whole picture” to fit a shot, or “fill the frame” to crop it.
 - AI changes only what the instruction needs and says what it changed.

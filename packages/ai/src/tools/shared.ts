@@ -35,10 +35,16 @@ const pictureType = async (path: string): Promise<PictureType | undefined> => {
   }
 };
 
+// The desktop owns this session directory and clears abandoned sessions at startup.
+let temporaryRoot = tmpdir();
+export function setToolTemporaryRoot(folder: string) {
+  temporaryRoot = folder;
+}
+
 /** An empty folder for one run of a tool, removed afterwards. */
 export const temporaryFolder = (tool: ToolId) =>
   Effect.acquireRelease(
-    tryFile(tool, async () => realpath(await mkdtemp(join(tmpdir(), "magpiecut-ai-")))),
+    tryFile(tool, async () => realpath(await mkdtemp(join(temporaryRoot, "magpiecut-ai-")))),
     (folder) => Effect.promise(() => rm(folder, { force: true, recursive: true })),
   );
 

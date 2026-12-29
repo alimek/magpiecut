@@ -104,6 +104,7 @@ export async function desktop(
     app.getPath("videos"),
     dirname(probe),
     source.url,
+    store.checkFile,
   );
   const audio = AudioProvider.macOS({ helperPath: audioHelper });
   const speech = Effect.gen(function* () {
@@ -130,7 +131,10 @@ export async function desktop(
     send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
   }, updater);
   const lock = Semaphore.makeUnsafe(1);
-  const assets = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>, refresh = false) {
+  const assets = Effect.fnUntraced(function* (
+    ids: ReadonlyArray<AssetId>,
+    refresh: boolean = false,
+  ) {
     const found = yield* source.get(ids, refresh);
     if (found.length !== new Set(ids).size) {
       return yield* Effect.fail("MediaGone" as const);
@@ -150,7 +154,11 @@ export async function desktop(
       directory: store.directory(id),
     };
   });
-  const select = Effect.fnUntraced(function* (id: ProjectId, version: number, refresh = false) {
+  const select = Effect.fnUntraced(function* (
+    id: ProjectId,
+    version: number,
+    refresh: boolean = false,
+  ) {
     const base = yield* versionOf(id, version);
     return { ...base, assets: yield* assets(usedIds(base.cut), refresh) };
   });
@@ -329,12 +337,14 @@ export async function desktop(
           dialog.showOpenDialog({ properties: ["openFile", "multiSelections"] }),
         );
         const files = yield* library.openFiles(picked.filePaths);
+        const { picked: items, replaced } = yield* store.registerFiles(files.assets);
         return {
-          assets: files.assets.map(store.register).map(visible),
+          assets: items.map(visible),
+          replaced,
           unusableCount: files.unusablePaths.length,
         };
       }),
-    getAssets: (ids) => source.get(ids).pipe(Effect.map((items) => items.map(visible))),
+    getAssets: (ids) => source.metadata(ids).pipe(Effect.map((items) => items.map(visible))),
     listProjects: () => store.listProjects,
     getProject: (id) => store.get(id).pipe(Effect.map(publicProject)),
     createProject: (name, brief, ids) => {
@@ -354,6 +364,9 @@ export async function desktop(
     updateProject: (id, update) =>
       Effect.gen(function* () {
         const project = yield* store.get(id);
+        if (project.cuts.length && project.brief.aspectRatio !== update.brief.aspectRatio) {
+          return yield* Effect.fail("ShapeLocked" as const);
+        }
         const dims =
           project.cuts.length === 0
             ? {

@@ -1,15 +1,37 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
+import { stat, mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
+
 import { join } from "node:path";
-import { ToolChoice, AssetDescription, AssetId, Project } from "@magpiecut/core";
-import type { ProjectId, MediaAsset, Cut } from "@magpiecut/core";
+import { ToolChoice, MediaAsset, AssetDescription, AssetId, Project } from "@magpiecut/core";
+import type { ProjectId, Cut } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
 export const io = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => "StorageFailed" as const });
 export const opaque = (value: string) =>
   AssetId.make(createHash("sha256").update(value).digest("hex"));
-const File = S.Struct({ version: S.Literal(1), project: Project, sources: S.Array(AssetId) });
+// Keep the facts from the picker so reopening a film only needs stat, never ffprobe.
+const Disk = S.Struct({ asset: MediaAsset, stamp: S.String });
+const Source = S.Union([AssetId, Disk]);
+type Source = typeof Source.Type;
+const sourceId = (source: Source) =>
+  opaque(typeof source === "string" ? source : JSON.stringify([source.asset.id, source.stamp]));
+const File = S.Struct({ version: S.Literal(1), project: Project, sources: S.Array(Source) });
+const versions = S.Struct({
+  version: S.optionalKey(S.Number),
+  project: S.optionalKey(S.Struct({ schemaVersion: S.optionalKey(S.Number) })),
+});
+async function fingerprint(path: string) {
+  const info = await stat(path, { bigint: true });
+  if (!info.isFile()) {
+    throw new Error("Missing file");
+  }
+  // The same file keeps these on a new Mac or after a restore. Whole seconds, because some disks
+  // round the time.
+  return [info.size, info.mtimeNs / 1_000_000_000n].join(":");
+}
+const stampOf = (path: string) =>
+  Effect.tryPromise({ try: () => fingerprint(path), catch: () => "MediaGone" as const });
 const Description = S.Struct({ version: S.Literal(1), description: AssetDescription });
 const read = <A, I>(file: string, schema: S.Codec<A, I>) =>
   Effect.gen(function* () {
@@ -24,10 +46,22 @@ const read = <A, I>(file: string, schema: S.Codec<A, I>) =>
     if (data === undefined) {
       return undefined;
     }
-    return yield* Effect.try({
-      try: () => S.decodeUnknownSync(schema)(JSON.parse(data)),
-      catch: () => "DamagedFile" as const,
-    });
+    const raw = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(data).pipe(
+      Effect.mapError(() => "DamagedFile" as const),
+    );
+    return yield* S.decodeUnknownEffect(schema, { onExcessProperty: "error" })(raw).pipe(
+      Effect.mapError(() => {
+        const version = S.decodeUnknownOption(versions)(raw);
+        if (
+          version._tag === "Some" &&
+          ((version.value.version ?? 1) > 1 || (version.value.project?.schemaVersion ?? 1) > 1)
+        ) {
+          return "NewerFile" as const;
+        }
+        // A permissive decode succeeding means a newer writer added fields.
+        return S.is(schema)(raw) ? ("NewerFile" as const) : ("DamagedFile" as const);
+      }),
+    );
   });
 
 const save = (directory: string, name: string, value: unknown) =>
@@ -81,11 +115,14 @@ const Preferences = S.Struct({
 });
 export type Preferences = typeof Preferences.Type;
 export function storage(root: string) {
-  const sources = new Map<AssetId, AssetId>();
+  const sources = new Map<AssetId, Source>();
   const assets = new Map<AssetId, MediaAsset>();
-  const remember = (source: AssetId) => {
-    const id = opaque(source);
+  const remember = (source: Source) => {
+    const id = sourceId(source);
     sources.set(id, source);
+    if (typeof source !== "string") {
+      assets.set(id, { ...source.asset, id });
+    }
     return id;
   };
   const register = (asset: MediaAsset) => {
@@ -94,6 +131,43 @@ export function storage(root: string) {
     assets.set(id, item);
     return item;
   };
+  const registerFiles = Effect.fnUntraced(function* (files: ReadonlyArray<MediaAsset>) {
+    const paths = new Set(files.map((item) => item.id));
+    const picked = yield* Effect.forEach(
+      files,
+      Effect.fnUntraced(function* (asset) {
+        if (asset.source._tag !== "Disk") {
+          return yield* Effect.fail("InvalidRequest" as const);
+        }
+        const stamp = yield* stampOf(asset.source.path);
+        return { ...asset, id: remember({ asset, stamp }) };
+      }),
+      { concurrency: 16 },
+    );
+    const ids = new Set(picked.map((item) => item.id));
+    const replaced = [...sources].flatMap(([id, source]) =>
+      !ids.has(id) && paths.has(typeof source === "string" ? source : source.asset.id) ? [id] : [],
+    );
+    return { picked, replaced };
+  });
+  const checkFile = Effect.fnUntraced(function* (id: AssetId) {
+    const source = sources.get(id);
+    if (typeof source === "string" && source.startsWith("disk:")) {
+      return yield* Effect.fail("MediaChanged" as const);
+    }
+    if (source && typeof source !== "string" && source.asset.source._tag === "Disk") {
+      const stamp = yield* stampOf(source.asset.source.path);
+      if (stamp !== source.stamp) {
+        return yield* Effect.fail("MediaChanged" as const);
+      }
+    }
+  });
+  const isDisk = (id: AssetId) => {
+    const source = sources.get(id);
+    return typeof source === "string" ? source.startsWith("disk:") : source !== undefined;
+  };
+  const checkFiles = (ids: ReadonlyArray<AssetId>) =>
+    Effect.forEach(ids.filter(isDisk), checkFile, { concurrency: 16, discard: true });
   const original = (id: AssetId) =>
     Effect.fromNullishOr(sources.get(id)).pipe(Effect.mapError(() => "MediaGone" as const));
   const directory = (id: ProjectId) => join(root, "projects", opaque(id));
@@ -102,9 +176,17 @@ export function storage(root: string) {
     if (!file) {
       return yield* Effect.fail("ProjectMissing" as const);
     }
-    const known = new Set(file.sources.map(opaque));
+    const known = new Set(file.sources.map(sourceId));
     if (
       directory(file.project.id) !== dir ||
+      new Set(file.project.cuts.map((cut) => cut.version)).size !== file.project.cuts.length ||
+      new Set(file.project.cuts.map((cut) => cut.id)).size !== file.project.cuts.length ||
+      file.sources.some(
+        (source) =>
+          typeof source !== "string" &&
+          (source.asset.source._tag !== "Disk" ||
+            source.asset.id !== "disk:" + source.asset.source.path),
+      ) ||
       references(file.project).some((id) => !known.has(id))
     ) {
       return yield* Effect.fail("DamagedFile" as const);
@@ -120,22 +202,25 @@ export function storage(root: string) {
     });
     const projects: Array<Project> = [];
     let damagedCount = 0;
+    let newerCount = 0;
     for (const entry of names) {
       if (!entry.isDirectory() || !/^[a-f0-9]{64}$/u.test(entry.name)) {
         continue;
       }
       const project = yield* load(join(folder, entry.name)).pipe(
         Effect.catch((error) =>
-          error === "StorageFailed" ? Effect.fail(error) : Effect.succeed(undefined),
+          error === "StorageFailed" ? Effect.fail(error) : Effect.succeed(error),
         ),
       );
-      if (project) {
+      if (project === "NewerFile") {
+        newerCount++;
+      } else if (typeof project !== "string") {
         projects.push(publicProject(project));
       } else {
         damagedCount++;
       }
     }
-    return { projects, damagedCount };
+    return { projects, damagedCount, newerCount };
   });
   const write = Effect.fnUntraced(function* (project: Project) {
     const refs = yield* Effect.forEach(references(project), original);
@@ -163,19 +248,38 @@ export function storage(root: string) {
     );
     return file ? [[id, file.description] as const] : [];
   });
-  const descriptions = (ids: ReadonlyArray<AssetId>) =>
-    Effect.forEach(new Set(ids), description, { concurrency: 16 }).pipe(
-      Effect.map((found) => new Map(found.flat())),
-    );
+  const descriptions = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>) {
+    // Listing a large album should not probe every possible description file.
+    let wanted = [...new Set(ids)];
+    if (wanted.length > 64) {
+      const directory = join(root, "descriptions");
+      const names = yield* io(async () => {
+        await mkdir(directory, { recursive: true });
+        return new Set(await readdir(directory));
+      });
+      wanted = wanted.filter((id) => names.has(opaque(id) + ".json"));
+    }
+    yield* checkFiles(wanted);
+    const found = yield* Effect.forEach(wanted, description, { concurrency: 16 });
+    return new Map(found.flat());
+  });
   return {
     preferences: read(join(root, "tools.json"), Preferences).pipe(
       Effect.map((value) => value ?? Preferences.make({})),
+      // Losing a choice of tools is better than losing every tool.
+      Effect.catch((error) =>
+        error === "StorageFailed" ? Effect.fail(error) : Effect.succeed(Preferences.make({})),
+      ),
     ),
     savePreferences: (value: Preferences) => save(root, "tools.json", value),
     directory,
     assets,
     original,
     register,
+    registerFiles,
+    isDisk,
+    checkFiles,
+    checkFile,
     remember,
     listProjects,
     write,
