@@ -33,7 +33,7 @@ import type {
   ToolId,
 } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
-import { Effect, Stream, Schema } from "effect";
+import { Effect, Stream, Schema, Semaphore } from "effect";
 import type { Publish, Report } from "./jobs";
 import { publicCut } from "./storage";
 import type { Store, Preferences, Consent } from "./storage";
@@ -146,6 +146,8 @@ export function editing(
   ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
   setToolTemporaryRoot(scratch);
+  // A film and the library may ask for the same note. Recheck it inside this permit.
+  const descriptions = Semaphore.makeUnsafe(1);
   const failures = new Map<ToolRole, Failure>();
   let found: Effect.Success<ReturnType<typeof discoverTools>> | undefined;
   const discover = discoverTools(audioHelper).pipe(
@@ -257,23 +259,25 @@ export function editing(
     shown = proposed;
     return shown;
   });
-  const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
+  // A resumed queue is pinned to the tool the user confirmed, even across a restart.
+  const select = Effect.fnUntraced(function* (role: "describe" | "plan", confirmed?: Tool) {
     const { tools, choices, preferences } = yield* withChoices(known);
     const assignment = choices[role];
     const tool = tools.find((item) => item.info.id === assignment?.tool);
-    if (assignment && !hasConsent(preferences, { role, tool: assignment.tool })) {
-      return yield* Effect.fail("ConsentRequired" as const);
-    }
     if (
       !assignment ||
       !tool ||
-      shown?.[role]?.tool !== assignment.tool ||
-      shown[role]?.model !== assignment.model
+      (confirmed
+        ? confirmed !== assignment.tool
+        : shown?.[role]?.tool !== assignment.tool || shown[role]?.model !== assignment.model)
     ) {
       return yield* Effect.fail("ToolMissing" as const);
     }
+    if (!hasConsent(preferences, { role, tool: assignment.tool })) {
+      return yield* Effect.fail("ConsentRequired" as const);
+    }
     const pictureTool =
-      shown.pictures !== choices.pictures
+      shown?.pictures !== choices.pictures
         ? undefined
         : tools.find((item) => item.info.id === choices.pictures);
     return { tool, model: assignment.model, pictureTool };
@@ -327,20 +331,17 @@ export function editing(
     report: Report,
     publish: Publish,
     downloads: ReadonlySet<AssetId>,
+    confirmed?: Tool,
+    onPart?: (id: AssetId, fraction: number) => void,
   ) {
-    const { tool, model } = yield* select("describe");
+    const { tool, model } = yield* select("describe", confirmed);
     const existing = yield* store.descriptions(assets.map((asset) => asset.id));
     const total = assets.filter((asset) =>
       needsDescription(existing.get(asset.id), quality),
     ).length;
     const partial = new Map<AssetId, number>();
-    // Automatic retries may request larger local frames without iCloud consent.
-    const loadFrames = descriptionFrames(
-      library,
-      scratch,
-      audioHelper,
-      quality === "high" ? downloads : new Set(),
-    );
+    // A second look may download only the same approved items.
+    const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads);
     let done = 0;
     const progress = () =>
       report("describing", done + [...partial.values()].reduce((sum, n) => sum + n, 0), total);
@@ -355,6 +356,7 @@ export function editing(
         loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
       onProgress(id, fraction) {
         partial.set(id, fraction);
+        onPart?.(id, fraction);
         progress();
       },
       ...((model !== "default" || tool.info.id === "own") && { model }),
@@ -374,7 +376,7 @@ export function editing(
       Effect.tapErrorTag("ToolFailed", remember("describe")),
       Effect.tapErrorTag("ToolTimedOut", remember("describe")),
     );
-  });
+  }, Semaphore.withPermit(descriptions));
   // Only retry prompts from an accepted plan, never picture data supplied by the window.
   const pendingPictures = new Map<string, PendingPictures>();
 
@@ -524,6 +526,13 @@ export function editing(
     getTools,
     refreshTools,
     describe,
+    describeBlock: (expected: Tool) =>
+      withChoices(known).pipe(
+        Effect.map(({ choices }) => {
+          const job = choices.jobs.find((item) => item.role === "describe");
+          return job?.options.find((option) => option.id === expected)?.blocked ?? "missing";
+        }),
+      ),
     plan,
     speech,
   };

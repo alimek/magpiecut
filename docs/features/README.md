@@ -17,6 +17,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Preview](preview.md)           | Working | Plays the cut with the same effects and mix as the MP4                               |
 | [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks       |
 | [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu |
+| [Shared library](footage.md)    | Built   | Watches sources, describes in the background and finds timed moments across films    |
 
 What still needs a person to check is in [issue 90](https://github.com/alimek/magpiecut/issues/90).
 

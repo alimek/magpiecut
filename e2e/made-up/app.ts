@@ -101,7 +101,10 @@ export const test = base.extend<{ madeUp: MadeUp }>({
         await button(en.newFilm.addFromDisk).click();
         await button(en.newFilm.describeCta(footage.length)).click();
         await button(en.footage.buildFilm).click();
-        await expect(screen.getByRole("button", en.edit.versionLabel(1))).toBeVisible();
+        // The first film starts every tool for the first time, which can be slow on a cold machine.
+        await expect(screen.getByRole("button", en.edit.versionLabel(1))).toBeVisible({
+          timeout: 20_000,
+        });
       },
       start,
     });

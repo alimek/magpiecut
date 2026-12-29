@@ -2,6 +2,7 @@ export * from "./cut-rules.ts";
 export * from "./cut.ts";
 export * from "./desktop-api.ts";
 export * from "./media.ts";
+export * from "./library.ts";
 export * from "./edit.ts";
 export * from "./export.ts";
 export * from "./diff.ts";

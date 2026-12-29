@@ -1,6 +1,6 @@
-import { constants } from "node:fs";
+import { watch, constants } from "node:fs";
 import { copyFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { AlbumId } from "@magpiecut/core";
 import type { Album, AssetId, MediaAsset, PhotosAccess, ResolvedMedia } from "@magpiecut/core";
@@ -77,6 +77,19 @@ export class MediaLibrary extends Context.Service<
 
     /** Shows the system's permission prompt if the user has not answered it before. */
     readonly requestPhotosAccess: Effect.Effect<PhotosAccess, MediaLibraryError>;
+
+    readonly listLibrary: Effect.Effect<ReadonlyArray<MediaAsset>, MediaLibraryError>;
+    readonly listFiles: (
+      path: string,
+      folder: boolean,
+    ) => Effect.Effect<ReadonlyArray<{ path: string; stamp: string }>, MediaLibraryError>;
+    /** Each notification asks for a fresh listing. Interruption releases the watcher. */
+    readonly watchPhotos: (changed: () => void) => Effect.Effect<void, MediaLibraryError>;
+    readonly watchDisk: (
+      path: string,
+      folder: boolean,
+      changed: () => void,
+    ) => Effect.Effect<void, MediaLibraryError>;
 
     /** The whole library, Favourites and the user's albums, without the empty ones. */
     readonly listAlbums: Effect.Effect<ReadonlyArray<Album>, MediaLibraryError>;
@@ -495,6 +508,40 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     copyOriginal,
     getAssets,
     isCutShort: makeCutShortCheck(spawner, config.ffprobePath),
+    listLibrary: ask("asset", ["library"]).pipe(
+      Effect.map((items) => items.map(photosItemToAsset)),
+    ),
+    listFiles: (path, folder) =>
+      ask("file", ["files", "--path", path, "--folder", folder ? "yes" : "no"]),
+    watchPhotos: (changed) =>
+      runHelper(["watch"]).pipe(
+        Stream.runForEach((message) =>
+          Effect.sync(() => {
+            if (message.type === "change") {
+              changed();
+            }
+          }),
+        ),
+      ),
+    watchDisk: (path, folder, changed) =>
+      Effect.callback<void, MediaLibraryError>((resume) => {
+        const failed = () =>
+          resume(Effect.fail(new MediaGone({ message: "The source is unavailable" })));
+        try {
+          // Watch the parent of a single file so atomic replacements are noticed too.
+          const watcher = watch(folder ? path : dirname(path), { recursive: folder }, (_, name) => {
+            if (folder || !name || name === basename(path)) {
+              changed();
+            }
+          });
+          watcher.on("error", failed);
+          return Effect.sync(() => {
+            watcher.close();
+          });
+        } catch {
+          failed();
+        }
+      }),
     listAlbums: ask("album", ["albums"]).pipe(
       Effect.map((albums) =>
         albums.map((album) => ({

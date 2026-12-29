@@ -1,3 +1,6 @@
+import { database } from "./library-db";
+import type { LibraryDatabase } from "./library-db";
+import { assetIdOf } from "@magpiecut/photos";
 import { createHash, randomUUID } from "node:crypto";
 import { stat, mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
 
@@ -25,8 +28,9 @@ export const opaque = (value: string) =>
 const Disk = S.Struct({ asset: MediaAsset, stamp: S.String });
 const Source = S.Union([AssetId, Disk]);
 type Source = typeof Source.Type;
+const fileId = (id: AssetId, stamp: string) => opaque(JSON.stringify([id, stamp]));
 const sourceId = (source: Source) =>
-  opaque(typeof source === "string" ? source : JSON.stringify([source.asset.id, source.stamp]));
+  typeof source === "string" ? opaque(source) : fileId(source.asset.id, source.stamp);
 const File = S.Struct({ version: S.Literal(1), project: Project, sources: S.Array(Source) });
 const versions = S.Struct({
   version: S.optionalKey(S.Number),
@@ -143,7 +147,45 @@ const Preferences = S.Struct({
   video: S.optionalKey(ToolChoice),
 });
 export type Preferences = typeof Preferences.Type;
-export function storage(root: string) {
+// Keep the original documents as a recovery copy. The marker is written last and each
+// committed batch is insert-only, so a crash can neither lose a note nor roll a newer one back.
+export const migrateDescriptions = Effect.fnUntraced(function* (root: string, db: LibraryDatabase) {
+  if (yield* database(db.migrated)) {
+    return;
+  }
+  const dir = join(root, "descriptions");
+  const names = yield* io(async () => {
+    await mkdir(dir, { recursive: true });
+    return (await readdir(dir)).filter((name) => /^[a-f0-9]{64}\.json$/u.test(name)).sort();
+  });
+  const decode = S.decodeUnknownEffect(S.fromJsonString(S.Unknown));
+  for (let start = 0; start < names.length; start += 64) {
+    const notes = yield* Effect.forEach(
+      names.slice(start, start + 64),
+      Effect.fnUntraced(function* (name) {
+        const path = join(dir, name);
+        const data = yield* io(() => readFile(path, "utf8"));
+        const file = yield* decode(data).pipe(Effect.orElseSucceed(() => undefined));
+        if (S.is(Description)(file) && opaque(file.description.assetId) + ".json" === name) {
+          return [file.description];
+        }
+        // Leave documents from a newer version alone, just as we do for project files.
+        const version = yield* S.decodeUnknownEffect(S.fromJsonString(versions))(data).pipe(
+          Effect.orElseSucceed(() => undefined),
+        );
+        if ((version?.version ?? 1) <= 1) {
+          yield* io(() => rename(path, path + "." + randomUUID() + ".damaged"));
+        }
+        return [];
+      }),
+      { concurrency: 16 },
+    );
+    yield* database(() => db.importNotes(notes.flat()));
+  }
+  yield* database(db.finishMigration);
+});
+
+export function storage(root: string, db: LibraryDatabase) {
   const sources = new Map<AssetId, Source>();
   const assets = new Map<AssetId, MediaAsset>();
   const remember = (source: Source) => {
@@ -160,6 +202,29 @@ export function storage(root: string) {
     assets.set(id, item);
     return item;
   };
+  const registerDisk = (asset: MediaAsset, stamp: string) => ({
+    ...asset,
+    id: remember({ asset, stamp }),
+  });
+  const restore = (id: AssetId) => {
+    const saved = db.stored(id);
+    if (!saved) {
+      return;
+    }
+    const { asset, stamp } = saved;
+    const originalAsset = { ...asset, id: assetIdOf(asset.source) };
+    if (asset.source._tag === "Disk" && stamp !== null) {
+      registerDisk(originalAsset, stamp);
+    } else if (asset.source._tag === "Photos") {
+      register(originalAsset);
+    }
+  };
+  const lookup = (id: AssetId) => {
+    if (!sources.has(id)) {
+      restore(id);
+    }
+    return sources.get(id);
+  };
   const registerFiles = Effect.fnUntraced(function* (files: ReadonlyArray<MediaAsset>) {
     const paths = new Set(files.map((item) => item.id));
     const picked = yield* Effect.forEach(
@@ -169,7 +234,7 @@ export function storage(root: string) {
           return yield* Effect.fail("InvalidRequest" as const);
         }
         const stamp = yield* stampOf(asset.source.path);
-        return { ...asset, id: remember({ asset, stamp }) };
+        return registerDisk(asset, stamp);
       }),
       { concurrency: 16 },
     );
@@ -180,7 +245,7 @@ export function storage(root: string) {
     return { picked, replaced };
   });
   const checkFile = Effect.fnUntraced(function* (id: AssetId) {
-    const source = sources.get(id);
+    const source = lookup(id);
     if (typeof source === "string" && source.startsWith("disk:")) {
       return yield* Effect.fail("MediaChanged" as const);
     }
@@ -192,7 +257,7 @@ export function storage(root: string) {
     }
   });
   const isDisk = (id: AssetId) => {
-    const source = sources.get(id);
+    const source = lookup(id);
     return typeof source === "string" ? source.startsWith("disk:") : source !== undefined;
   };
   const checkFiles = (ids: ReadonlyArray<AssetId>) =>
@@ -200,7 +265,7 @@ export function storage(root: string) {
   const intact = (ids: ReadonlyArray<AssetId>) =>
     Effect.filter(ids, (id) => checkFile(id).pipe(Effect.isSuccess), { concurrency: 16 });
   const original = (id: AssetId) =>
-    Effect.fromNullishOr(sources.get(id)).pipe(Effect.mapError(() => "MediaGone" as const));
+    Effect.fromNullishOr(lookup(id)).pipe(Effect.mapError(() => "MediaGone" as const));
   const directory = (id: ProjectId) => join(root, "projects", opaque(id));
   const load = Effect.fnUntraced(function* (dir: string) {
     const file = yield* read(join(dir, "project.json"), File);
@@ -267,37 +332,25 @@ export function storage(root: string) {
     );
     return publicProject(project);
   });
-  const description = Effect.fnUntraced(function* (id: AssetId) {
-    yield* original(id);
-    const path = join(root, "descriptions", opaque(id) + ".json");
-    const file = yield* read(path, Description).pipe(
-      Effect.flatMap((item) =>
-        item && item.description.assetId !== id
-          ? Effect.fail("DamagedFile" as const)
-          : Effect.succeed(item),
-      ),
-      Effect.catch((error) =>
-        error === "DamagedFile"
-          ? io(() => rename(path, path + "." + randomUUID() + ".damaged"))
-          : Effect.fail(error),
-      ),
-    );
-    return file ? [[id, file.description] as const] : [];
-  });
   const descriptions = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>) {
-    // Listing a large album should not probe every possible description file.
-    let wanted = [...new Set(ids)];
-    if (wanted.length > 64) {
-      const directory = join(root, "descriptions");
-      const names = yield* io(async () => {
-        await mkdir(directory, { recursive: true });
-        return new Set(await readdir(directory));
-      });
-      wanted = wanted.filter((id) => names.has(opaque(id) + ".json"));
+    const notes = new Map<AssetId, AssetDescription>();
+    // Only check the files that actually have notes. Large pickers often have none.
+    for (const id of new Set(ids)) {
+      const note = yield* database(() => db.description(id));
+      if (note) {
+        notes.set(id, note);
+      }
     }
-    // A description of a file that is gone or has changed says nothing about what is there now.
-    const found = yield* Effect.forEach(yield* intact(wanted), description, { concurrency: 16 });
-    return new Map(found.flat());
+    const found = yield* intact([...notes.keys()]);
+    const result = new Map<AssetId, AssetDescription>();
+    for (const id of found) {
+      yield* original(id);
+      const note = notes.get(id);
+      if (note) {
+        result.set(id, note);
+      }
+    }
+    return result;
   });
   return {
     preferences: read(join(root, "tools.json"), Preferences).pipe(
@@ -313,6 +366,17 @@ export function storage(root: string) {
     original,
     register,
     registerFiles,
+    registerDisk,
+    knownFile: (path: string, stamp: string) => {
+      const id = fileId(assetIdOf({ _tag: "Disk", path }), stamp);
+      return assets.get(id) ?? db.stored(id)?.asset;
+    },
+    db,
+    // The chat driver pages after restricting hits to the current film. Only opaque IDs cross
+    // this boundary. The renderer pages in SQL and can read the public item metadata as well.
+    search: db.searchFilm,
+    read: (ids: ReadonlyArray<AssetId>) =>
+      database(() => db.read(ids).map(({ description }) => description)),
     isDisk,
     checkFiles,
     checkFile,
@@ -323,11 +387,14 @@ export function storage(root: string) {
     descriptions,
     get: (id: ProjectId) => load(directory(id)),
     saveDescription: (description: AssetDescription) =>
-      save(
-        join(root, "descriptions"),
-        opaque(description.assetId) + ".json",
-        Description.make({ version: 1, description }),
-      ),
+      database(() => {
+        const source = sources.get(description.assetId);
+        db.save(
+          description,
+          assets.get(description.assetId),
+          typeof source === "object" ? source.stamp : null,
+        );
+      }),
   };
 }
 export type Store = ReturnType<typeof storage>;

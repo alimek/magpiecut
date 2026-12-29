@@ -13,10 +13,23 @@ The user picks albums or single items from Apple Photos and adds files from disk
 - A Live Photo is one item. In a film it is used as a still or as its short video.
 - An identifier also finds the item on the user's next Mac when the library is synced with iCloud.
 
+## Shared library
+
+Built in the desktop process. The [library screens](../design/README.md) come in [#102](https://github.com/alimek/magpiecut/issues/102). Picking footage for one film still grants access for that film only.
+
+- A source can be an album, all of Photos, a folder including subfolders, or a single file. The native file picker chooses disk paths. The library checks for changes on launch, on focus and after a notification from Photos or the file system.
+- A folder scan skips hidden files, packages, symbolic links and iCloud Drive placeholders. Download a placeholder in Finder to include it. A changed disk file gets a new identity using the same rules as saved films.
+- An item in two sources counts once. When its last source goes away, the item leaves search and the background queue. The original, existing films and saved descriptions stay intact. Choosing the item again brings its notes back. Removing an item’s last source stops a run that includes it. Other unfinished items return to the queue.
+- A source that cannot be read is marked unavailable. Its items return on a successful scan. Photos access is never requested by a scan.
+
+The window can subscribe to `onLibraryChanged` to refresh its visible page when sources, progress or saved descriptions change. Updates arrive at most four times a second.
+
+See [describing and searching the library](descriptions.md#shared-library) for download approval and the queue.
+
 ## Limits
 
 Reading only: nothing is changed or added in Photos.
 
 ## Code
 
-[`packages/photos`](../../packages/photos/README.md) with the Swift helper in `native/photos-helper`. Screens: [2 and 3](../design/README.md).
+[`packages/photos`](../../packages/photos/README.md) with the Swift helper in `native/photos-helper`. The [desktop service](../../apps/desktop/src/main/library.ts) connects sources to the queue.

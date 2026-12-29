@@ -119,6 +119,8 @@ export type HelperProblem = typeof ErrorMessage.Type;
 /** One line of the helper's output. Mirrors `Output.swift`. */
 export const HelperMessage = Schema.fromJsonString(
   Schema.Union([
+    Schema.Struct({ type: Schema.Literal("change") }),
+    Schema.Struct({ type: Schema.Literal("file"), path: Schema.String, stamp: Schema.String }),
     AccessMessage,
     AlbumMessage,
     AssetMessage,

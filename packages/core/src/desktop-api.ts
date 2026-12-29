@@ -1,3 +1,15 @@
+import {
+  DescribingOptions,
+  DescribingState,
+  DescribedItem,
+  FootageItem,
+  LibraryEntry,
+  LibraryHit,
+  LibraryPage,
+  LibraryQuery,
+  LibrarySource,
+  PhotosSource,
+} from "./library.ts";
 import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
 import { ModelName, ModelServer, ModelCheck, ServerStatus } from "./model.ts";
 import { ChatEvent } from "./chat.ts";
@@ -11,7 +23,6 @@ import {
   AssetId,
   DescriptionQuality,
   FrameRate,
-  MediaAsset,
   ResolvedMedia,
 } from "./media.ts";
 import { NarrationUse, FilmUse } from "./voice-over.ts";
@@ -185,11 +196,6 @@ export const JobEvent = S.Union([
 ]);
 export type JobEvent = typeof JobEvent.Type;
 
-export const FootageItem = S.Struct({
-  ...MediaAsset.fields,
-  source: S.Literals(["Photos", "Disk"]),
-});
-export type FootageItem = typeof FootageItem.Type;
 const urls = S.Record(S.String, S.String);
 /** Player input. Paths are opaque keys, and Live Photo parts get separate playback IDs. */
 /** Footage of a film that was moved, deleted or changed. */
@@ -261,6 +267,17 @@ export type ExportFolder = typeof ExportFolder.Type;
  * Antigravity keeps conversations. Only request Photos access after a user action.
  */
 export const desktopMethods = {
+  listSources: method([], S.Array(LibrarySource)),
+  addPhotosSource: method([PhotosSource], S.Void),
+  pickDiskSources: method([], S.Void),
+  removeSource: method([S.String], S.Void),
+  listLibrary: method([LibraryPage], S.Array(LibraryEntry)),
+  search: method([LibraryQuery], S.Array(LibraryHit)),
+  read: method([ids], S.Array(DescribedItem)),
+  describingState: method([], DescribingState),
+  pauseDescribing: method([], S.Void),
+  resumeDescribing: method([DescribingOptions], S.Void),
+  approveDownloads: method([ids], S.Void),
   requestAiConsent: method([S.Literals(["describe", "plan"]), Tool], S.Boolean),
   getModelServer: method([], S.NullOr(ServerStatus)),
   /** A true second argument opens a native password prompt. Keys never cross this bridge. */
@@ -392,6 +409,8 @@ export type DesktopApi = {
 } & {
   readonly onCloseRequested: (listener: () => void) => () => void;
   readonly onUpdateState: (listener: (event: UpdateState) => void) => () => void;
+  /** Sources, progress or saved notes changed. Read the visible page again. */
+  readonly onLibraryChanged: (listener: () => void) => () => void;
   readonly onToolsChanged: (listener: (tools: Tools) => void) => () => void;
   readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;
   readonly onMenuAction: (listener: (action: MenuAction) => void) => () => void;

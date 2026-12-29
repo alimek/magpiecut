@@ -22,6 +22,9 @@ struct Helper {
     switch arguments.command {
     case "access": reportAccess()
     case "request-access": await requestAccess()
+    case "watch": try await watchPhotos()
+    case "library": try await listLibrary()
+    case "files": try listFiles(at: arguments.text("path"), folder: arguments.flag("folder"))
     case "albums": try listAlbums()
     case "album": try await listAlbum(id: arguments.text("id"))
     case "assets":
