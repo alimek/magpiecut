@@ -87,9 +87,10 @@ builds use an ad hoc signature after changing Electron fuses and need no
 signing credentials. Distribute only the release build.
 
 For the first public release, download the DMG on another Mac running macOS
-14 or later, drag MagpieCut into Applications, open it and verify Gatekeeper
+15 or later, drag MagpieCut into Applications, open it and verify Gatekeeper
 accepts it. With a newer release available, launch the older installed version.
-It checks GitHub quietly and downloads the ZIP. Choose **Later**, quit and
-verify the old version still launches. Then choose **Restart and Install**
-and verify the new version opens. Keep the ZIP and update metadata available
+Create a project with a description. Choose **MagpieCut → Check for Updates…**.
+After the ZIP downloads, choose **Later**, quit and verify the old version
+still launches. Use the same menu command and choose **Restart and Install**.
+Verify the new version opens with the same project and description. Keep the ZIP and update metadata available
 alongside the DMG for [electron-updater](https://github.com/electron-userland/electron-builder/blob/electron-builder%4026.18.0/website/docs/features/auto-update.md).
