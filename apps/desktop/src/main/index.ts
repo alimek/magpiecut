@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { desktop } from "./desktop";
+import { allowOnlyMicrophone } from "./microphone";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, shell, protocol } from "electron";
 import { startUpdates } from "./updates";
@@ -19,6 +20,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let current: BrowserWindow | undefined;
+const contents = () => current?.webContents;
 const openWindow = async () => {
   const window = new BrowserWindow({
     backgroundColor: "#0f0f0f",
@@ -73,12 +75,9 @@ if (!app.requestSingleInstanceLock()) {
     const helper = app.isPackaged
       ? join(resources, "magpie-photos")
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
-    const { stop, busy } = await desktop(
-      resources,
-      helper,
-      pathToFileURL(fromDist("renderer/index.html")).href,
-      () => current?.webContents,
-    );
+    const page = pathToFileURL(fromDist("renderer/index.html")).href;
+    allowOnlyMicrophone(page, contents);
+    const { stop, busy } = await desktop(resources, helper, page, contents);
     let stopped = false;
     let stopping = false;
     app.on("before-quit", (event) => {

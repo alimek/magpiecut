@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { WriteFailed } from "./errors.ts";
 
+/** Where the recordings of a film are. */
+export const VOICE_FOLDER = "voice";
+
 export const writing = <Value>(work: () => Promise<Value>): Effect.Effect<Value, WriteFailed> =>
   Effect.tryPromise({
     catch: (error) =>
