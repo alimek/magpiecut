@@ -1,7 +1,7 @@
 import { ClipId, CutId, AssetId, ProjectId } from "@magpiecut/core";
 import { describe, it, expect } from "vite-plus/test";
 import { assignments, hasConsent } from "../src/main/ai";
-import { approvedDownloads, prepareCut, safeName } from "../src/main/film";
+import { approvedDownloads, exportFolderName, prepareCut, safeName } from "../src/main/film";
 
 describe("choosing local tools", () => {
   it("leaves roles unassigned on a Mac with no tools", () => {
@@ -108,6 +108,11 @@ it("keeps the export inside one visible film folder", () => {
   expect(safeName("..")).toBe("Film");
   expect(safeName("../Trip:2026")).toBe("-Trip-2026");
   expect(safeName("Łódź")).toBe("Łódź");
+});
+
+it("never exports over an earlier export of the same version", () => {
+  expect(exportFolderName("Trip", 2, ["Trip v1"])).toBe("Trip v2");
+  expect(exportFolderName("Trip", 2, ["trip v2", "Trip v2 2"])).toBe("Trip v2 3");
 });
 
 describe("permission to use a tool", () => {

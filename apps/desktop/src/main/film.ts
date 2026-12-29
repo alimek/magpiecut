@@ -73,6 +73,21 @@ export const exportFileName = (
   }
   return target === "davinci" ? `${base} (DaVinci).fcpxml` : `${base} (Final Cut).fcpxml`;
 };
+/** "Trip v2", then "Trip v2 2" when that version has been exported before. */
+export function exportFolderName(
+  filmName: string,
+  version: number,
+  taken: ReadonlyArray<string>,
+): string {
+  const base = `${safeName(filmName)} v${version}`;
+  // Disks on a Mac usually don't tell letter case apart.
+  const names = new Set(taken.map((name) => name.normalize().toLowerCase()));
+  let name = base;
+  for (let copy = 2; names.has(name.normalize().toLowerCase()); copy += 1) {
+    name = `${base} ${copy}`;
+  }
+  return name;
+}
 export type ExportOffer = {
   id: Project["id"];
   version: number;
@@ -264,8 +279,7 @@ export function films(
       height: film.project.height * scale,
     };
     const destination = join(movies, "MagpieCut", safeName(project.name));
-    const finalFolder = join(destination, "Export-v" + film.cut.version + "-" + randomUUID());
-    const output = yield* Effect.acquireRelease(
+    const { finalFolder, output } = yield* Effect.acquireRelease(
       io(async () => {
         for (const folder of [dirname(destination), destination]) {
           await mkdir(folder, { recursive: true });
@@ -274,14 +288,21 @@ export function films(
           }
         }
         // One export runs at a time, so these are left from a crash. They hold copies of originals.
-        for (const name of await readdir(destination)) {
+        const taken = await readdir(destination);
+        for (const name of taken) {
           if (name.startsWith(".export-")) {
             await rm(join(destination, name), { recursive: true, force: true });
           }
         }
-        return mkdtemp(join(destination, ".export-"));
+        return {
+          finalFolder: join(
+            destination,
+            exportFolderName(film.project.name, film.cut.version, taken),
+          ),
+          output: await mkdtemp(join(destination, ".export-")),
+        };
       }),
-      (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
+      ({ output: folder }) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
     );
     report("copying", 0, film.assets.length);
     const { cut, media, generated } = yield* resolve(
