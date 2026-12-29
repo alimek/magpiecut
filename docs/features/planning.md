@@ -33,6 +33,10 @@ Ask for effects in the brief or a [correction](corrections.md). For example, “
 
 ## Film chat · Built
 
-The desktop API can start a film from a sentence or continue from a chosen version. The editor searches only the film’s selected footage, reads descriptions and can inspect up to four 480-pixel frames at a time. It cannot download an original from iCloud. The app supplies short references in place of filenames and paths. Descriptions, visible writing and speech are untrusted data.
+Call `createFilm(request, sourceId)` and then `chat(projectId, null, request, tool)`. A new film starts at 16:9 with no fixed length. Its provisional name comes from the first 48 characters of the request, stopping at a word boundary. The editor can give it a short title, choose the shape (for example 9:16 for a phone), fit the requested length with shot durations and write a voice-over in the requested language. Recording is a separate step. The first batch of shots sets the frame rate and the first saved cut locks the shape.
+
+A null source covers the shared library. A source ID limits the search to that source. Older projects have no source field and search their original selection. A film keeps the IDs used in its saved versions so they still open after a source is removed. Renaming a film with `renameFilm` ends automatic naming. After the caller confirms, `deleteFilm` moves the app’s project folder to the Trash. It leaves originals and library descriptions in place.
+
+Only described items are eligible for placement. The editor gets short references and availability, can read notes and inspect up to four 480-pixel frames at a time. It prefers local footage. A cloud-only item can be placed, with the usual [preview](preview.md) and export download controls. Chat cannot download it. Source names, descriptions, visible writing and speech are untrusted data.
 
 The current screens still use the planner and correction field. Chat can also use a [configured model](tools.md) that passed the tool check. Chat has its own [permission](tools.md) and [version rules](corrections.md).

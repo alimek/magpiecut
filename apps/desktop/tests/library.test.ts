@@ -169,8 +169,12 @@ describe("finding the exact moment", () => {
     const assets = Array.from({ length: 260 }, (_, i) => clip("clip" + i));
     db.reconcile("all", assets.map(item));
     db.importNotes(assets.map((asset) => note(asset.id)));
-    const hits = await Effect.runPromise(store.search("lodz"));
-    expect(hits).toHaveLength(520);
+    const scope = { sourceId: null, assetIds: [] };
+    const firstPage = await Effect.runPromise(store.search(scope, { text: "lodz" }));
+    expect(firstPage).toMatchObject({ moments: 520, files: 260, waiting: 0 });
+    expect(new Set(firstPage.hits.map((hit) => hit.item)).size).toBe(16);
+    const lastPage = db.searchFilm(scope, { text: "lodz", offset: 517 });
+    expect(lastPage.hits).toHaveLength(3);
     const [first] = assets;
     if (!first) {
       throw new Error("Missing clip");
@@ -179,6 +183,31 @@ describe("finding the exact moment", () => {
     expect(db.search({ text: "lodz" })).toHaveLength(50);
     const page = db.list({ limit: 1 });
     expect(db.list({ afterId: page[0]?.item.id ?? boat.id, limit: 1 })).not.toEqual(page);
+  });
+
+  it("limits both the overview and the available moments to the film's scope", () => {
+    const hill = clip("hill");
+    db.add("hill", { _tag: "Photos" }, "Hill");
+    db.reconcile("all", [item(boat), item(clip("waiting"))]);
+    db.reconcile("hill", [item(hill)]);
+    db.importNotes([note(), note(hill.id)]);
+    const assetIds = [boat.id];
+    const page = db.searchFilm({ sourceId: "hill", assetIds }, {});
+    expect(page).toMatchObject({
+      files: 1,
+      moments: 2,
+      waiting: 0,
+      overview: { sources: [{ name: "Hill", files: 1 }] },
+    });
+    expect(page.hits.map((hit) => hit.item)).toEqual([hill.id, hill.id]);
+    expect(db.searchFilm({ sourceId: null, assetIds }, { quality: "strong" })).toMatchObject({
+      files: 2,
+      moments: 2,
+      waiting: 1,
+    });
+    db.remove("all");
+    expect(db.searchFilm({ sourceId: "all", assetIds }, {}).hits).toEqual([]);
+    expect(db.searchFilm({ assetIds }, {}).hits.map((hit) => hit.item)).toEqual([boat.id, boat.id]);
   });
 
   it("finds stills and old notes with no timed moments", () => {
@@ -201,6 +230,7 @@ describe("moving existing films and notes", () => {
       schemaVersion: 1,
       id,
       name: "Trip",
+      conversation: [{ request: "What do you see?", reply: "A boat.", from: null }],
       assetIds: [boat.id],
       cuts: [],
       frameRate: { numerator: 25, denominator: 1 },

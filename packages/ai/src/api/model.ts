@@ -148,7 +148,9 @@ const send = Effect.fnUntraced(function* (
             ...round,
             answers: round.answers.map((answer) => ({
               ...(answer.images?.length && { images: answer.images.slice(0, 1) }),
-              text: answer.text.slice(0, 800) + " [Result shortened. Ask for less at once.]",
+              text:
+                answer.shortText ??
+                answer.text.slice(0, 800) + " [Result shortened. Ask for less at once.]",
             })),
           },
           open,
@@ -210,6 +212,23 @@ export const checkModel = Effect.fnUntraced(function* (connection: Connection, m
   } satisfies ModelCheck;
 });
 
+// The full edit union alone takes over half of a 4k context. Keep the same wire format
+// and validate every change against the complete schema in the turn.
+const compactTools = definitions.map((tool) =>
+  tool.name === "edit_film"
+    ? {
+        ...tool,
+        description: `Ordered changes with _tag and fields (ms, zero-based indices):
+film(title?,aspectRatio?,voiceLanguage?), add(item,startMs,durationMs,label,index?,framing?), trim(index,startMs,durationMs), replace(index,item,startMs,label), move(index,to), remove(index), voice(lines:[{text,startMs}]), titles(titles:[{text,style,startMs,durationMs}]), music(brief:{description,tempoBpm?}), fades(fades:{fadeInMs,fadeOutMs}). Shot effects take index plus speed(speedPercent), movement(movement), colour(colour), sound(sound:{gainDb,muted,fadeInMs,fadeOutMs}), transition(transitionIn:{kind,durationMs}).`,
+        inputSchema: S.toJsonSchemaDocument(
+          S.Struct({
+            changes: S.Array(S.Record(S.String, S.Unknown)),
+          }),
+        ).schema,
+      }
+    : tool,
+);
+
 export const modelChat = (connection: Connection, checks: ReadonlyArray<ModelCheck>): ChatDriver =>
   Effect.fnUntraced(function* (session) {
     const model = session.model;
@@ -224,7 +243,7 @@ export const modelChat = (connection: Connection, checks: ReadonlyArray<ModelChe
         prompt: session.recentPrompt(Math.max(512, connection.server.contextTokens - 3500)),
         model,
         rounds,
-        tools: definitions,
+        tools: connection.server.contextTokens < 8192 ? compactTools : definitions,
         emit: session.text,
       });
       if (!reply.calls.length) {

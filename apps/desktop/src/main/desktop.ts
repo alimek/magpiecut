@@ -47,7 +47,7 @@ import { updates } from "./updates";
 import { modelServers } from "./models";
 import { modelKeys } from "./model-key";
 import type { Consent } from "./storage";
-import { filmChat } from "./chat";
+import { dimensions, filmChat, filmName } from "./chat";
 import { editing } from "./ai";
 import { approvedDownloads, films, prepareCut, safeName } from "./film";
 import type { ExportOffer } from "./film";
@@ -488,6 +488,38 @@ export async function desktop(
     getAssets: (ids) => source.metadata(ids).pipe(Effect.map((items) => items.map(visible))),
     listProjects: () => store.listProjects,
     getProject: (id) => store.get(id).pipe(Effect.map(publicProject)),
+    createFilm: (request, sourceId) =>
+      Effect.gen(function* () {
+        const name = filmName(request);
+        if (!name || (sourceId !== null && !(yield* database(() => db.hasSource(sourceId))))) {
+          return yield* Effect.fail("InvalidRequest" as const);
+        }
+        return yield* store.write({
+          schemaVersion: 1,
+          id: ProjectId.make(randomUUID()),
+          sourceId,
+          name,
+          automaticName: true,
+          brief: { prompt: request, aspectRatio: "16:9", voiceLanguage: "none", pace: "calm" },
+          assetIds: [],
+          cuts: [],
+          frameRate: filmFrameRate([]),
+          ...dimensions("16:9"),
+        });
+      }),
+    renameFilm: (id, name) =>
+      Effect.gen(function* () {
+        if (!name.trim()) {
+          return yield* Effect.fail("InvalidRequest" as const);
+        }
+        const project = yield* store.get(id);
+        return yield* store.write({ ...project, name: name.trim(), automaticName: false });
+      }).pipe(Semaphore.withPermit(lock)),
+    deleteFilm: (id) =>
+      Effect.gen(function* () {
+        yield* store.get(id);
+        yield* io(() => shell.trashItem(store.directory(id)));
+      }).pipe(Semaphore.withPermit(lock)),
     createProject: (name, brief, ids) => {
       const project: Project = {
         schemaVersion: 1,
@@ -498,8 +530,7 @@ export async function desktop(
         cuts: [],
         // The first cut sets it from the footage.
         frameRate: filmFrameRate([]),
-        width: brief.aspectRatio === "16:9" ? 1920 : 1080,
-        height: brief.aspectRatio === "9:16" ? 1920 : 1080,
+        ...dimensions(brief.aspectRatio),
       };
       return store.write(project);
     },
@@ -511,15 +542,13 @@ export async function desktop(
         }
         const dims =
           project.cuts.length === 0
-            ? {
-                width: update.brief.aspectRatio === "16:9" ? 1920 : 1080,
-                height: update.brief.aspectRatio === "9:16" ? 1920 : 1080,
-              }
+            ? dimensions(update.brief.aspectRatio)
             : { width: project.width, height: project.height };
         return yield* store.write({
           ...project,
           ...dims,
           name: update.name,
+          ...(update.name !== project.name && { automaticName: false }),
           brief: update.brief,
         });
       }).pipe(Semaphore.withPermit(lock)),
@@ -560,14 +589,17 @@ export async function desktop(
       job.start("chat", (_, publish, beginCommit) =>
         Effect.gen(function* () {
           const project = yield* store.get(id);
-          const { assets: items } = yield* usable(project.assetIds);
           yield* filmChat({
             beginCommit,
             store,
             library,
             scratch,
             project,
-            assets: items,
+            resolve: (ids) =>
+              usable(ids, true).pipe(
+                Effect.catchTag("NoPhotosAccess", () => usable(ids.filter(store.isDisk))),
+                Effect.map((result) => result.assets),
+              ),
             version,
             request,
             tool,

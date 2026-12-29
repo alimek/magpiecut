@@ -293,7 +293,7 @@ export function editing(
     ) {
       return yield* Effect.fail("ToolMissing" as const);
     }
-    if (!(yield* approve(preferences, { role: "chat", tool: expected }))) {
+    if (!(yield* approve(preferences, { role: "libraryChat", tool: expected }))) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
     const chat = tool.chat;

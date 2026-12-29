@@ -12,11 +12,15 @@ const options: ChatOptions = {
   assets: [sea, hill],
   cuts: [],
   frameRate: { numerator: 25, denominator: 1 },
-  descriptions: new Map(),
-  read: () => Effect.succeed([description("sea")]),
+  resolve: (ids) => Effect.succeed([sea, hill].filter((asset) => ids.includes(asset.id))),
+  read: (ids) =>
+    Effect.succeed(new Map(ids.map((id) => [id, description(id, { framesPerSecond: 25 })]))),
   search: () =>
-    Effect.succeed(
-      [sea, hill, asset("private")].map(({ id }) => ({
+    Effect.succeed({
+      moments: 2,
+      files: 2,
+      waiting: 0,
+      hits: [sea, hill, asset("private")].map(({ id }) => ({
         item: id,
         summary: id,
         startMs: 0,
@@ -24,7 +28,7 @@ const options: ChatOptions = {
         kind: "scene",
         quality: "good",
       })),
-    ),
+    }),
   frames: () => Effect.die("unselected footage must never be opened"),
   emit: () => undefined,
 };
@@ -242,5 +246,87 @@ it.effect("stills can hold through dissolves but cannot be retimed or given soun
     );
     expect(cut?.video[1]?.transitionIn).toBeUndefined();
     expect(cut?.video[2]?.transitionIn?.kind).toBe("dissolve");
+  }),
+);
+
+it.effect("references stay with the same items through new pages, reads and shown moments", () =>
+  Effect.gen(function* () {
+    const found = [hill, sea, hill];
+    const { turn, cut } = yield* chat(
+      "codex",
+      ({ call, text }) =>
+        Effect.gen(function* () {
+          for (const [offset, expected] of ["a1", "a2", "a1"].entries()) {
+            const answer = yield* call("search_library", { query: "", offset });
+            expect(JSON.parse(answer.text).untrustedData.hits[0].item).toBe(expected);
+          }
+          yield* call("read_footage", { ids: ["a2"] });
+          text("Try this.");
+          yield* call("show_moments", {
+            shots: [{ item: "a2", startMs: 150, endMs: 400, label: "Wave" }],
+          });
+        }),
+      {
+        ...options,
+        assets: [],
+        search: ({ offset }) =>
+          Effect.succeed({
+            hits: found.slice(offset, (offset ?? 0) + 1).map((asset) => ({
+              item: asset.id,
+              kind: "scene",
+              startMs: 0,
+              endMs: asset.durationMs ?? 0,
+              quality: "good",
+              summary: "Outside",
+            })),
+            files: 2,
+            moments: 3,
+            waiting: 4,
+          }),
+      },
+    );
+    expect(cut).toBeUndefined();
+    expect(turn.steps).toEqual([
+      ...Array.from({ length: 3 }, () => ({ _tag: "Search", query: "", moments: 3, files: 2 })),
+      { _tag: "Read", assetIds: [sea.id] },
+      { _tag: "Shots", shots: [{ assetId: sea.id, startMs: 150, endMs: 400, label: "Wave" }] },
+    ]);
+    expect(turn.durationMs).toBeGreaterThanOrEqual(0);
+  }),
+);
+
+it.effect("a late shape change refuses the whole batch even from a fresh draft", () =>
+  Effect.gen(function* () {
+    const first = yield* chat(
+      "codex",
+      ({ call }) =>
+        call("edit_film", {
+          changes: [
+            { _tag: "film", title: "A wave", aspectRatio: "9:16", voiceLanguage: "pl" },
+            add,
+          ],
+        }).pipe(Effect.asVoid),
+      { ...options, automaticName: true },
+    );
+    expect(first.title).toBe("A wave");
+    expect(first.brief).toMatchObject({ aspectRatio: "9:16", voiceLanguage: "pl" });
+    if (!first.cut) {
+      throw new Error("Missing first cut");
+    }
+    const second = yield* chat(
+      "codex",
+      ({ call, text }) =>
+        Effect.gen(function* () {
+          const result = yield* call("edit_film", {
+            changes: [add, { _tag: "film", aspectRatio: "1:1" }],
+          });
+          expect(result.isError).toBe(true);
+          expect(result.text).toContain("locked");
+          text("Shape locked.");
+        }),
+      { ...options, brief: first.brief, cuts: [first.cut] },
+    );
+    expect(second.cut).toBeUndefined();
+    expect(second.brief.aspectRatio).toBe("9:16");
   }),
 );

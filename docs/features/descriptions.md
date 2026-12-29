@@ -42,6 +42,10 @@ The following controls are built into `DesktopApi` for the [library screens](../
 - A missing tool, sign-out or usage limit pauses the queue immediately with a reason. A bad item is marked failed while the rest continue. If a tool fails without saying why, the queue retries unfinished items individually and pauses after three consecutive tool failures on those retries. Resume retries failed items.
 - Search matches word prefixes across the summary, details and individual moments, with or without Polish accents. Filters cover media and moment kind, capture dates, a geographic rectangle, item length, source and moment quality. Each hit gives the item, start and end in milliseconds, kind, quality and summary. Older moments count as scenes. A note with no moments matches as one scene covering the item, with both times zero for a still. Full notes can be read by item ID.
 
+### Finding footage in chat · Built
+
+An empty search gives the editor counts, dates by media type, approximate places and the largest sources by name within the film’s scope. Each search returns the matching moment and file counts, the number of items still without notes and up to 16 moments. Search can narrow by word prefixes, capture dates, media type, moment kind or quality. Dates start at `from` and stop before `until`. SQLite pages the results and favours different files, local originals and strong moments. The same item keeps its short reference across searches in a turn.
+
 ## Code
 
 See [describeFootage](../../packages/ai/src/describe.ts), the [prompt](../../packages/ai/src/prompts/describe-footage.ts), [sampling](../../native/photos-helper/Sources/PhotosHelper/Sample.swift) and [listening](../../native/audio-helper/Sources/AudioHelper/Listen.swift). See [screens 3 and 4](../design/README.md) for the details panel.

@@ -17,7 +17,7 @@ import {
   AssetId,
   Project,
 } from "@magpiecut/core";
-import type { ProjectId, Cut } from "@magpiecut/core";
+import type { ProjectId, Cut, LibraryQuery } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
 export const io = <A>(run: () => Promise<A>) =>
@@ -120,7 +120,7 @@ export const projectReferences = (project: Project) => [
 ];
 
 const Consent = S.Struct({
-  role: S.Literals(["describe", "plan", "pictures", "chat", "models"]),
+  role: S.Literals(["describe", "plan", "pictures", "chat", "models", "libraryChat"]),
   tool: Tool,
   destination: S.optionalKey(S.String),
 });
@@ -372,11 +372,10 @@ export function storage(root: string, db: LibraryDatabase) {
       return assets.get(id) ?? db.stored(id)?.asset;
     },
     db,
-    // The chat driver pages after restricting hits to the current film. Only opaque IDs cross
-    // this boundary. The renderer pages in SQL and can read the public item metadata as well.
-    search: db.searchFilm,
-    read: (ids: ReadonlyArray<AssetId>) =>
-      database(() => db.read(ids).map(({ description }) => description)),
+    search: (scope: Pick<Project, "sourceId" | "assetIds">, query: LibraryQuery) =>
+      database(() => db.searchFilm(scope, query)),
+    read: (ids: ReadonlyArray<AssetId>, sourceId: string | null = null) =>
+      database(() => db.read(ids, sourceId).map(({ description }) => description)),
     isDisk,
     checkFiles,
     checkFile,
