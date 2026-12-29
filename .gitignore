@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 /coverage/
+/.e2e/
 *.local
 
 # dotenv environment variable files

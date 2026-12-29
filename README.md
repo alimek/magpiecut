@@ -1,4 +1,9 @@
-# MagpieCut
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo-light.svg" alt="MagpieCut" width="320">
+  </picture>
+</h1>
 
 MagpieCut edits a film from your own photos and videos. You pick albums from Apple Photos or files from disk, say what film you want, and AI writes the script, chooses the shots and builds the edit. You get an MP4 and a timeline you can open in DaVinci Resolve.
 

@@ -22,6 +22,8 @@ export default {
     { from: "../../native/photos-helper/.build/release/magpie-photos", to: "magpie-photos" },
     { from: "../../native/audio-helper/.build/release/magpie-audio", to: "magpie-audio" },
   ],
+  // Electron ships 220 language folders, and each one is signed on its own.
+  electronLanguages: ["en", "pl"],
   asar: true,
   asarUnpack: ["node_modules/@remotion/compositor-darwin-arm64/**"],
   electronFuses: {
@@ -38,7 +40,7 @@ export default {
     target: ["dmg", "zip"],
     category: "public.app-category.video",
     minimumSystemVersion: "15.0",
-    icon: "build/icon.png",
+    icon: "build/icon.icns",
     hardenedRuntime: true,
     // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
     entitlements: "build/entitlements.app.plist",
