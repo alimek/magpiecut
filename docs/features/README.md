@@ -16,7 +16,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks       |
 | [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu |
 
-Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
+What still needs a person to check is in [issue 90](https://github.com/alimek/magpiecut/issues/90).
 
 What each AI tool can make is in [AI tools](../ai-tools.md), the screens are in [Design](../design/README.md).
 
