@@ -22,6 +22,8 @@ import { convertStillForWeb } from "./stills.ts";
 
 export type FilmRendererOptions = {
   /** Optional pre-built Remotion bundle URL/path (e.g. inside a packaged Electron app). */
+  readonly binariesDirectory?: string;
+  readonly browserExecutable?: string;
   readonly serveUrl?: string;
 };
 
@@ -195,23 +197,37 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
           cut: request.cut,
           frameRate: request.frameRate,
           height: request.height,
-          media: request.media,
+          media: request.media.map((item) => ({ ...item, path: item.assetId })),
           mediaUrls: buildMediaUrls(mediaServer.baseUrl, assetTokens, generatedTokens),
           width: request.width,
         };
 
-        const composition = yield* Effect.tryPromise({
-          catch: (cause) =>
-            new RenderFailedError({
-              cause,
-              message: `Failed to select composition: ${cause instanceof Error ? cause.message : String(cause)}`,
-            }),
-          try: () =>
-            selectComposition({
-              id: FILM_COMPOSITION_ID,
-              inputProps,
-              serveUrl,
-            }),
+        const composition = yield* Effect.callback<
+          Awaited<ReturnType<typeof selectComposition>>,
+          RenderFailedError
+        >((resume) => {
+          const { cancel, cancelSignal } = makeCancelSignal();
+          const selection = selectComposition({
+            browserExecutable: options.browserExecutable ?? null,
+            cancelSignal,
+            logLevel: "error",
+            id: FILM_COMPOSITION_ID,
+            inputProps,
+            serveUrl,
+          });
+          void selection.then(
+            (value) => resume(Effect.succeed(value)),
+            (error: unknown) =>
+              resume(
+                Effect.fail(
+                  new RenderFailedError({ cause: error, message: "Failed to select composition" }),
+                ),
+              ),
+          );
+          return Effect.promise(async () => {
+            cancel();
+            await selection.catch(() => undefined);
+          });
         });
 
         yield* Effect.callback<void, RenderFailedError>((resume) => {
@@ -220,6 +236,9 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
 
           const codec = request.codec ?? "h264";
           const renderPromise = renderMedia({
+            browserExecutable: options.browserExecutable ?? null,
+            binariesDirectory: options.binariesDirectory ?? null,
+            logLevel: "error",
             audioCodec: "aac",
             cancelSignal,
             codec,

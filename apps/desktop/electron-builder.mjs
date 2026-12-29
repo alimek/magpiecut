@@ -17,10 +17,15 @@ export default {
   // Builder checks semver before pnpm resolves the catalog reference.
   extraMetadata: { dependencies: { "electron-updater": updater.version } },
   extraResources: [
+    { from: "composition", to: "composition" },
+
     { from: "../../native/photos-helper/.build/release/magpie-photos", to: "magpie-photos" },
     { from: "../../native/audio-helper/.build/release/magpie-audio", to: "magpie-audio" },
   ],
+  // Electron ships 220 language folders, and each one is signed on its own.
+  electronLanguages: ["en", "pl"],
   asar: true,
+  asarUnpack: ["node_modules/@remotion/compositor-darwin-arm64/**"],
   electronFuses: {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,
@@ -34,7 +39,7 @@ export default {
   mac: {
     target: ["dmg", "zip"],
     category: "public.app-category.video",
-    minimumSystemVersion: "14.0",
+    minimumSystemVersion: "15.0",
     icon: "build/icon.icns",
     hardenedRuntime: true,
     // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
@@ -48,7 +53,25 @@ export default {
     ...(distribution
       ? {
           type: "distribution",
-          binaries: Object.keys(helperEntitlements).map((name) => `Contents/Resources/${name}`),
+          binaries: [
+            ...Object.keys(helperEntitlements).map((name) => "Contents/Resources/" + name),
+            ...[
+              "ffmpeg",
+              "ffprobe",
+              "remotion",
+              "libavcodec.dylib",
+              "libavdevice.dylib",
+              "libavfilter.dylib",
+              "libavformat.dylib",
+              "libavutil.dylib",
+              "libswresample.dylib",
+              "libswscale.dylib",
+            ].map(
+              (file) =>
+                "Contents/Resources/app.asar.unpacked/node_modules/@remotion/compositor-darwin-arm64/" +
+                file,
+            ),
+          ],
           sign: (options) =>
             signAsync({
               ...options,

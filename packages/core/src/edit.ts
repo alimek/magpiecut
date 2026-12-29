@@ -1,32 +1,27 @@
 import { Result, Schema } from "effect";
 import { findCutProblems } from "./cut-rules.ts";
 import type { CutProblem } from "./cut-rules.ts";
-import { Cut } from "./cut.ts";
-import type { ClipId, VideoClip } from "./cut.ts";
+import { Cut, ClipId, VideoClip } from "./cut.ts";
+
 import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
 
 type Placement = Pick<VideoClip, "startFrame" | "durationFrames">;
 
-export type CutEdit =
-  | {
-      readonly _tag: "Insert";
-      readonly index: number;
-      readonly clip: Omit<VideoClip, "startFrame">;
-    }
-  | { readonly _tag: "Move"; readonly id: ClipId; readonly index: number }
-  | { readonly _tag: "Remove"; readonly id: ClipId }
-  | {
-      readonly _tag: "Trim";
-      readonly id: ClipId;
-      readonly sourceInMs: number;
-      readonly durationFrames: number;
-    }
-  | {
-      readonly _tag: "Replace";
-      readonly id: ClipId;
-      readonly source: Pick<VideoClip, "assetId" | "label" | "sourceInMs">;
-    }
-  | { readonly _tag: "ResizeScene"; readonly id: ClipId; readonly durationFrames: number };
+const { assetId, label, sourceInMs, durationFrames, livePart } = VideoClip.fields;
+const source = { assetId, label, sourceInMs, livePart };
+const index = Schema.Int;
+export const CutEdit = Schema.Union([
+  Schema.TaggedStruct("Insert", {
+    index,
+    clip: Schema.Struct({ ...source, durationFrames, id: ClipId }),
+  }),
+  Schema.TaggedStruct("Move", { id: ClipId, index }),
+  Schema.TaggedStruct("Remove", { id: ClipId }),
+  Schema.TaggedStruct("Trim", { id: ClipId, sourceInMs, durationFrames }),
+  Schema.TaggedStruct("Replace", { id: ClipId, source: Schema.Struct(source) }),
+  Schema.TaggedStruct("ResizeScene", { id: ClipId, durationFrames }),
+]);
+export type CutEdit = typeof CutEdit.Type;
 
 export type EditContext = Pick<Cut, "createdAt" | "instruction" | "id"> & {
   readonly assets: ReadonlyMap<AssetId, MediaAsset>;
@@ -102,14 +97,14 @@ function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undef
     case "Trim":
       video[index] = { ...clip, sourceInMs: edit.sourceInMs, durationFrames: edit.durationFrames };
       break;
-    case "Replace":
+    case "Replace": {
+      const { livePart: _old, ...base } = clip;
       video[index] = {
-        ...clip,
-        assetId: edit.source.assetId,
-        label: edit.source.label,
-        sourceInMs: edit.source.sourceInMs,
+        ...base,
+        ...edit.source,
       };
       break;
+    }
   }
   return end(clip);
 }
@@ -141,9 +136,13 @@ export function editCut(
     return Result.fail({ _tag: "InvalidVideo", problems });
   }
   if (
-    video.some(
-      (clip) => context.assets.get(clip.assetId)?.kind === "photo" && clip.sourceInMs !== 0,
-    )
+    video.some((clip) => {
+      const kind = context.assets.get(clip.assetId)?.kind;
+      return (
+        (kind === "livePhoto") !== (clip.livePart !== undefined) ||
+        ((kind === "photo" || clip.livePart === "photo") && clip.sourceInMs !== 0)
+      );
+    })
   ) {
     return invalid;
   }

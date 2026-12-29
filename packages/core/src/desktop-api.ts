@@ -1,62 +1,231 @@
-import type { Brief, Cut, Project, ProjectId } from "./cut.ts";
-import type { Album, AlbumId, AssetDescription, AssetId, MediaAsset } from "./media.ts";
+import { CutEdit } from "./edit.ts";
+import { Schema as S } from "effect";
+import { Brief, ClipId, Cut, Project, ProjectId } from "./cut.ts";
+import {
+  Album,
+  AlbumId,
+  AssetDescription,
+  AssetId,
+  FrameRate,
+  MediaAsset,
+  ResolvedMedia,
+} from "./media.ts";
 
-export type PhotosAccess = "granted" | "limited" | "denied" | "notDetermined";
-export type DescriptionQuality = "automatic" | "high";
-export type ExportFormat = "mp4" | "davinci" | "finalcut";
+const PhotosAccess = S.Literals(["granted", "limited", "denied", "notDetermined"]);
+export type PhotosAccess = typeof PhotosAccess.Type;
+const DescriptionQuality = S.Literals(["automatic", "high"]);
+export type DescriptionQuality = typeof DescriptionQuality.Type;
+const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
+export type ExportFormat = typeof ExportFormat.Type;
+export const ToolRole = S.Literals(["describe", "plan", "pictures"]);
+export const Tool = S.Literals(["codex", "claude", "antigravity"]);
+const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
+export const Tools = S.Struct({
+  installed: S.Array(
+    S.Struct({
+      id: Tool,
+      canAnswerAsJson: S.Boolean,
+      canLookAtPictures: S.Boolean,
+      canMakePictures: S.Boolean,
+    }),
+  ),
+  describe: Assignment,
+  plan: Assignment,
+  pictures: S.NullOr(Tool),
+});
+export type Tools = typeof Tools.Type;
 
-export type JobId = string;
-export type JobEvent =
-  | {
-      readonly _tag: "Progress";
-      readonly done: number;
-      readonly jobId: JobId;
-      readonly total: number;
-    }
-  | { readonly _tag: "Described"; readonly description: AssetDescription; readonly jobId: JobId }
-  | { readonly _tag: "CutReady"; readonly cut: Cut; readonly jobId: JobId }
-  | { readonly _tag: "Exported"; readonly folder: string; readonly jobId: JobId }
-  | { readonly _tag: "Failed"; readonly jobId: JobId; readonly message: string };
-
-/**
- * Everything the window may ask of the desktop process. Long work returns a job ID at once and
- * reports back through `onJobEvent`.
- */
-export type DesktopApi = {
-  readonly cancelJob: (jobId: JobId) => Promise<void>;
-  readonly createProject: (
-    name: string,
-    brief: Brief,
-    assetIds: ReadonlyArray<AssetId>,
-  ) => Promise<Project>;
-  readonly describe: (
-    assetIds: ReadonlyArray<AssetId>,
-    quality: DescriptionQuality,
-  ) => Promise<JobId>;
-  readonly exportCut: (
-    projectId: ProjectId,
-    version: number,
-    formats: ReadonlyArray<ExportFormat>,
-  ) => Promise<JobId>;
-  readonly getDescriptions: (
-    assetIds: ReadonlyArray<AssetId>,
-  ) => Promise<ReadonlyArray<AssetDescription>>;
-  readonly listAlbums: () => Promise<ReadonlyArray<Album>>;
-  readonly listAssets: (albumId: AlbumId) => Promise<ReadonlyArray<MediaAsset>>;
-  readonly listProjects: () => Promise<ReadonlyArray<Project>>;
-  /** Returns a function that stops listening. */
-  readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;
-  readonly pickFilesFromDisk: () => Promise<ReadonlyArray<MediaAsset>>;
-  readonly planCut: (projectId: ProjectId) => Promise<JobId>;
-  readonly requestPhotosAccess: () => Promise<PhotosAccess>;
-  readonly reviseCut: (
-    projectId: ProjectId,
-    fromVersion: number,
-    instruction: string,
-  ) => Promise<JobId>;
-  readonly showInFinder: (path: string) => Promise<void>;
+export const DesktopError = S.Literals([
+  "InvalidRequest",
+  "InvalidEdit",
+  "InvalidVideo",
+  "VoiceMissing",
+  "NothingSpoken",
+  "VoiceLineRejected",
+  "NoVoiceScript",
+  "MusicUnusable",
+  "Busy",
+  "StorageFailed",
+  "DamagedFile",
+  "ProjectMissing",
+  "CutMissing",
+  "ToolMissing",
+  "ToolFailed",
+  "ToolTimedOut",
+  "FootageNotDescribed",
+  "CutNotPlanned",
+  "NoPhotosAccess",
+  "MediaGone",
+  "NotOnThisMac",
+  "DownloadFailed",
+  "MediaUnreadable",
+  "WriteFailed",
+  "HelperFailed",
+  "HelperMissing",
+  "BrowserFailed",
+  "RenderFailed",
+  "TimelineFailed",
+  "Unexpected",
+]);
+export type DesktopError = typeof DesktopError.Type;
+const job = {
+  jobId: S.String,
+  kind: S.Literals(["describe", "plan", "revise", "export", "prepare", "voice", "music"]),
 };
+export type JobId = string;
+export const JobEvent = S.Union([
+  S.TaggedStruct("Progress", {
+    ...job,
+    stage: S.Literals([
+      "describing",
+      "planning",
+      "downloading",
+      "recording",
+      "music",
+      "copying",
+      "browser",
+      "preparing",
+      "rendering",
+      "encoding",
+      "muxing",
+      "timeline",
+    ]),
+    done: S.Finite,
+    total: S.Finite,
+  }),
+  S.TaggedStruct("Described", { ...job, description: AssetDescription }),
+  S.TaggedStruct("CutReady", {
+    ...job,
+    cut: Cut,
+    changes: S.Array(S.String),
+    voiceProblems: S.Array(
+      S.Struct({
+        _tag: S.Literals(["VoiceLineCutOff", "VoiceLineLeftOut"]),
+        lineId: ClipId,
+        missingFrames: S.Int,
+      }),
+    ),
+  }),
+  S.TaggedStruct("Exported", { ...job, folderId: S.String, files: S.Array(S.String) }),
+  S.TaggedStruct("Completed", job),
+  S.TaggedStruct("Cancelled", job),
+  S.TaggedStruct("Failed", {
+    ...job,
+    error: DesktopError,
+    tool: S.optionalKey(Tool),
+    lineId: S.optionalKey(ClipId),
+    reason: S.optionalKey(
+      S.Literals([
+        "empty",
+        "nothingSpoken",
+        "unknown",
+        "missing",
+        "tooShort",
+        "unreadable",
+        "unsupportedType",
+        "signedOut",
+        "limitReached",
+      ]),
+    ),
+    assetIds: S.optionalKey(S.Array(AssetId)),
+  }),
+]);
+export type JobEvent = typeof JobEvent.Type;
 
-/** Thumbnails are served by the desktop process, so the window never sees a file path. */
+export const FootageItem = S.Struct({
+  ...MediaAsset.fields,
+  source: S.Literals(["Photos", "Disk"]),
+});
+export type FootageItem = typeof FootageItem.Type;
+const urls = S.Record(S.String, S.String);
+/** Player input. Paths are opaque keys, and Live Photo parts get separate playback IDs. */
+const Preview = S.Struct({
+  missingAssetIds: S.Array(AssetId),
+  aspectRatio: Brief.fields.aspectRatio,
+  cut: Cut,
+  frameRate: FrameRate,
+  height: S.Int,
+  width: S.Int,
+  media: S.Array(ResolvedMedia),
+  mediaUrls: S.Struct({ assets: urls, generated: urls }),
+});
+const ids = S.Array(AssetId);
+const version = S.Int.check(S.isGreaterThan(0));
+const method = <const A extends ReadonlyArray<S.Constraint>, B extends S.Constraint>(
+  args: A,
+  value: B,
+) => ({
+  args: S.Tuple(args),
+  reply: S.Union([
+    S.TaggedStruct("Ok", { value }),
+    S.TaggedStruct("Error", { error: DesktopError }),
+  ]),
+});
+
+export const ExportOptions = S.Struct({
+  formats: S.NonEmptyArray(ExportFormat),
+  resolution: S.Literals(["1080p", "2160p"]),
+  codec: S.Literals(["h264", "h265"]),
+});
+export type ExportOptions = typeof ExportOptions.Type;
+/** Subscribe before starting work. Every job ends with Completed, Cancelled or Failed.
+ * Before first use explain that Codex and Antigravity keep generated pictures and
+ * Antigravity keeps conversations. Only request Photos access after a user action.
+ */
+export const desktopMethods = {
+  chooseTool: method([ToolRole, Tool], Tools),
+  editCut: method([ProjectId, version, CutEdit], Cut),
+  prepareMedia: method([ProjectId, version], S.String),
+  listVoices: method(
+    [S.String],
+    S.Struct({
+      onlyBasic: S.Boolean,
+      voices: S.Array(
+        S.Struct({
+          id: S.String,
+          name: S.String,
+          language: S.String,
+          quality: S.Literals(["standard", "enhanced", "premium"]),
+        }),
+      ),
+    }),
+  ),
+  recordVoiceOver: method(
+    [ProjectId, version, S.String, S.Array(S.Struct({ id: ClipId, text: S.String }))],
+    S.String,
+  ),
+  pickMusic: method([ProjectId, version], S.NullOr(S.String)),
+  getRecordingUrl: method([ProjectId, version, ClipId], S.String),
+  getTools: method([], Tools),
+  photosAccess: method([], PhotosAccess),
+  requestPhotosAccess: method([], PhotosAccess),
+  listAlbums: method([], S.Array(Album)),
+  listAssets: method([AlbumId], S.Array(FootageItem)),
+  getAssets: method([ids], S.Array(FootageItem)),
+  pickFilesFromDisk: method([], S.Struct({ assets: S.Array(FootageItem), unusableCount: S.Int })),
+  listProjects: method([], S.Struct({ projects: S.Array(Project), damagedCount: S.Int })),
+  getProject: method([ProjectId], Project),
+  createProject: method([S.String, Brief, ids], Project),
+  setFootage: method([ProjectId, ids], Project),
+  getDescriptions: method([ids], S.Array(AssetDescription)),
+  describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"])], S.String),
+  planCut: method([ProjectId], S.String),
+  reviseCut: method([ProjectId, version, S.NonEmptyString], S.String),
+  getPreview: method([ProjectId, version], Preview),
+  getExportInfo: method(
+    [ProjectId, version],
+    S.Struct({ cloudItems: S.Int, usedItems: S.Int, truncatedVoiceIds: S.Array(ClipId) }),
+  ),
+  exportCut: method([ProjectId, version, ExportOptions], S.String),
+  showInFinder: method([S.String], S.Void),
+  cancelJob: method([S.String], S.Void),
+};
+type Methods = typeof desktopMethods;
+export type DesktopApi = {
+  readonly [K in keyof Methods]: (
+    ...args: Methods[K]["args"]["Type"]
+  ) => Promise<Methods[K]["reply"]["Type"]>;
+} & { readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void };
+
 export const thumbnailUrl = (assetId: AssetId): string =>
   `magpie-media://thumbnail/${encodeURIComponent(assetId)}`;

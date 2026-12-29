@@ -125,15 +125,21 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   for (const scene of draft.scenes) {
     const startFrame = position;
     for (const shot of scene.shots) {
-      const asset = footage.get(shot.item);
+      const moving = shot.item.endsWith("-video");
+      const candidate = footage.get(moving ? shot.item.slice(0, -6) : shot.item);
+      const asset = moving && candidate?.kind !== "livePhoto" ? undefined : candidate;
+      const live = asset?.kind === "livePhoto";
       const durationFrames = Math.max(1, frames(shot.durationMs));
       shots.push({
         // An invented reference stays as it is, for `findCutProblems` to report.
+        ...(live ? { livePart: moving ? ("video" as const) : ("photo" as const) } : null),
         assetId: asset?.id ?? AssetId.make(shot.item),
         durationFrames,
         label: shot.label,
         sourceInMs:
-          asset && asset.durationMs === undefined ? 0 : Math.max(0, Math.round(shot.startMs)),
+          asset && (live ? !moving : asset.durationMs === undefined)
+            ? 0
+            : Math.max(0, Math.round(shot.startMs)),
         startFrame: position,
       });
       position += durationFrames;
@@ -298,7 +304,7 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
       note,
       shots: inScene(cut.video, index).map((clip) => ({
         durationMs: ms(clip.durationFrames),
-        item: refs.get(clip.assetId) ?? clip.assetId,
+        item: (refs.get(clip.assetId) ?? "missing") + (clip.livePart === "video" ? "-video" : ""),
         label: clip.label,
         startMs: clip.sourceInMs,
       })),

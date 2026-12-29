@@ -1,5 +1,7 @@
-import { tmpdir } from "node:os";
-import { Effect } from "effect";
+import { readFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { Schema, Effect } from "effect";
 import { ToolFailed } from "./errors.ts";
 import type { ToolId } from "./errors.ts";
 import { findExecutable, runProcess } from "./process.ts";
@@ -57,6 +59,32 @@ const KNOWN_TOOLS: ReadonlyArray<KnownTool> = [
   },
 ];
 
+// Codex maintains this catalog for its model picker. A fresh install can lack it.
+const catalog = Schema.fromJsonString(
+  Schema.Struct({
+    models: Schema.Array(
+      Schema.Struct({
+        slug: Schema.String,
+        visibility: Schema.String,
+        input_modalities: Schema.Array(Schema.String),
+      }),
+    ),
+  }),
+);
+const codexModels = Effect.tryPromise(() =>
+  readFile(
+    join(process.env["CODEX_HOME"] ?? join(homedir(), ".codex"), "models_cache.json"),
+    "utf8",
+  ),
+).pipe(
+  Effect.flatMap(Schema.decodeEffect(catalog)),
+  Effect.map(({ models }) =>
+    models
+      .filter((m) => m.visibility === "list" && m.input_modalities.includes("image"))
+      .map((m) => m.slug),
+  ),
+  Effect.orElseSucceed(() => []),
+);
 const inspect = Effect.fnUntraced(function* (known: KnownTool) {
   const command = yield* findExecutable(known.command);
   if (command === undefined) {
@@ -89,13 +117,35 @@ const inspect = Effect.fnUntraced(function* (known: KnownTool) {
         tool: known.id,
       }),
     );
+  const models =
+    known.id === "codex"
+      ? yield* codexModels
+      : known.id === "antigravity" && works
+        ? (yield* output(["models"]))
+            .split("\n")
+            .flatMap((line) => line.match(/^gemini-[a-z0-9.-]+(?=\s)/u)?.[0] ?? [])
+        : [];
+  const ask = known.ask(command);
   const tool: AiTool = {
-    ask: works ? known.ask(command) : unavailable,
+    ask: works
+      ? (request) =>
+          ask(request).pipe(
+            Effect.catchTag("ToolFailed", (error) =>
+              request.model &&
+              /(?:model.*(?:not found|not available|unsupported|does not exist|not supported|retired)|(?:invalid|unknown|unsupported) model)/iu.test(
+                error.message,
+              )
+                ? ask({ ...request, model: undefined })
+                : Effect.fail(error),
+            ),
+          )
+      : unavailable,
     info: {
       canAnswerAsJson: works,
       canLookAtPictures: works,
       canMakePictures: works && known.makePicture !== undefined,
       id: known.id,
+      models,
       name: known.name,
       version: /\d+(?:\.\d+)+/u.exec(version ?? "")?.[0] ?? "unknown",
     },

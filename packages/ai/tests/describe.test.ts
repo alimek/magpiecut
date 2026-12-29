@@ -27,6 +27,7 @@ const collect = (
   options: {
     readonly existing?: ReadonlyArray<ReturnType<typeof description>>;
     readonly unreadable?: string;
+    readonly previewOnly?: string;
   } = {},
 ) => {
   const loaded: Array<string> = [];
@@ -36,7 +37,7 @@ const collect = (
     existing: new Map(options.existing?.map((known) => [known.assetId, known])),
     loadFrames: ({ id }, quality) => {
       loaded.push(`${id} ${quality}`);
-      return id === options.unreadable
+      return id === options.unreadable || (quality === "high" && id === options.previewOnly)
         ? Effect.fail("unreadable")
         : Effect.succeed([{ atMs: 0, path: `/frames/${id}-${quality}.jpg` }]);
     },
@@ -98,6 +99,15 @@ describe("describing footage", () => {
         { id: "road", quality: "preview" },
         { id: "cabin", quality: "high" },
       ]);
+    }),
+  );
+
+  it.effect("keeps an uncertain preview when the better frames would need a download", () =>
+    Effect.gen(function* () {
+      const { tool } = scriptedTool([{ items: [entry("a1", { sure: false })] }]);
+      const { results, error } = yield* collect(tool, [asset("cloud")], { previewOnly: "cloud" });
+      expect(error).toBeUndefined();
+      expect(results).toEqual([{ id: "cloud", quality: "preview" }]);
     }),
   );
 
