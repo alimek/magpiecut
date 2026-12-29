@@ -14,6 +14,15 @@ export const framesToMs = (frames: number, { denominator, numerator }: FrameRate
 export const msToFrames = (ms: number, { denominator, numerator }: FrameRate): number =>
   Math.round((ms * numerator) / (1000 * denominator));
 
+/** A film ends with its last video clip, whatever the other tracks do. */
+export const filmLengthFrames = ({ video }: Pick<Cut, "video">): number =>
+  Math.max(0, ...video.map((clip) => clip.startFrame + clip.durationFrames));
+
+/** What a new version needs besides the change itself. */
+export type NewVersion = Pick<Cut, "createdAt" | "id" | "instruction" | "version"> & {
+  readonly frameRate: FrameRate;
+};
+
 /**
  * Lists everything that would make a cut impossible to render. AI plans the cut, so nothing it
  * returns reaches the timeline before passing this check.

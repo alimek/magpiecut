@@ -6,9 +6,8 @@
 - `planCut(tool, options)` returns version 1, or the next free version when `cuts` isn't empty.
 - `reviseCut(tool, options)` returns the next version and a list of changes. Clips that stay keep their IDs, so `diffCuts` shows what really changed.
 - `tool.makePicture(request)` saves a picture in a folder and returns its file name.
-- `AudioProvider` is the interface for speech and music. Nothing implements it yet.
 
-A plan has no sound files. `voiceScript` holds every line with an estimated length and `musicBrief` describes the music. Add a `VoiceClip` with the same text once a line is recorded, and later revisions keep it.
+A plan has no sound files. `voiceScript` holds every line with an estimated length and `musicBrief` describes the music. `packages/audio` records the lines. Later revisions keep the recording of every line whose text stays, and music as long as its brief stays, placed to end with the film.
 
 Interrupting any of these stops the tool and everything it started.
 

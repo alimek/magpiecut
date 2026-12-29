@@ -46,12 +46,30 @@ export const MusicClip = Schema.Struct({
   ...placement,
   ...generated,
   gainDb: Schema.Finite,
+  /** Length of the whole file. Lets the music be placed again when the film changes length. */
+  sourceDurationMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   title: Schema.String,
 });
 export type MusicClip = typeof MusicClip.Type;
 
-/** A line of the voice-over. It becomes a `VoiceClip` once somebody, or a tool, has spoken it. */
-export const VoiceLine = Schema.Struct({ ...placement, text: Schema.String });
+/** A line as somebody, or a tool, has spoken it. `path` is relative to the project folder. */
+export const VoiceRecording = Schema.Struct({
+  durationMs: Schema.Int.check(Schema.isGreaterThan(0)),
+  path: Schema.String,
+  voiceId: Schema.String,
+});
+export type VoiceRecording = typeof VoiceRecording.Type;
+
+/**
+ * A line of the voice-over. `startFrame` is where it should start. Once it is recorded, a
+ * `VoiceClip` with the same ID says where it really plays, which is later if the line before it
+ * takes longer.
+ */
+export const VoiceLine = Schema.Struct({
+  ...placement,
+  recording: Schema.optionalKey(VoiceRecording),
+  text: Schema.String,
+});
 export type VoiceLine = typeof VoiceLine.Type;
 
 /** What the music should be like, for whoever picks or makes it. */

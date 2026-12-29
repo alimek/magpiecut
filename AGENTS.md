@@ -7,6 +7,7 @@ A macOS desktop app that edits films from the user's own footage with AI.
 - `packages/core`: the domain and the contracts every other package uses. Pure: no file, network, process or Electron access.
 - `packages/photos`: lists, previews and copies media from Apple Photos and disk. Talks to `native/photos-helper`, a Swift command-line tool built on PhotoKit.
 - `packages/ai`: describes footage and plans cuts by running the user's installed AI command-line tools.
+- `packages/audio`: records the voice-over and adds the user's music. Talks to `native/audio-helper`, a Swift command-line tool built on AVFoundation.
 - `packages/fcpxml`: writes a cut as a timeline for DaVinci Resolve and Final Cut Pro.
 - `packages/render`: previews and renders a cut. The only package that may import Remotion.
 - `packages/ui`: our design system: tokens and React components built on [UI SDK](https://ui-sdk.dev). Knows nothing about films and imports no other package.
@@ -18,7 +19,7 @@ Packages depend on `core` at most, never on each other. `apps/desktop` joins the
 ## Commands
 
 - `pnpm ready`: everything CI checks for TypeScript
-- `pnpm check:swift`: format check and build of the Swift helper
+- `pnpm check:swift`: format check and build of the Swift helpers
 - `pnpm vp check --fix`: format and fix
 - `pnpm vp run --filter @magpiecut/core test`: one package's tests
 - `pnpm desktop`: build and open the app
