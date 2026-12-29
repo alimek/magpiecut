@@ -43,8 +43,6 @@ export function CloudDescribeDialog({
           </Button>
         </>
       }
-    >
-      <div />
-    </Dialog>
+    />
   );
 }

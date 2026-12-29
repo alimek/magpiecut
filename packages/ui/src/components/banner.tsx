@@ -26,7 +26,7 @@ const ICON_TONES: Record<BannerTone, string> = {
   accent: "text-change-text",
 };
 
-function renderToneIcon(tone: BannerTone) {
+export function renderToneIcon(tone: BannerTone) {
   switch (tone) {
     case "positive":
       return <CheckIcon size={16} />;
@@ -56,7 +56,7 @@ export function Banner({ title, description, tone = "neutral", action, className
     <div
       role={role}
       className={cx(
-        "flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3",
+        "flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3",
         BANNER_TONES[tone],
         className,
       )}

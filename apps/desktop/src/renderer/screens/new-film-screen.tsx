@@ -19,6 +19,7 @@ import {
   ScrollArea,
   SegmentedControl,
   SidebarRow,
+  TextField,
   ThumbnailImage,
 } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
@@ -260,19 +261,18 @@ export function NewFilmScreen({
               {projects.length === 0 ? <LogoMark size={32} /> : null}
               <h1 className="m-0 text-2xl font-semibold text-ink">{t.newFilm.heading}</h1>
             </div>
-            <input
-              type="text"
+            <TextField
               value={filmName}
-              onChange={(event) => onFilmNameChange(event.target.value)}
+              onValueChange={onFilmNameChange}
               onBlur={onFlushBrief}
               placeholder={t.newFilm.titlePlaceholder}
-              aria-label={t.newFilm.titleLabel}
-              className="w-52 rounded-md border border-border-subtle bg-input px-2.5 py-1 text-sm text-ink outline-none placeholder:text-muted focus:border-focus"
+              ariaLabel={t.newFilm.titleLabel}
+              className="w-52"
             />
           </div>
 
           {/* Prompt card */}
-          <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 focus-within:border-focus">
+          <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 transition-colors duration-100 focus-within:border-focus hover:not-focus-within:border-border-strong motion-reduce:transition-none">
             <textarea
               rows={3}
               value={brief.prompt}
@@ -432,7 +432,7 @@ export function NewFilmScreen({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="grid cursor-pointer grid-cols-2 gap-4 rounded-lg border border-border-subtle bg-transparent px-2 py-3 text-left transition-colors duration-100 hover:bg-card focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:grid-cols-4"
+            className="grid cursor-pointer grid-cols-2 gap-4 rounded-lg border border-border-subtle bg-transparent px-4 py-3 text-left transition-colors duration-100 hover:bg-card focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:grid-cols-4"
           >
             <div>
               <div className="text-xs text-muted">{t.tools.roles.scriptAndEdit}</div>

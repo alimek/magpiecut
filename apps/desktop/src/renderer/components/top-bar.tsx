@@ -33,7 +33,10 @@ export function TopBar({
   ];
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-sidebar px-4 pl-20 select-none">
+    <header
+      data-window-drag=""
+      className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-sidebar px-4 pl-20 select-none"
+    >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="truncate text-md font-semibold text-ink">{filmTitle || t.app.name}</span>
       </div>

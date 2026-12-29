@@ -129,7 +129,7 @@ export function ExportDialog({
       title={t.exportDialog.title(filmName, version)}
       description={description}
       closeLabel={t.common.close}
-      size="md"
+      size="lg"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
           <span className="truncate font-mono text-xs text-muted">

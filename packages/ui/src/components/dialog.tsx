@@ -19,7 +19,7 @@ export interface DialogProps {
   readonly title: string;
   readonly description?: string;
   readonly headerAction?: ReactNode;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
   readonly footer?: ReactNode;
   readonly closeLabel?: string;
   readonly size?: "sm" | "md" | "lg" | "xl";
@@ -57,7 +57,7 @@ export function Dialog({
       <DialogBackdrop className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs" />
       <DialogContent
         className={cx(
-          "fixed inset-0 z-50 m-auto flex h-fit max-h-screen w-full flex-col gap-4 overflow-auto rounded-xl border border-border bg-panel p-6 text-ink shadow-lg",
+          "fixed inset-6 z-50 m-auto flex h-fit max-h-dialog-max flex-col gap-4 overflow-auto rounded-xl border border-border bg-panel p-6 text-ink shadow-lg",
           DIALOG_SIZES[size],
           className,
         )}
@@ -79,8 +79,10 @@ export function Dialog({
             <CloseIcon size={15} />
           </DialogClose>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3">{children}</div>
-        {footer ? <div className="flex items-center justify-end gap-2 pt-2">{footer}</div> : null}
+        {children ? <div className="flex min-h-0 flex-1 flex-col gap-3">{children}</div> : null}
+        {footer ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">{footer}</div>
+        ) : null}
       </DialogContent>
     </SdkDialog>
   );

@@ -16,6 +16,7 @@ export interface TextFieldProps {
   readonly value?: string;
   readonly defaultValue?: string;
   readonly onValueChange?: (value: string) => void;
+  readonly onBlur?: () => void;
   readonly type?: "text" | "search" | "email" | "url";
   readonly leadingIcon?: ReactNode;
   readonly clearable?: boolean;
@@ -36,6 +37,7 @@ export function TextField({
   value,
   defaultValue,
   onValueChange,
+  onBlur,
   type = "text",
   leadingIcon,
   clearable = false,
@@ -76,6 +78,7 @@ export function TextField({
           {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : null)}
           {...(value !== undefined ? { value } : null)}
           {...(defaultValue !== undefined ? { defaultValue } : null)}
+          {...(onBlur !== undefined ? { onBlur } : null)}
           {...(onValueChange !== undefined
             ? { onValueChange: (next) => onValueChange(next) }
             : null)}

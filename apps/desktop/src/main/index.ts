@@ -27,6 +27,8 @@ const openWindow = async (guard: (window: BrowserWindow) => void) => {
     minWidth: 1100,
     show: false,
     titleBarStyle: "hiddenInset",
+    // In the middle of the top bar, which is 48 points high.
+    trafficLightPosition: { x: 16, y: 17 },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
