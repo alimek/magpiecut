@@ -1,0 +1,206 @@
+import { Result, Schema } from "effect";
+import { findCutProblems } from "./cut-rules.ts";
+import type { CutProblem } from "./cut-rules.ts";
+import { Cut } from "./cut.ts";
+import type { ClipId, VideoClip } from "./cut.ts";
+import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
+
+type Placement = Pick<VideoClip, "startFrame" | "durationFrames">;
+
+export type CutEdit =
+  | {
+      readonly _tag: "Insert";
+      readonly index: number;
+      readonly clip: Omit<VideoClip, "startFrame">;
+    }
+  | { readonly _tag: "Move"; readonly id: ClipId; readonly index: number }
+  | { readonly _tag: "Remove"; readonly id: ClipId }
+  | {
+      readonly _tag: "Trim";
+      readonly id: ClipId;
+      readonly sourceInMs: number;
+      readonly durationFrames: number;
+    }
+  | {
+      readonly _tag: "Replace";
+      readonly id: ClipId;
+      readonly source: Pick<VideoClip, "assetId" | "label" | "sourceInMs">;
+    }
+  | { readonly _tag: "ResizeScene"; readonly id: ClipId; readonly durationFrames: number };
+
+export type EditContext = Pick<Cut, "createdAt" | "instruction" | "id"> & {
+  readonly assets: ReadonlyMap<AssetId, MediaAsset>;
+  readonly frameRate: FrameRate;
+};
+
+export type EditError =
+  | { readonly _tag: "InvalidEdit" }
+  | { readonly _tag: "InvalidVideo"; readonly problems: ReadonlyArray<CutProblem> };
+
+const end = (item: Placement) => item.startFrame + item.durationFrames;
+const byStart = (a: Placement, b: Placement) => a.startFrame - b.startFrame;
+const validIndex = (index: number, length: number) =>
+  Number.isInteger(index) && index >= 0 && index < length;
+
+// A scene owns whole shots. Shortening can discard several shots. Extending uses
+// the last shot's handles (or holds a photo), subject to the source check below.
+function resizeScene(video: Array<VideoClip>, scene: Placement, length: number): boolean {
+  const first = video.findIndex((clip) => clip.startFrame === scene.startFrame);
+  const last = video.findIndex((clip) => end(clip) === end(scene));
+  if (first < 0 || last < first || length <= 0) {
+    return false;
+  }
+  const limit = scene.startFrame + length;
+  const tail = video.findIndex(
+    (clip, index) => index >= first && (index === last || end(clip) >= limit),
+  );
+  const clip = video[tail];
+  if (!clip) {
+    return false;
+  }
+  video.splice(tail, last - tail + 1, { ...clip, durationFrames: limit - clip.startFrame });
+  return true;
+}
+
+// Mutate only the working copy. Return the original timeline boundary where
+// the change in length takes effect, or undefined for an invalid edit.
+function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undefined {
+  if (edit._tag === "Insert") {
+    if (
+      !validIndex(edit.index, video.length + 1) ||
+      video.some((clip) => clip.id === edit.clip.id)
+    ) {
+      return undefined;
+    }
+    const last = video.at(-1);
+    const at = video[edit.index]?.startFrame ?? (last ? end(last) : 0);
+    video.splice(edit.index, 0, { ...edit.clip, startFrame: at });
+    return at;
+  }
+  if (edit._tag === "ResizeScene") {
+    const scene = cut.scenes.find((item) => item.id === edit.id);
+    return scene !== undefined && resizeScene(video, scene, edit.durationFrames)
+      ? end(scene)
+      : undefined;
+  }
+  const index = video.findIndex((item) => item.id === edit.id);
+  const clip = video[index];
+  if (!clip) {
+    return undefined;
+  }
+  switch (edit._tag) {
+    case "Move":
+      if (!validIndex(edit.index, video.length)) {
+        return undefined;
+      }
+      video.splice(index, 1);
+      video.splice(edit.index, 0, clip);
+      break;
+    case "Remove":
+      video.splice(index, 1);
+      break;
+    case "Trim":
+      video[index] = { ...clip, sourceInMs: edit.sourceInMs, durationFrames: edit.durationFrames };
+      break;
+    case "Replace":
+      video[index] = {
+        ...clip,
+        assetId: edit.source.assetId,
+        label: edit.source.label,
+        sourceInMs: edit.source.sourceInMs,
+      };
+      break;
+  }
+  return end(clip);
+}
+
+const invalid = Result.fail({ _tag: "InvalidEdit" } as const);
+
+export function editCut(
+  cut: Cut,
+  edit: CutEdit,
+  context: EditContext,
+): Result.Result<Cut, EditError> {
+  const original = cut.video.toSorted(byStart);
+  const shots = [...original];
+  if (context.id === cut.id || new Set(original.map((item) => item.id)).size !== original.length) {
+    return invalid;
+  }
+  const at = apply(shots, cut, edit);
+  if (at === undefined) {
+    return invalid;
+  }
+  let length = 0;
+  const video = shots.map((clip) => {
+    const startFrame = length;
+    length += clip.durationFrames;
+    return { ...clip, startFrame };
+  });
+  const problems = findCutProblems({ video }, context.assets, context.frameRate);
+  if (problems.length) {
+    return Result.fail({ _tag: "InvalidVideo", problems });
+  }
+  if (
+    video.some(
+      (clip) => context.assets.get(clip.assetId)?.kind === "photo" && clip.sourceInMs !== 0,
+    )
+  ) {
+    return invalid;
+  }
+
+  const positions = new Map(video.map((clip) => [clip.id, clip]));
+  function fit<T extends Placement>(item: T, startFrame: number) {
+    const durationFrames = Math.min(item.durationFrames, length - startFrame);
+    return durationFrames > 0 ? [{ ...item, startFrame, durationFrames }] : [];
+  }
+  function follow<T extends Placement>(item: T) {
+    const host = original.find(
+      (clip) => clip.startFrame <= item.startFrame && item.startFrame < end(clip),
+    );
+    if (!host) {
+      return [];
+    }
+    const moved = positions.get(host.id);
+    const offset = item.startFrame - host.startFrame;
+    return moved && offset < moved.durationFrames ? fit(item, moved.startFrame + offset) : [];
+  }
+
+  const last = original.at(-1);
+  const oldLength = last ? end(last) : 0;
+  const delta = length - oldLength;
+  // Insertions at a boundary belong to the following scene, except at film end.
+  const ripple = (frame: number) => {
+    if (edit._tag === "Move") {
+      // Keep scene boundaries between the same shot slots, even if the new
+      // occupant is longer. Preserve a partial slot up to its new end.
+      const slot = original.findIndex((clip) => frame < end(clip));
+      const before = original[slot];
+      const after = video[slot];
+      return before && after
+        ? after.startFrame + Math.min(frame - before.startFrame, after.durationFrames)
+        : frame;
+    }
+    if (edit._tag === "Insert") {
+      return frame > at || frame === oldLength ? frame + delta : frame;
+    }
+    return frame >= at ? frame + delta : Math.min(frame, at + delta);
+  };
+  const next: Cut = {
+    ...cut,
+    id: context.id,
+    createdAt: context.createdAt,
+    instruction: context.instruction,
+    version: cut.version + 1,
+    video,
+    titles: cut.titles.flatMap(follow).toSorted(byStart),
+    voice: cut.voice.flatMap(follow).toSorted(byStart),
+    graphics: cut.graphics.flatMap(follow).toSorted(byStart),
+    music: cut.music.flatMap((item) => fit(item, item.startFrame)),
+    scenes: cut.scenes.flatMap((scene) => {
+      const startFrame = ripple(scene.startFrame);
+      const stop = ripple(end(scene));
+      return fit({ ...scene, durationFrames: stop - startFrame }, startFrame);
+    }),
+  };
+  return Schema.is(Cut)(next) ? Result.succeed(next) : invalid;
+}
