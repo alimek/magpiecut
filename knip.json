@@ -3,8 +3,7 @@
   "ignoreDependencies": ["@effect/vitest"],
   "workspaces": {
     "apps/desktop": {
-      "entry": ["src/renderer/main.tsx"],
-      "ignoreDependencies": ["@magpiecut/core"]
+      "entry": ["src/renderer/main.tsx"]
     },
     "packages/render": {
       "entry": ["src/composition/entry.ts"]

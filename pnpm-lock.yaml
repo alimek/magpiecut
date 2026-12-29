@@ -265,6 +265,9 @@ importers:
       '@magpiecut/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@magpiecut/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@magpiecut/ui':
         specifier: workspace:*
         version: link:../../packages/ui

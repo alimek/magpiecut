@@ -3,7 +3,14 @@ import type { Span, SpansDraft } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
-import { AlertCircleIcon, FilmIcon, LockIcon, ZoomInIcon, ZoomOutIcon } from "../icons.tsx";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  FilmIcon,
+  LockIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "../icons.tsx";
 import { cx } from "../internal/cx.ts";
 import {
   clampZoom,
@@ -33,6 +40,7 @@ export interface TimelineClip {
   readonly label: string;
   readonly kind?: TimelineClipKind;
   readonly highlighted?: boolean;
+  readonly warning?: boolean;
   readonly locked?: boolean;
   /** Optional normalized bar heights (0..1) for audio waveforms. */
   readonly waveform?: ReadonlyArray<number>;
@@ -93,6 +101,7 @@ interface InternalClip extends Span {
   readonly label: string;
   readonly kind?: TimelineClipKind;
   readonly highlighted?: boolean;
+  readonly warning?: boolean;
   readonly locked?: boolean;
   readonly waveform?: ReadonlyArray<number>;
   readonly thumbnails?: ReadonlyArray<ReactNode>;
@@ -256,11 +265,13 @@ const TimelineClipItem = memo(function TimelineClipItem({
         "group/clip absolute inset-y-1 flex flex-col justify-between overflow-hidden rounded-sm border transition-colors duration-100 outline-none focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:shadow-sm data-resizing:z-10 data-resizing:cursor-grabbing data-resizing:shadow-sm motion-reduce:transition-none",
         CLIP_TONE_BY_KIND[kind],
         clip.locked ? "cursor-not-allowed opacity-80" : "cursor-grab",
-        clip.highlighted
-          ? "border-change ring-1 ring-change-ring"
-          : isSelected
-            ? "border-primary ring-1 ring-primary"
-            : "border-border hover:border-border-strong",
+        clip.warning
+          ? "border-warning ring-1 ring-warning"
+          : clip.highlighted
+            ? "border-change ring-1 ring-change-ring"
+            : isSelected
+              ? "border-primary ring-1 ring-primary"
+              : "border-border hover:border-border-strong",
       )}
     >
       {!clip.locked ? (
@@ -299,6 +310,15 @@ const TimelineClipItem = memo(function TimelineClipItem({
             />
           ))}
         </div>
+      ) : null}
+
+      {clip.warning ? (
+        <span
+          className="pointer-events-none absolute top-1 right-1 z-10 inline-flex size-4 items-center justify-center rounded-xs bg-warning text-inverse"
+          aria-hidden="true"
+        >
+          <AlertTriangleIcon size={11} />
+        </span>
       ) : null}
 
       {showVisualLabel ? (

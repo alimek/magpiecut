@@ -3,6 +3,7 @@ import {
   AlertCircleIcon,
   ArrowUpIcon,
   Badge,
+  Banner,
   Button,
   CheckIcon,
   Checkbox,
@@ -1162,7 +1163,50 @@ export function App() {
           </div>
         </section>
 
-        {/* 7. Icons */}
+        {/* 7. Banners */}
+        <section id="banners" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Banners</h2>
+            <p className="m-0 text-sm text-secondary">
+              Inline status, warning, and recovery callouts for missing access, cloud originals, and
+              voice-over warnings.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3">
+            <Banner
+              tone="neutral"
+              title="Only resized frames are sent to AI"
+              description="Originals stay untouched in Apple Photos until you export."
+            />
+            <Banner
+              tone="warning"
+              title="Voice-over line runs past the end of the film"
+              description="Shorten the sentence or extend the last shot so nothing cuts off."
+              action={
+                <>
+                  <Button size="sm" variant="secondary">
+                    Shorten text
+                  </Button>
+                  <Button size="sm" variant="primary">
+                    Extend last shot
+                  </Button>
+                </>
+              }
+            />
+            <Banner
+              tone="danger"
+              title="No Photos access"
+              description="Grant access in System Settings or add clips from disk."
+              action={
+                <Button size="sm" variant="secondary">
+                  Add from disk
+                </Button>
+              }
+            />
+          </div>
+        </section>
+
+        {/* 8. Icons */}
         <section id="icons" className="flex scroll-mt-16 flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
             <h2 className="m-0 text-lg font-semibold">Icon Set (Lucide · ISC License)</h2>

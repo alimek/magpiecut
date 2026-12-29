@@ -1,4 +1,5 @@
 export { Badge, type BadgeProps, type BadgeTone } from "./components/badge.tsx";
+export { Banner, type BannerProps, type BannerTone } from "./components/banner.tsx";
 export {
   Button,
   IconButton,

@@ -1,0 +1,236 @@
+import { Banner, Button, Checkbox, Dialog, Progress, SegmentedControl } from "@magpiecut/ui";
+import { useState } from "react";
+import type {
+  ExportCodec,
+  ExportFormat,
+  ExportInfo,
+  ExportOptions,
+  ExportResolution,
+  JobStage,
+} from "../api/contract.ts";
+import type { Messages } from "../i18n/index.ts";
+
+export interface ExportDialogProps {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly filmName: string;
+  readonly version: number;
+  readonly exportInfo: ExportInfo | null;
+  readonly exportingJob: {
+    readonly stage: JobStage;
+    readonly done: number;
+    readonly total: number;
+  } | null;
+  readonly onExport: (options: ExportOptions) => void;
+  readonly onCancelJob: () => void;
+  readonly t: Messages;
+}
+
+export function ExportDialog({
+  open,
+  onOpenChange,
+  filmName,
+  version,
+  exportInfo,
+  exportingJob,
+  onExport,
+  onCancelJob,
+  t,
+}: ExportDialogProps) {
+  const [includeMp4, setIncludeMp4] = useState(true);
+  const [includeDavinci, setIncludeDavinci] = useState(true);
+  const [includeFinalcut, setIncludeFinalcut] = useState(false);
+  const [resolution, setResolution] = useState<ExportResolution>("2160p");
+  const [codec, setCodec] = useState<ExportCodec>("h265");
+
+  const selectedFormats: Array<ExportFormat> = [];
+  if (includeMp4) {
+    selectedFormats.push("mp4");
+  }
+  if (includeDavinci) {
+    selectedFormats.push("davinci");
+  }
+  if (includeFinalcut) {
+    selectedFormats.push("finalcut");
+  }
+
+  const cloudItems = exportInfo?.cloudItems ?? 0;
+  const usedItems = exportInfo?.usedItems ?? 0;
+  const hasTruncatedVoice = (exportInfo?.truncatedVoiceIds.length ?? 0) > 0;
+
+  const description =
+    cloudItems > 0 ? t.exportDialog.cloudNotice(cloudItems) : t.exportDialog.localNotice(usedItems);
+
+  const resolutionDisplay = resolution === "2160p" ? "4K" : "1080p";
+  const codecDisplay = codec === "h265" ? "H.265" : "H.264";
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!exportingJob) {
+          onOpenChange(next);
+        }
+      }}
+      title={t.exportDialog.title(filmName, version)}
+      description={description}
+      closeLabel={t.common.close}
+      size="md"
+      footer={
+        <div className="flex w-full items-center justify-between gap-4">
+          <span className="truncate font-mono text-xs text-muted">
+            {t.exportDialog.destinationHint(filmName)}
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {exportingJob ? (
+              <Button variant="secondary" onClick={onCancelJob}>
+                {t.common.cancel}
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                  {t.common.cancel}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={selectedFormats.length === 0}
+                  onClick={() =>
+                    onExport({
+                      formats: selectedFormats,
+                      resolution,
+                      codec,
+                    })
+                  }
+                >
+                  {t.exportDialog.exportButton}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      }
+    >
+      {hasTruncatedVoice ? (
+        <Banner
+          tone="warning"
+          title={t.exportDialog.voiceWarningTitle}
+          description={t.exportDialog.voiceWarningDescription}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
+              {t.exportDialog.backToFix}
+            </Button>
+          }
+        />
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        {/* MP4 option */}
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="flex items-start justify-between gap-3">
+            <Checkbox
+              checked={includeMp4}
+              onCheckedChange={setIncludeMp4}
+              disabled={Boolean(exportingJob)}
+              label={t.exportDialog.mp4Title}
+              description={t.exportDialog.mp4Description(resolutionDisplay, codecDisplay)}
+            />
+            <span className="font-mono text-xs text-muted">.mp4</span>
+          </div>
+          {includeMp4 ? (
+            <div className="flex flex-wrap items-center gap-4 pl-6">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted">{t.exportDialog.resolutionLabel}</span>
+                <SegmentedControl
+                  ariaLabel={t.exportDialog.resolutionLabel}
+                  value={resolution}
+                  disabled={Boolean(exportingJob)}
+                  onValueChange={(value) => {
+                    if (value === "1080p" || value === "2160p") {
+                      setResolution(value);
+                    }
+                  }}
+                  options={[
+                    { value: "1080p", label: "1080p" },
+                    { value: "2160p", label: "4K" },
+                  ]}
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted">{t.exportDialog.codecLabel}</span>
+                <SegmentedControl
+                  ariaLabel={t.exportDialog.codecLabel}
+                  value={codec}
+                  disabled={Boolean(exportingJob)}
+                  onValueChange={(value) => {
+                    if (value === "h264" || value === "h265") {
+                      setCodec(value);
+                    }
+                  }}
+                  options={[
+                    { value: "h264", label: "H.264" },
+                    { value: "h265", label: "H.265" },
+                  ]}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* DaVinci Resolve */}
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+          <Checkbox
+            checked={includeDavinci}
+            onCheckedChange={setIncludeDavinci}
+            disabled={Boolean(exportingJob)}
+            label={t.exportDialog.davinciTitle}
+            description={t.exportDialog.davinciDescription}
+          />
+          <span className="font-mono text-xs text-muted">.fcpxml</span>
+        </div>
+
+        {/* Final Cut Pro */}
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+          <Checkbox
+            checked={includeFinalcut}
+            onCheckedChange={setIncludeFinalcut}
+            disabled={Boolean(exportingJob)}
+            label={t.exportDialog.finalcutTitle}
+            description={t.exportDialog.finalcutDescription}
+          />
+          <span className="font-mono text-xs text-muted">.fcpxml</span>
+        </div>
+      </div>
+
+      {/* Included vs manual finish columns */}
+      <div className="grid grid-cols-2 gap-4 pt-1 text-xs">
+        <div className="flex flex-col gap-1">
+          <h4 className="m-0 font-semibold text-ink">{t.exportDialog.includedHeading}</h4>
+          {t.exportDialog.includedItems.map((item) => (
+            <span key={item} className="text-secondary">
+              {item}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-col gap-1">
+          <h4 className="m-0 font-semibold text-ink">{t.exportDialog.finishHeading}</h4>
+          {t.exportDialog.finishItems.map((item) => (
+            <span key={item} className="text-secondary">
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {exportingJob ? (
+        <div className="pt-1">
+          <Progress
+            value={exportingJob.total > 0 ? exportingJob.done : null}
+            max={Math.max(1, exportingJob.total)}
+            label={t.jobStages[exportingJob.stage]}
+            tone="accent"
+          />
+        </div>
+      ) : null}
+    </Dialog>
+  );
+}
