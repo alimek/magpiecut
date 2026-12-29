@@ -1,0 +1,15 @@
+# Corrections
+
+The user asks for a change in plain words ("a shorter beginning and calmer music") or changes shots by hand: insert, move, remove, trim, replace, and resize a scene.
+
+## Rules
+
+- A cut never changes. Every correction makes a new version, from any earlier one, so the user can always go back.
+- AI changes only what the instruction needs and says what it changed.
+- Changes are found by comparing versions, so the app can mark exactly what is new.
+- Titles, pictures and spoken lines follow the shot they start on. Removing the shot removes them.
+- A recording stays as long as its text stays. After an AI correction music stays as long as its brief stays, placed to end with the film. After a change by hand it keeps its place.
+
+## Code
+
+`reviseCut` in [`packages/ai`](../../packages/ai/README.md), `editCut` and `diffCuts` in [`packages/core`](../../packages/core/README.md), where every rule is described. Screen: [5](../design/README.md).

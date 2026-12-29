@@ -12,9 +12,17 @@ A macOS desktop app that edits films from the user's own footage with AI.
 - `packages/render`: previews and renders a cut. The only package that may import Remotion.
 - `packages/ui`: our design system: tokens and React components built on [UI SDK](https://ui-sdk.dev). Knows nothing about films and imports no other package.
 - `apps/desktop`: Electron. `main` runs the packages, `preload` exposes `DesktopApi`, `renderer` is the React interface.
-- `docs/design`: the accepted screens. The interface follows them; its first language is English, then Polish.
+- `docs/features`: what the app can do today, one page per feature with its state, rules and limits.
+- `docs/design`: the accepted screens and the Figma file they come from. The interface follows them; its first language is English, then Polish.
 
 Packages depend on `core` at most, never on each other. `apps/desktop` joins them.
+
+## Docs
+
+- Read the feature's page before you change or answer questions about what the app does. Start from [the list](docs/features/README.md).
+- A pull request that changes what a user can do updates that page and its state in the list.
+- Before you change a screen, read [how the design is kept](docs/design/README.md). It links each screen to its Figma frame.
+- [AI tools](docs/ai-tools.md) says what Claude Code, Codex, Antigravity and others can make from the command line.
 
 ## Commands
 
