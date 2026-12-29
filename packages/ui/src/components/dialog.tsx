@@ -18,10 +18,11 @@ export interface DialogProps {
   readonly trigger?: ReactElement;
   readonly title: string;
   readonly description?: string;
+  readonly headerAction?: ReactNode;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly closeLabel?: string;
-  readonly size?: "sm" | "md" | "lg";
+  readonly size?: "sm" | "md" | "lg" | "xl";
   readonly className?: string;
 }
 
@@ -29,6 +30,7 @@ const DIALOG_SIZES = {
   sm: "max-w-dialog-sm",
   md: "max-w-dialog-md",
   lg: "max-w-dialog-lg",
+  xl: "max-w-dialog-xl",
 } as const;
 
 export function Dialog({
@@ -38,6 +40,7 @@ export function Dialog({
   trigger,
   title,
   description,
+  headerAction,
   children,
   footer,
   closeLabel = "Close dialog",
@@ -60,7 +63,7 @@ export function Dialog({
         )}
       >
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1">
             <DialogTitle className="m-0 text-lg font-semibold text-ink">{title}</DialogTitle>
             {description ? (
               <DialogDescription className="mt-1 mb-0 text-md text-secondary">
@@ -68,6 +71,7 @@ export function Dialog({
               </DialogDescription>
             ) : null}
           </div>
+          {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
           <DialogClose
             aria-label={closeLabel}
             className="inline-flex size-control-sm shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-secondary transition-colors duration-100 hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
@@ -75,7 +79,7 @@ export function Dialog({
             <CloseIcon size={15} />
           </DialogClose>
         </div>
-        <div className="flex flex-col gap-3">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col gap-3">{children}</div>
         {footer ? <div className="flex items-center justify-end gap-2 pt-2">{footer}</div> : null}
       </DialogContent>
     </SdkDialog>

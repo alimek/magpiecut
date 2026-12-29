@@ -137,17 +137,18 @@ const GraphicLayer: React.FC<GraphicLayerProps> = ({ clip, src }) => {
 
 export const FilmComposition: React.FC<FilmCompositionInput> = (film) => {
   const { cut, frameRate, media, mediaUrls } = film;
-  const frame = useCurrentFrame();
-  const active = cut.video.find(
-    (c) => frame >= c.startFrame && frame < c.startFrame + c.durationFrames,
-  );
   const mediaById = useMemo(
     () => new Map<string, ResolvedMedia>(media.map((item) => [item.assetId, item])),
     [media],
   );
-  const source = active && mediaById.get(active.assetId);
-  const placement =
-    active && source ? titlePlacement(pictureLayout(source, film, active)) : "bottom";
+  // Decided by the picture a title starts on, so it stays put when it runs over a cut.
+  const titlePlacementAt = (frame: number) => {
+    const shot = cut.video.find(
+      (clip) => frame >= clip.startFrame && frame < clip.startFrame + clip.durationFrames,
+    );
+    const source = shot && mediaById.get(shot.assetId);
+    return shot && source ? titlePlacement(pictureLayout(source, film, shot)) : "bottom";
+  };
   const filmDurationFrames = useMemo(() => computeCutDurationFrames(cut), [cut]);
 
   const clampDuration = (startFrame: number, durationFrames: number): number =>
@@ -204,7 +205,10 @@ export const FilmComposition: React.FC<FilmCompositionInput> = (film) => {
             key={clip.id}
             name={`title:${clip.style}`}
           >
-            <TitleOverlay placement={placement} clip={{ ...clip, durationFrames: duration }} />
+            <TitleOverlay
+              placement={titlePlacementAt(clip.startFrame)}
+              clip={{ ...clip, durationFrames: duration }}
+            />
           </Sequence>
         );
       })}

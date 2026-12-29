@@ -1,4 +1,4 @@
-import { desktopMethods, JobEvent, UpdateState, Tools } from "@magpiecut/core";
+import { desktopMethods, JobEvent, MenuAction, UpdateState, Tools } from "@magpiecut/core";
 import { Schema } from "effect";
 import { contextBridge, ipcRenderer } from "electron";
 
@@ -24,6 +24,7 @@ const subscribe =
 contextBridge.exposeInMainWorld("magpie", {
   ...calls,
   onJobEvent: subscribe("magpie:event", JobEvent),
+  onMenuAction: subscribe("magpie:menu", MenuAction),
   onToolsChanged: subscribe("magpie:tools", Tools),
   onUpdateState: subscribe("magpie:update", UpdateState),
 });

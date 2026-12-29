@@ -1,9 +1,685 @@
-import { Button, LogoMark } from "@magpiecut/ui";
+import type {
+  AssetId,
+  DescriptionQuality,
+  DesktopApi,
+  DesktopError,
+  FootageItem,
+  PhotosAccess,
+  ProjectId,
+  Tool,
+  ToolRole,
+  Tools,
+  VideoClip,
+} from "@magpiecut/core";
+import { LogoMark, ToastViewport, createToastController } from "@magpiecut/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
+import { ConsentDialog } from "./components/consent-dialog.tsx";
+import { SettingsDialog } from "./components/settings-dialog.tsx";
+import { TopBar } from "./components/top-bar.tsx";
+import type { ScreenTab } from "./components/top-bar.tsx";
+import { useEditSession } from "./hooks/use-edit-session.ts";
+import { useJobs } from "./hooks/use-jobs.ts";
+import { useProjects } from "./hooks/use-projects.ts";
+import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
+import type { Language } from "./i18n/index.ts";
+import { cutDurationFrames, formatFramesShort } from "./rules/edit-rules.ts";
+import { EditScreen } from "./screens/edit-screen.tsx";
+import { ExportDialog } from "./screens/export-dialog.tsx";
+import type { ExportInfo } from "./screens/export-dialog.tsx";
+import { ExportedDialog } from "./screens/exported-dialog.tsx";
+import { FootageScreen } from "./screens/footage-screen.tsx";
+import { NewFilmScreen } from "./screens/new-film-screen.tsx";
+import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
-export const App = () => (
-  <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas p-8 text-ink">
-    <LogoMark size={72} />
-    <h1 className="m-0 text-2xl font-semibold">What film are we making?</h1>
-    <Button variant="primary">New film</Button>
-  </main>
-);
+const EMPTY_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
+
+function readConsentAccepted(): boolean {
+  try {
+    return window.localStorage.getItem("magpiecut.aiConsent") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeConsentAccepted(): void {
+  try {
+    window.localStorage.setItem("magpiecut.aiConsent", "1");
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function App() {
+  const api = typeof window !== "undefined" ? window.magpie : undefined;
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const t = useMemo(() => getMessages(language), [language]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  if (!api) {
+    return (
+      <main className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-canvas p-8 text-center text-ink">
+        <LogoMark size={48} />
+        <h1 className="m-0 text-xl font-semibold">{t.app.bridgeUnavailableTitle}</h1>
+        <p className="m-0 max-w-md text-md text-secondary">{t.app.bridgeUnavailableDescription}</p>
+      </main>
+    );
+  }
+
+  return (
+    <ConnectedApp
+      api={api}
+      language={language}
+      onLanguageChange={(next) => {
+        setLanguage(next);
+        persistLanguage(next);
+      }}
+    />
+  );
+}
+
+interface ConnectedAppProps {
+  readonly api: DesktopApi;
+  readonly language: Language;
+  readonly onLanguageChange: (language: Language) => void;
+}
+
+function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
+  const t = useMemo(() => getMessages(language), [language]);
+  const toaster = useMemo(() => createToastController(), []);
+
+  const [activeTab, setActiveTab] = useState<ScreenTab>("film");
+  const [pickPhotosOpen, setPickPhotosOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null);
+  const [descriptionQuality, setDescriptionQuality] = useState<DescriptionQuality>("automatic");
+
+  const [tools, setTools] = useState<Tools>(EMPTY_TOOLS);
+  const [photosAccess, setPhotosAccess] = useState<PhotosAccess>("notDetermined");
+  const [appVersion, setAppVersion] = useState("");
+
+  const [consentAccepted, setConsentAccepted] = useState<boolean>(readConsentAccepted);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const pendingAiActionRef = useRef<(() => void) | null>(null);
+
+  const [cloudPromptIds, setCloudPromptIds] = useState<{
+    readonly cloudIds: ReadonlyArray<AssetId>;
+    readonly localIds: ReadonlyArray<AssetId>;
+  } | null>(null);
+
+  const showError = useCallback(
+    (code: DesktopError) => {
+      toaster.show(t.errors[code], { tone: "error" });
+    },
+    [toaster, t],
+  );
+
+  const showWarning = useCallback(
+    (message: string) => {
+      toaster.show(message, { tone: "warning" });
+    },
+    [toaster],
+  );
+
+  const setCutVersionRef = useRef<(version: number | null) => void>(() => {});
+  const refreshPreviewRef = useRef<() => void>(() => {});
+
+  const proj = useProjects({
+    api,
+    language,
+    onError: showError,
+    onWarning: showWarning,
+    onProjectLoaded: useCallback((project) => {
+      const latest = project.cuts.at(-1);
+      setCutVersionRef.current(latest ? latest.version : null);
+    }, []),
+    t,
+  });
+
+  const edit = useEditSession({
+    api,
+    activeProject: proj.activeProject,
+    voiceLanguage: proj.brief.voiceLanguage,
+    onCutCreated: proj.appendCutToProject,
+    onError: showError,
+  });
+
+  useEffect(() => {
+    setCutVersionRef.current = edit.setActiveCutVersion;
+    refreshPreviewRef.current = edit.refreshPreview;
+  }, [edit.setActiveCutVersion, edit.refreshPreview]);
+
+  const jobs = useJobs({
+    api,
+    onDescribed: proj.mergeDescription,
+    onCutReady: useCallback(
+      (cut, kind) => {
+        void proj.reloadProjects(false);
+        edit.setActiveCutVersion(cut.version);
+        if (kind === "plan") {
+          setActiveTab("edit");
+        }
+      },
+      [proj, edit],
+    ),
+    onPrepareCompleted: useCallback(() => {
+      refreshPreviewRef.current();
+    }, []),
+    onCancelled: useCallback(() => {
+      toaster.show(t.common.cancelled, { tone: "neutral" });
+    }, [toaster, t]),
+    onError: showError,
+  });
+
+  // Bootstrap startup data (reads nothing from Photos on start)
+  useEffect(() => {
+    let active = true;
+    void Promise.all([api.getTools(), api.photosAccess(), api.getAppVersion()]).then(
+      ([toolsReply, accessReply, versionReply]) => {
+        if (!active) {
+          return;
+        }
+        if (toolsReply._tag === "Ok") {
+          setTools(toolsReply.value);
+        }
+        if (accessReply._tag === "Ok") {
+          setPhotosAccess(accessReply.value);
+        }
+        if (versionReply._tag === "Ok") {
+          setAppVersion(versionReply.value);
+        }
+      },
+    );
+    void proj.reloadProjects(true);
+    return () => {
+      active = false;
+    };
+    // Run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
+
+  const canOpenExport = Boolean(proj.activeProject && edit.activeCut);
+
+  // Keep native macOS menu language & enabled state synchronized
+  useEffect(() => {
+    void api.setMenuState({ language, canExport: canOpenExport });
+  }, [api, language, canOpenExport]);
+
+  const openExportDialog = useCallback(async () => {
+    if (!proj.activeProject || !edit.activeCut) {
+      return;
+    }
+    setActiveTab("edit");
+    setExportOpen(true);
+    const infoReply = await api.getExportInfo(proj.activeProject.id, edit.activeCut.version);
+    if (infoReply._tag === "Ok") {
+      setExportInfo(infoReply.value);
+    } else {
+      showError(infoReply.error);
+    }
+  }, [api, proj.activeProject, edit.activeCut, showError]);
+
+  // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
+  useEffect(() => {
+    return api.onMenuAction((action) => {
+      if (action === "settings") {
+        setSettingsOpen(true);
+      } else if (action === "new-film") {
+        void proj.startNewFilm().then(() => {
+          edit.setActiveCutVersion(null);
+          setActiveTab("film");
+        });
+      } else if (action === "export") {
+        void openExportDialog();
+      }
+    });
+  }, [api, proj, edit, openExportDialog]);
+
+  // Close export modal once Exported arrives
+  const exportDialogOpen = exportOpen && !jobs.exportedResult;
+
+  const requireAiConsent = useCallback(
+    (action: () => void) => {
+      if (consentAccepted) {
+        action();
+        return;
+      }
+      pendingAiActionRef.current = action;
+      setConsentOpen(true);
+    },
+    [consentAccepted],
+  );
+
+  const runDescribeIds = useCallback(
+    async (ids: ReadonlyArray<AssetId>, quality: DescriptionQuality) => {
+      if (ids.length === 0) {
+        setActiveTab("footage");
+        return;
+      }
+      await proj.ensureProjectExists();
+      setActiveTab("footage");
+      await jobs.startDescribe(ids, quality, language);
+    },
+    [proj, jobs, language],
+  );
+
+  const requestDescribe = useCallback(
+    (targetIds?: ReadonlyArray<AssetId>) => {
+      const candidateIds = targetIds ?? proj.selectedAssetIds;
+      const undescribedAssets = candidateIds.flatMap((id) => {
+        if (proj.descriptions.has(id)) {
+          return [];
+        }
+        const item = proj.selectedAssets.find((a) => a.id === id);
+        return item ? [item] : [];
+      });
+      if (undescribedAssets.length === 0) {
+        setActiveTab("footage");
+        return;
+      }
+      const cloudIds = undescribedAssets.flatMap((a) =>
+        a.availability === "cloudOnly" ? [a.id] : [],
+      );
+      const localIds = undescribedAssets.flatMap((a) => (a.availability === "local" ? [a.id] : []));
+      if (cloudIds.length > 0) {
+        setCloudPromptIds({ cloudIds, localIds });
+        return;
+      }
+      requireAiConsent(() => {
+        void runDescribeIds(localIds, descriptionQuality);
+      });
+    },
+    [
+      proj.selectedAssetIds,
+      proj.descriptions,
+      proj.selectedAssets,
+      requireAiConsent,
+      runDescribeIds,
+      descriptionQuality,
+    ],
+  );
+
+  const handleChooseTool = useCallback(
+    async (role: ToolRole, toolId: Tool) => {
+      const reply = await api.chooseTool(role, toolId);
+      if (reply._tag === "Ok") {
+        setTools(reply.value);
+      } else {
+        showError(reply.error);
+      }
+    },
+    [api, showError],
+  );
+
+  const handleRequestPhotosAccess = useCallback(async () => {
+    const reply = await api.requestPhotosAccess();
+    if (reply._tag === "Ok") {
+      setPhotosAccess(reply.value);
+    } else {
+      showError(reply.error);
+    }
+  }, [api, showError]);
+
+  const handleFilmContextMenu = useCallback(
+    async (projectId: ProjectId) => {
+      const reply = await api.showContextMenu([
+        { id: "open", label: t.contextMenu.openFilm },
+        { id: "new", label: t.contextMenu.newFilm },
+      ]);
+      if (reply._tag !== "Ok" || !reply.value) {
+        return;
+      }
+      if (reply.value === "open") {
+        await proj.selectProject(projectId);
+      } else if (reply.value === "new") {
+        await proj.startNewFilm();
+        edit.setActiveCutVersion(null);
+      }
+    },
+    [api, t, proj, edit],
+  );
+
+  const handleAssetContextMenu = useCallback(
+    async (asset: FootageItem, isDescribed: boolean) => {
+      const items = [
+        { id: "inspect", label: t.contextMenu.inspectClip },
+        ...(!isDescribed && tools.describe
+          ? [{ id: "describe", label: t.contextMenu.describeClip }]
+          : []),
+      ];
+      const reply = await api.showContextMenu(items);
+      if (reply._tag === "Ok" && reply.value === "describe") {
+        requestDescribe([asset.id]);
+      }
+    },
+    [api, t, tools.describe, requestDescribe],
+  );
+
+  const handleTimelineClipContextMenu = useCallback(
+    async (clip: VideoClip, fps: number, onJump: () => void) => {
+      const reply = await api.showContextMenu([
+        { id: "jump", label: t.contextMenu.jumpToClip },
+        {
+          id: "shorter",
+          label: t.contextMenu.trimShorter,
+          disabled: clip.durationFrames <= fps,
+        },
+        { id: "longer", label: t.contextMenu.trimLonger },
+        { id: "remove", label: t.contextMenu.removeClip, destructive: true },
+      ]);
+      if (reply._tag !== "Ok" || !reply.value) {
+        return;
+      }
+      if (reply.value === "jump") {
+        onJump();
+      } else if (reply.value === "shorter") {
+        await edit.applyManualEdit({
+          _tag: "Trim",
+          id: clip.id,
+          sourceInMs: clip.sourceInMs,
+          durationFrames: Math.max(1, clip.durationFrames - fps),
+        });
+      } else if (reply.value === "longer") {
+        await edit.applyManualEdit({
+          _tag: "Trim",
+          id: clip.id,
+          sourceInMs: clip.sourceInMs,
+          durationFrames: clip.durationFrames + fps,
+        });
+      } else if (reply.value === "remove") {
+        const confirm = await api.confirmAction({
+          title: t.contextMenu.confirmRemoveTitle,
+          message: t.contextMenu.confirmRemoveMessage(clip.label),
+          confirmLabel: t.contextMenu.confirmRemoveAction,
+          cancelLabel: t.common.cancel,
+          destructive: true,
+        });
+        if (confirm._tag === "Ok" && confirm.value) {
+          await edit.applyManualEdit({ _tag: "Remove", id: clip.id });
+        }
+      }
+    },
+    [api, t, edit],
+  );
+
+  const activeFps = proj.activeProject
+    ? proj.activeProject.frameRate.numerator / proj.activeProject.frameRate.denominator
+    : 25;
+  const activeDurationLabel = edit.activeCut
+    ? formatFramesShort(cutDurationFrames(edit.activeCut), activeFps)
+    : "0:00";
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
+      <TopBar
+        filmTitle={proj.filmName || proj.activeProject?.name || t.app.name}
+        activeTab={exportDialogOpen || jobs.exportedResult ? "export" : activeTab}
+        canOpenFootage={proj.selectedAssets.length > 0 || proj.activeProject !== null}
+        canOpenEdit={canOpenExport}
+        canOpenExport={canOpenExport}
+        onSelectTab={(tab) => {
+          if (tab === "export") {
+            void openExportDialog();
+          } else {
+            setActiveTab(tab);
+          }
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
+        t={t}
+      />
+
+      {activeTab === "film" ? (
+        <NewFilmScreen
+          projects={proj.projects}
+          activeProjectId={proj.activeProjectId}
+          damagedCount={proj.damagedCount}
+          filmName={proj.filmName}
+          brief={proj.brief}
+          onFilmNameChange={proj.updateFilmName}
+          onBriefChange={proj.updateBrief}
+          onSelectProject={(id) => void proj.selectProject(id)}
+          onFilmContextMenu={(id) => void handleFilmContextMenu(id)}
+          onStartNewFilm={() =>
+            void proj.startNewFilm().then(() => {
+              edit.setActiveCutVersion(null);
+            })
+          }
+          selectedAssets={proj.selectedAssets}
+          descriptions={proj.descriptions}
+          photosAccess={photosAccess}
+          onRequestPhotosAccess={() => void handleRequestPhotosAccess()}
+          onOpenPickPhotos={() => setPickPhotosOpen(true)}
+          onAddFromDisk={() => void proj.addFromDisk()}
+          tools={tools}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onPrimaryAction={() => requestDescribe()}
+          primaryBusy={jobs.activeJob?.kind === "describe"}
+          t={t}
+        />
+      ) : activeTab === "footage" ? (
+        <FootageScreen
+          assets={proj.selectedAssets}
+          descriptions={proj.descriptions}
+          describingJob={
+            jobs.activeJob?.kind === "describe"
+              ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
+              : null
+          }
+          planningJob={
+            jobs.activeJob?.kind === "plan"
+              ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
+              : null
+          }
+          canDescribe={tools.describe !== null}
+          canPlan={tools.plan !== null}
+          onCancelJob={() => void jobs.cancelJob()}
+          onDescribeRemaining={() => requestDescribe()}
+          onAssetContextMenu={(asset, described) => void handleAssetContextMenu(asset, described)}
+          onAddFootage={() => setPickPhotosOpen(true)}
+          onBuildFilm={() =>
+            requireAiConsent(() => {
+              void proj.ensureProjectExists().then((project) => {
+                if (project) {
+                  void jobs.startPlan(project.id);
+                }
+              });
+            })
+          }
+          t={t}
+        />
+      ) : proj.activeProject ? (
+        <EditScreen
+          key={edit.activeCut?.id ?? "empty"}
+          project={proj.activeProject}
+          cut={edit.activeCut}
+          previousCut={edit.previousCut}
+          allCuts={proj.activeProject.cuts}
+          preview={edit.activePreview}
+          assets={proj.selectedAssets}
+          changesByCutId={jobs.changesByCutId}
+          reportedVoiceProblems={
+            edit.activeCut ? (jobs.voiceProblemsByCutId.get(edit.activeCut.id) ?? []) : []
+          }
+          voices={edit.voices}
+          onlyBasicVoices={edit.onlyBasicVoices}
+          selectedVoiceId={edit.selectedVoiceId}
+          onSelectVoiceId={edit.setSelectedVoiceId}
+          revising={jobs.activeJob?.kind === "revise"}
+          preparingMedia={jobs.activeJob?.kind === "prepare"}
+          recordingVoice={jobs.activeJob?.kind === "voice"}
+          onSelectVersion={edit.setActiveCutVersion}
+          onRevise={(instruction) => {
+            if (!proj.activeProject || !edit.activeCut) {
+              return;
+            }
+            const projectId = proj.activeProject.id;
+            const version = edit.activeCut.version;
+            requireAiConsent(() => {
+              void jobs.startRevise(projectId, version, instruction);
+            });
+          }}
+          onManualEdit={(cutEdit) => void edit.applyManualEdit(cutEdit)}
+          onTimelineClipContextMenu={(clip, fps, onJump) =>
+            void handleTimelineClipContextMenu(clip, fps, onJump)
+          }
+          onPrepareMedia={() => {
+            if (proj.activeProject && edit.activeCut) {
+              void jobs.startPrepare(proj.activeProject.id, edit.activeCut.version);
+            }
+          }}
+          onRecordVoiceOver={(voiceId, corrections) => {
+            if (proj.activeProject && edit.activeCut) {
+              void jobs.startVoiceOver(
+                proj.activeProject.id,
+                edit.activeCut.version,
+                voiceId,
+                corrections,
+              );
+            }
+          }}
+          onPickMusic={() => {
+            if (proj.activeProject && edit.activeCut) {
+              void jobs.startPickMusic(proj.activeProject.id, edit.activeCut.version);
+            }
+          }}
+          onBackToFootage={() => setActiveTab("footage")}
+          t={t}
+        />
+      ) : null}
+
+      {pickPhotosOpen ? (
+        <PickPhotosDialog
+          api={api}
+          open={pickPhotosOpen}
+          onOpenChange={setPickPhotosOpen}
+          photosAccess={photosAccess}
+          onPhotosAccessChange={setPhotosAccess}
+          descriptions={proj.descriptions}
+          onDescriptionsLoaded={proj.mergeDescriptions}
+          initialSelectedIds={proj.selectedAssetIds}
+          quality={descriptionQuality}
+          onQualityChange={setDescriptionQuality}
+          onConfirm={(ids) => {
+            setPickPhotosOpen(false);
+            void proj.confirmPhotosSelection(ids);
+          }}
+          onError={showError}
+          t={t}
+        />
+      ) : null}
+
+      {proj.activeProject && edit.activeCut ? (
+        <ExportDialog
+          open={exportDialogOpen}
+          onOpenChange={setExportOpen}
+          filmName={proj.activeProject.name}
+          version={edit.activeCut.version}
+          exportInfo={exportInfo}
+          exportingJob={
+            jobs.activeJob?.kind === "export"
+              ? {
+                  stage: jobs.activeJob.stage,
+                  done: jobs.activeJob.done,
+                  total: jobs.activeJob.total,
+                }
+              : null
+          }
+          onExport={(options) => {
+            if (proj.activeProject && edit.activeCut) {
+              void jobs.startExport(proj.activeProject.id, edit.activeCut.version, options);
+            }
+          }}
+          onCancelJob={() => void jobs.cancelJob()}
+          t={t}
+        />
+      ) : null}
+
+      {proj.activeProject && edit.activeCut && jobs.exportedResult ? (
+        <ExportedDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setExportOpen(false);
+              jobs.clearExportedResult();
+            }
+          }}
+          folderPath={jobs.exportedResult.folderPath}
+          durationLabel={activeDurationLabel}
+          usedShotsCount={edit.activeCut.video.length}
+          files={jobs.exportedResult.files}
+          folderId={jobs.exportedResult.folderId}
+          onShowInFinder={(folderId) => void api.showInFinder(folderId)}
+          t={t}
+        />
+      ) : null}
+
+      {cloudPromptIds ? (
+        <CloudDescribeDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setCloudPromptIds(null);
+            }
+          }}
+          cloudCount={cloudPromptIds.cloudIds.length}
+          localCount={cloudPromptIds.localIds.length}
+          onDownloadAll={() => {
+            const all = [...cloudPromptIds.localIds, ...cloudPromptIds.cloudIds];
+            setCloudPromptIds(null);
+            requireAiConsent(() => {
+              void runDescribeIds(all, "high");
+            });
+          }}
+          onSkipCloud={() => {
+            const local = [...cloudPromptIds.localIds];
+            setCloudPromptIds(null);
+            requireAiConsent(() => {
+              void runDescribeIds(local, descriptionQuality);
+            });
+          }}
+          t={t}
+        />
+      ) : null}
+
+      <ConsentDialog
+        open={consentOpen}
+        onOpenChange={setConsentOpen}
+        tools={tools}
+        onConfirm={() => {
+          setConsentAccepted(true);
+          writeConsentAccepted();
+          setConsentOpen(false);
+          const pending = pendingAiActionRef.current;
+          pendingAiActionRef.current = null;
+          pending?.();
+        }}
+        onOpenSettings={() => {
+          setConsentOpen(false);
+          setSettingsOpen(true);
+        }}
+        t={t}
+      />
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        language={language}
+        onLanguageChange={onLanguageChange}
+        tools={tools}
+        appVersion={appVersion}
+        onChooseTool={(role, toolId) => void handleChooseTool(role, toolId)}
+        t={t}
+      />
+
+      <ToastViewport
+        controller={toaster}
+        closeLabel={t.common.dismiss}
+        regionLabel={t.common.notifications}
+      />
+    </div>
+  );
+}
