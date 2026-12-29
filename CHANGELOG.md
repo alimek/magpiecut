@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/alimek/magpiecut/compare/v0.1.1...v0.1.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* show release notes in the app without commit numbers ([#95](https://github.com/alimek/magpiecut/issues/95)) ([dcb172d](https://github.com/alimek/magpiecut/commit/dcb172de51bc32947ac19751634e0594bbb123c9))
+
 ## [0.1.1](https://github.com/alimek/magpiecut/compare/v0.1.0...v0.1.1) (2026-12-29)
 
 
