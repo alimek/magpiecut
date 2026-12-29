@@ -2,7 +2,7 @@
 
 The user picks one or both:
 
-- **Film to share.** An MP4 with music, voice and titles, rendered on the Mac. This is ticked at first.
+- **Finished film.** An MP4 with music, voice and titles, rendered on the Mac. This is ticked at first.
 - **Project to finish in another app.** A timeline for DaVinci Resolve (the free version is enough) or Final Cut Pro, as FCPXML, for one app at a time. Shots, voice, music, pictures and titles are separate clips, so the edit can go on there.
 
 ## Rules

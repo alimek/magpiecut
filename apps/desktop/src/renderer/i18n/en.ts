@@ -674,7 +674,7 @@ export const en: Messages = {
     voiceWarningDescription:
       "At least one line extends past the end of the film. Go back to edit to shorten it or extend the last shot.",
     backToFix: "Back to edit",
-    filmTitle: "Film to share",
+    filmTitle: "Finished film",
     filmDescription: (quality, contents) => {
       const parts: Array<string> = [];
       if (quality) {

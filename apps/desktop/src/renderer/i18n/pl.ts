@@ -677,7 +677,7 @@ export const pl: Messages = {
     voiceWarningDescription:
       "Co najmniej jedno zdanie wychodzi poza koniec filmu. Wróć do montażu, aby je skrócić lub wydłużyć ostatnie ujęcie.",
     backToFix: "Wróć do montażu",
-    filmTitle: "Film do udostępnienia",
+    filmTitle: "Gotowy film",
     filmDescription: (quality, contents) => {
       const parts: Array<string> = [];
       if (quality) {

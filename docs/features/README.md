@@ -13,7 +13,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Corrections](corrections.md)   | Working | Keeps drafts and version history, with Undo, Redo and search                         |
 | [Sound](sound.md)               | Working | Voice-over by a macOS voice or the user's own, and music the user picked             |
 | [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                                              |
-| [Export](export.md)             | Working | Makes a film to share or a project for another app, in a folder the user picks       |
+| [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks       |
 | [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu |
 
 Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
