@@ -10,4 +10,14 @@ Call `editCut(cut, edit, context)` with the selected assets, project frame rate,
 - Moving shots keeps each scene's slots in order. Other changes shift later scenes by the change in film length. Insertions on a boundary join the next scene, or the last scene when appending. Empty scenes disappear.
 - Resize a scene bounded by shot edges from its tail. Shortening can remove entire shots. Growing extends the last shot and fails if the source is too short.
 
+## Voice-over and music
+
+A line in `voiceScript` says what is spoken, where it should start and, once recorded, which file it has. `voice` says what really plays. Both use the same IDs.
+
+- `placeVoice(cut, script, version)` lays recordings out at their real length. A line starts where it was planned, or when the line before it ends. Plans are kept, so shortening one line lets the next ones move back.
+- `findVoiceProblems(cut, frameRate)` lists recorded lines that the end of the film cuts off or leaves out. It works after any edit.
+- `placeMusic(cut, track, version)` makes music end with the film. A longer file stops there. A shorter one repeats, except when the last repeat would be under 3 seconds: then the film opens without music and the song's own ending closes it.
+- `editCut` leaves music where it was. To fit it to a new length, call `placeMusic` with `musicOf(cut)`.
+- `musicSearchWords(brief)` gives words for a music library.
+
 `diffCuts(before, after)` matches stable IDs within each track. Use the signed duration delta for the summary, the before/after records for details and their clip IDs for highlights. A start-only change is `Shifted`, including a move. The UI can group these separately from content changes.

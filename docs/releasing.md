@@ -16,7 +16,7 @@ Leave that draft unpublished. Add the secrets before merging the next version
 pull request. Adding secrets alone does not resume a skipped run.
 
 With all five secrets, a macOS runner checks out the released commit, builds the
-Swift helper and desktop app, signs both with Developer ID, and submits the app
+Swift helpers and desktop app, signs them with Developer ID, and submits the app
 to Apple. It verifies the signature and stapled ticket before uploading the DMG,
 ZIP, both blockmaps and `latest-mac.yml`. Only then does it publish the draft.
 If packaging fails, correct the credentials and use **Re-run failed jobs** on

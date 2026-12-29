@@ -1,4 +1,14 @@
-import { AssetId, ClipId, findCutProblems, framesToMs, msToFrames } from "@magpiecut/core";
+import {
+  AssetId,
+  ClipId,
+  findCutProblems,
+  framesToMs,
+  layMusic,
+  layVoice,
+  msToFrames,
+  musicOf,
+  recordedFrames,
+} from "@magpiecut/core";
 import type {
   Brief,
   Cut,
@@ -173,7 +183,6 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     (index) => clipId("title", index),
   );
 
-  const recorded = new Map(previous?.voice.map((clip) => [clip.text, clip]));
   const lines = draft.scenes.flatMap((scene, index) =>
     scene.voice.map(({ startMs, text }) => ({
       startFrame: (starts[index] ?? 0) + frames(startMs),
@@ -182,19 +191,24 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   );
   const spokenLines =
     context.voiceLanguage === "none" ? [] : lines.filter(({ text }) => text.trim() !== "");
-  const voiceScript: ReadonlyArray<VoiceLine> = keepIds(
-    spokenLines
-      .toSorted((a, b) => a.startFrame - b.startFrame)
-      .map((line) => ({
-        ...line,
-        durationFrames:
-          recorded.get(line.text)?.durationFrames ??
-          Math.max(1, frames((line.text.length / SPOKEN_CHARACTERS_PER_SECOND) * 1000)),
-      })),
-    previous?.voiceScript ?? previous?.voice ?? [],
+  const oldScript = previous?.voiceScript ?? [];
+  // Two lines can have the same text, so a recording is found by the ID of its line.
+  const recordings = new Map(oldScript.map(({ id, recording }) => [id, recording]));
+  const voiceScript = keepIds(
+    spokenLines.toSorted((a, b) => a.startFrame - b.startFrame),
+    oldScript,
     [(line, old) => line.text === old.text],
     (index) => clipId("line", index),
-  );
+  ).map((line): VoiceLine => {
+    const recording = recordings.get(line.id);
+    return {
+      ...line,
+      ...(recording && { recording }),
+      durationFrames: recording
+        ? recordedFrames(recording, frameRate)
+        : Math.max(1, frames((line.text.length / SPOKEN_CHARACTERS_PER_SECOND) * 1000)),
+    };
+  });
 
   const tempoBpm = Math.round(draft.music?.tempoBpm ?? 0);
   const musicBrief = draft.music && {
@@ -205,6 +219,9 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   const keepsMusic =
     previous?.musicBrief?.description === musicBrief?.description &&
     previous?.musicBrief?.tempoBpm === musicBrief?.tempoBpm;
+
+  const music = keepsMusic ? (previous?.music ?? []) : [];
+  const track = musicOf({ music });
 
   // A picture stays with its scene, wherever that scene has moved.
   const graphics = (previous?.scenes ?? []).flatMap((oldScene, oldIndex) => {
@@ -230,21 +247,21 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     graphics,
     id: context.id,
     instruction: context.instruction,
-    music: (keepsMusic ? (previous?.music ?? []) : [])
-      .filter(({ startFrame }) => startFrame < filmEnd)
-      .map((clip) => ({
-        ...clip,
-        durationFrames: Math.min(clip.durationFrames, filmEnd - clip.startFrame),
-      })),
+    // The film may have a new length, and its music ends with it.
+    music: track
+      ? layMusic(track, filmEnd, frameRate)
+      : music
+          .filter(({ startFrame }) => startFrame < filmEnd)
+          .map((clip) => ({
+            ...clip,
+            durationFrames: Math.min(clip.durationFrames, filmEnd - clip.startFrame),
+          })),
     ...(musicBrief && { musicBrief }),
     scenes,
     titles,
     version,
     video,
-    voice: voiceScript.flatMap(({ startFrame, text }) => {
-      const clip = recorded.get(text);
-      return clip ? [{ ...clip, startFrame }] : [];
-    }),
+    voice: layVoice(voiceScript, filmEnd, frameRate),
     voiceScript,
   };
 };
@@ -265,6 +282,8 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
           startFrame < (scenes[index + 1]?.startFrame ?? Infinity),
       )
       .toSorted((a, b) => a.startFrame - b.startFrame);
+
+  const lines: ReadonlyArray<Pick<VoiceLine, "startFrame" | "text">> = cut.voiceScript ?? cut.voice;
 
   return {
     music: cut.musicBrief
@@ -289,7 +308,7 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
         style: title.style,
         text: title.text,
       })),
-      voice: inScene(cut.voiceScript ?? cut.voice, index).map((line) => ({
+      voice: inScene(lines, index).map((line) => ({
         startMs: ms(line.startFrame - startFrame),
         text: line.text,
       })),

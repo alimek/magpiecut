@@ -1,5 +1,12 @@
+import { basename } from "node:path";
 import { signAsync } from "@electron/osx-sign";
 import updater from "electron-updater/package.json" with { type: "json" };
+
+/** Our own command-line tools and the only entitlements each of them gets. */
+const helperEntitlements = {
+  "magpie-audio": "build/audio.plist",
+  "magpie-photos": "build/photos.plist",
+};
 
 const distribution = process.env.MAGPIECUT_DISTRIBUTION === "true";
 
@@ -11,6 +18,7 @@ export default {
   extraMetadata: { dependencies: { "electron-updater": updater.version } },
   extraResources: [
     { from: "../../native/photos-helper/.build/release/magpie-photos", to: "magpie-photos" },
+    { from: "../../native/audio-helper/.build/release/magpie-audio", to: "magpie-audio" },
   ],
   asar: true,
   electronFuses: {
@@ -27,7 +35,7 @@ export default {
     target: ["dmg", "zip"],
     category: "public.app-category.video",
     minimumSystemVersion: "14.0",
-    icon: "build/icon.png",
+    icon: "build/icon.icns",
     hardenedRuntime: true,
     // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
     entitlements: "build/entitlements.app.plist",
@@ -40,15 +48,14 @@ export default {
     ...(distribution
       ? {
           type: "distribution",
-          binaries: ["Contents/Resources/magpie-photos"],
+          binaries: Object.keys(helperEntitlements).map((name) => `Contents/Resources/${name}`),
           sign: (options) =>
             signAsync({
               ...options,
               optionsForFile(file) {
                 const defaults = options.optionsForFile(file);
-                return file.endsWith("/magpie-photos")
-                  ? { ...defaults, entitlements: "build/photos.plist" }
-                  : defaults;
+                const entitlements = helperEntitlements[basename(file)];
+                return entitlements ? { ...defaults, entitlements } : defaults;
               },
             }),
         }

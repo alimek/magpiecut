@@ -7,21 +7,31 @@ A macOS desktop app that edits films from the user's own footage with AI.
 - `packages/core`: the domain and the contracts every other package uses. Pure: no file, network, process or Electron access.
 - `packages/photos`: lists, previews and copies media from Apple Photos and disk. Talks to `native/photos-helper`, a Swift command-line tool built on PhotoKit.
 - `packages/ai`: describes footage and plans cuts by running the user's installed AI command-line tools.
+- `packages/audio`: records the voice-over and adds the user's music. Talks to `native/audio-helper`, a Swift command-line tool built on AVFoundation.
 - `packages/fcpxml`: writes a cut as a timeline for DaVinci Resolve and Final Cut Pro.
 - `packages/render`: previews and renders a cut. The only package that may import Remotion.
 - `packages/ui`: our design system: tokens and React components built on [UI SDK](https://ui-sdk.dev). Knows nothing about films and imports no other package.
 - `apps/desktop`: Electron. `main` runs the packages, `preload` exposes `DesktopApi`, `renderer` is the React interface.
-- `docs/design`: the accepted screens. The interface follows them; its first language is English, then Polish.
+- `docs/features`: what the app can do today, one page per feature with its state, rules and limits.
+- `docs/design`: the accepted screens and the Figma file they come from. The interface follows them; its first language is English, then Polish.
 
 Packages depend on `core` at most, never on each other. `apps/desktop` joins them.
+
+## Docs
+
+- Read the feature's page before you change or answer questions about what the app does. Start from [the list](docs/features/README.md).
+- A pull request that changes what a user can do updates that page and its state in the list.
+- Before you change a screen, read [how the design is kept](docs/design/README.md). It links each screen to its Figma frame.
+- [AI tools](docs/ai-tools.md) says what Claude Code, Codex, Antigravity and others can make from the command line.
 
 ## Commands
 
 - `pnpm ready`: everything CI checks for TypeScript
-- `pnpm check:swift`: format check and build of the Swift helper
+- `pnpm check:swift`: format check and build of the Swift helpers
 - `pnpm vp check --fix`: format and fix
 - `pnpm vp run --filter @magpiecut/core test`: one package's tests
 - `pnpm desktop`: build and open the app
+- `pnpm e2e`: build the app, run the end-to-end tests in `e2e/` and save pictures of the screens in `.e2e/screens`
 
 Dependency versions live in the catalog in `pnpm-workspace.yaml`.
 
@@ -51,6 +61,8 @@ Dependency versions live in the catalog in `pnpm-workspace.yaml`.
 ## Tests
 
 Vitest tests cover business rules only: what makes a cut valid, how an edit changes it, how time converts, what gets chosen for description. Don't test wiring, rendering, configuration, library behaviour or mocks.
+
+A new end-to-end test needs a path that breaks the product and that nothing else covers. Anything a unit test can check stays a unit test. Steps are exact: no AI model, no keys, no Apple Photos, only made-up footage. A new screen gets a line in the list in `e2e/start.e2e.ts`, not a test.
 
 ## Public repository
 

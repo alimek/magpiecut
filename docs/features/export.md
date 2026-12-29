@@ -1,0 +1,21 @@
+# Export
+
+- **MP4.** The finished film with music, voice and titles, in H.264 or H.265, rendered on the Mac.
+- **Timeline** for DaVinci Resolve (the free version is enough) or Final Cut Pro, as FCPXML. Shots, voice, music, pictures and titles are separate clips, so the edit can go on there.
+
+## Rules
+
+- Originals of the clips used are copied into the film's folder first. Those in iCloud have to be downloaded.
+- The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.
+- In Resolve, use the Text clips to edit the words. Resolve ignored the title markers in our test.
+
+## Limits
+
+- Colour, transitions and effects are left for the editing app.
+- Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
+- Check portrait framing, graphic size and title placement. The subtitle came in centred. Photo movement, graphic fades, title backdrops and automatic music ducking need to be recreated in Resolve.
+- Final Cut Pro has not been tested yet ([issue 11](https://github.com/alimek/magpiecut/issues/11)).
+
+## Code
+
+`FilmRenderer` in `packages/render`, `exportFcpxml` in [`packages/fcpxml`](../../packages/fcpxml/README.md). Screens: [6 and 7](../design/README.md).

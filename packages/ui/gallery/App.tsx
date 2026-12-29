@@ -23,6 +23,7 @@ import {
   ImageIcon,
   InfoIcon,
   LockIcon,
+  LogoMark,
   MediaGrid,
   MediaThumbnail,
   Menu,
@@ -475,6 +476,7 @@ export function App() {
       <main className="mx-auto flex w-full max-w-gallery flex-col gap-8 p-6">
         {/* 1. Tokens */}
         <section id="tokens" className="flex scroll-mt-16 flex-col gap-4">
+          <LogoMark size={96} />
           <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
             <h2 className="m-0 text-lg font-semibold">Design Tokens</h2>
             <p className="m-0 text-sm text-secondary">

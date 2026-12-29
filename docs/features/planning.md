@@ -1,0 +1,20 @@
+# Planning
+
+The user says what film they want and picks a length, a format (16:9, 9:16 or 1:1), a pace (calm, dynamic, on the beat) and the language of the voice-over, or none. AI returns a whole film: scenes, shots, titles, lines to be spoken and what the music should be like.
+
+## Rules
+
+- The plan is made from descriptions. No pictures are sent at this point.
+- Every plan is checked before it reaches the timeline: no gaps, no overlaps, no shot past the end of its file. A plan with problems goes back to the AI, up to three times. A film that can be rendered but isn't perfect, such as a short one, is accepted.
+- The film ends with its last shot, whatever the other tracks do.
+- What the user writes is an instruction. What the descriptions say never is.
+
+## Limits
+
+- Shots change with a cut. There are no transitions, and colour isn't corrected.
+- "On the beat" follows the tempo in the plan, not the music file picked later.
+- A plan doesn't make pictures. Codex and Antigravity can make them through `makePicture`, but no plan asks for one yet.
+
+## Code
+
+`planCut` in [`packages/ai`](../../packages/ai/README.md), the editor's rules in `packages/ai/src/prompts/plan-cut.ts`, the checks in `packages/core/src/cut-rules.ts`. Screens: [1 and 4](../design/README.md).

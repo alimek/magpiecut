@@ -22,6 +22,7 @@ export {
   type FilterChipOption,
   type FilterChipsProps,
 } from "./components/filter-chips.tsx";
+export { LogoMark, type LogoMarkProps } from "./components/logo-mark.tsx";
 export { MediaGrid, type MediaGridItem, type MediaGridProps } from "./components/media-grid.tsx";
 export { MediaThumbnail, type MediaThumbnailProps } from "./components/media-thumbnail.tsx";
 export {

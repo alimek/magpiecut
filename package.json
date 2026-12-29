@@ -12,15 +12,19 @@
   "scripts": {
     "build": "vp run -r build",
     "check": "vp check --deny-warnings && knip",
-    "check:swift": "swift format lint --strict --recursive native && swift build --package-path native/photos-helper",
+    "check:swift": "swift format lint --strict --recursive native && swift build --package-path native/photos-helper && swift build --package-path native/audio-helper",
     "desktop": "vp run @magpiecut/desktop#build && pnpm --filter @magpiecut/desktop exec electron .",
+    "e2e": "vp run @magpiecut/desktop#build && E2E_TELEMETRY_DISABLED=1 e2e run",
     "prepare": "vp config",
     "ready": "pnpm check && pnpm test && pnpm build",
     "test": "vp run -r test"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "catalog:",
+    "@e2e-dev/electron": "catalog:",
     "@types/node": "catalog:",
+    "e2e": "catalog:",
+    "electron": "catalog:",
     "knip": "catalog:",
     "vite-plus": "catalog:"
   },
