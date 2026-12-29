@@ -67,7 +67,9 @@ if (!app.requestSingleInstanceLock()) {
     const resources = app.isPackaged ? process.resourcesPath : app.getAppPath();
     const helper = app.isPackaged
       ? join(resources, "magpie-photos")
-      : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
+      : // The end-to-end tests put a made-up program here, so they never open Apple Photos.
+        (process.env["MAGPIECUT_PHOTOS_HELPER"] ??
+        join(resources, "../../native/photos-helper/.build/release/magpie-photos"));
     const page = pathToFileURL(fromDist("renderer/index.html")).href;
     allowOnlyMicrophone(page, () => current?.webContents);
     const { stop, start, close } = await desktop(resources, helper, page, () => current);

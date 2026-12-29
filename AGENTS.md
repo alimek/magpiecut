@@ -65,7 +65,7 @@ Keep dependencies on their newest compatible versions. Check with `pnpm outdated
 
 Vitest tests cover business rules only: what makes a cut valid, how an edit changes it, how time converts, what gets chosen for description. Don't test wiring, rendering, configuration, library behaviour or mocks.
 
-A new end-to-end test needs a path that breaks the product and that nothing else covers. Anything a unit test can check stays a unit test. Steps are exact: no AI model, no keys, no Apple Photos, only made-up footage. A new screen gets a line in the list in `e2e/start.e2e.ts`, not a test.
+A new end-to-end test needs a path that breaks the product and that nothing else covers. Anything a unit test can check stays a unit test. Steps are exact: no AI model, no keys, no Apple Photos, only made-up footage. A new screen gets a line in the list in `e2e/start.e2e.ts`, not a test. `e2e/made-up` holds what the tests run on: footage, AI tools and a Photos helper.
 
 ## Public repository
 
