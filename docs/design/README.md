@@ -5,12 +5,13 @@ The design lives in [Figma](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d)
 | Page                                                                               | What is on it                                                                       |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | [Cover](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-875)       | What the file is and how to use it                                                  |
+| [Brand](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=50-8022)      | The logo, the app icon, the rules for using them and the social preview             |
 | [Foundations](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-876) | Colours, type, spacing, sizes, radii and shadows from `packages/ui/src/theme.css`   |
 | [Components](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=15-734)  | Every component with its variants. The description of each has the path of its code |
 | [Screens](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-877)     | The screens and their states, made only of components                               |
 | [Archive](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=0-1)        | The first prototype. Don't copy from it                                             |
 
-The logo and the app icon are in [docs/brand](../brand/README.md). Pictures of the components as the code draws them are in [system](system).
+The files of the logo and the app icon are in [docs/brand](../brand/README.md). Pictures of the components as the code draws them are in [system](system).
 
 ## Screens
 
@@ -67,46 +68,54 @@ The menu bar, context menus, open and save panels, confirming something destruct
 
 From the design system:
 
-| Component            | Figma                                                                           | Code                                                                              |
-| -------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Badge                | [18:26](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-26)     | [`badge.tsx`](../../packages/ui/src/components/badge.tsx)                         |
-| Banner               | [29:1219](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-1219) | [`banner.tsx`](../../packages/ui/src/components/banner.tsx)                       |
-| Button               | [18:461](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-461)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
-| IconButton           | [18:828](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-828)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
-| Checkbox             | [20:245](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-245)   | [`checkbox.tsx`](../../packages/ui/src/components/checkbox.tsx)                   |
-| Conversation         | [28:602](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-602)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
-| ConversationMessage  | [28:283](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-283)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
-| ConversationChange   | [28:241](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-241)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
-| Dialog               | [23:738](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-738)   | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                       |
-| DialogBackdrop       | [23:749](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-749)   | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                       |
-| FilterChips          | [20:311](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-311)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
-| FilterChip           | [20:286](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-286)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
-| LogoMark             | [32:685](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-685)   | [`logo-mark.tsx`](../../packages/ui/src/components/logo-mark.tsx)                 |
-| MediaGrid            | [28:1101](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-1101) | [`media-grid.tsx`](../../packages/ui/src/components/media-grid.tsx)               |
-| MediaThumbnail       | [28:846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-846)   | [`media-thumbnail.tsx`](../../packages/ui/src/components/media-thumbnail.tsx)     |
-| Menu                 | [23:575](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-575)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
-| MenuItem             | [23:517](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-517)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
-| MenuGroupLabel       | [23:530](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-530)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
-| MenuSeparator        | [23:538](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-538)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
-| Progress             | [20:561](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-561)   | [`progress.tsx`](../../packages/ui/src/components/progress.tsx)                   |
-| ScrollArea           | [23:611](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-611)   | [`scroll-area.tsx`](../../packages/ui/src/components/scroll-area.tsx)             |
-| SegmentedControl     | [20:367](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-367)   | [`segmented-control.tsx`](../../packages/ui/src/components/segmented-control.tsx) |
-| SegmentedControlItem | [20:336](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-336)   | [`segmented-control.tsx`](../../packages/ui/src/components/segmented-control.tsx) |
-| SidebarRow           | [20:729](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-729)   | [`sidebar-row.tsx`](../../packages/ui/src/components/sidebar-row.tsx)             |
-| Tabs                 | [20:447](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-447)   | [`tabs.tsx`](../../packages/ui/src/components/tabs.tsx)                           |
-| Tab                  | [20:412](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-412)   | [`tabs.tsx`](../../packages/ui/src/components/tabs.tsx)                           |
-| TextField            | [23:255](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-255)   | [`text-field.tsx`](../../packages/ui/src/components/text-field.tsx)               |
-| PromptField          | [23:412](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-412)   | [`text-field.tsx`](../../packages/ui/src/components/text-field.tsx)               |
-| Timeline             | [29:1112](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-1112) | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelineClip         | [29:744](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-744)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelineWaveform     | [29:552](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-552)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelineTrackLabel   | [29:787](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-787)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelineLane         | [29:809](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-809)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelineRuler        | [29:821](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-821)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| TimelinePlayhead     | [29:857](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-857)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
-| Toast                | [23:467](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-467)   | [`toast.tsx`](../../packages/ui/src/components/toast.tsx)                         |
-| Tooltip              | [23:480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-480)   | [`tooltip.tsx`](../../packages/ui/src/components/tooltip.tsx)                     |
-| Icons                | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211) | [`icons.tsx`](../../packages/ui/src/icons.tsx)                                    |
+| Component              | Figma                                                                           | Code                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Badge                  | [18:26](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-26)     | [`badge.tsx`](../../packages/ui/src/components/badge.tsx)                         |
+| Banner                 | [29:1219](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-1219) | [`banner.tsx`](../../packages/ui/src/components/banner.tsx)                       |
+| Button                 | [18:461](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-461)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
+| IconButton             | [18:828](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-828)   | [`button.tsx`](../../packages/ui/src/components/button.tsx)                       |
+| Checkbox               | [20:245](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-245)   | [`checkbox.tsx`](../../packages/ui/src/components/checkbox.tsx)                   |
+| Conversation           | [28:602](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-602)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
+| ConversationMessage    | [28:283](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-283)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
+| ConversationChange     | [28:241](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-241)   | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)           |
+| Dialog                 | [23:738](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-738)   | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                       |
+| DialogBackdrop         | [23:749](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-749)   | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                       |
+| FilterChips            | [20:311](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-311)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
+| FilterChip             | [20:286](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-286)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
+| Logo mark (`LogoMark`) | [50:8064](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=50-8064) | [`logo-mark.tsx`](../../packages/ui/src/components/logo-mark.tsx)                 |
+| MediaGrid              | [28:1101](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-1101) | [`media-grid.tsx`](../../packages/ui/src/components/media-grid.tsx)               |
+| MediaThumbnail         | [28:846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-846)   | [`media-thumbnail.tsx`](../../packages/ui/src/components/media-thumbnail.tsx)     |
+| Menu                   | [23:575](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-575)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
+| MenuItem               | [23:517](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-517)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
+| MenuGroupLabel         | [23:530](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-530)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
+| MenuSeparator          | [23:538](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-538)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
+| Progress               | [20:561](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-561)   | [`progress.tsx`](../../packages/ui/src/components/progress.tsx)                   |
+| ScrollArea             | [23:611](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-611)   | [`scroll-area.tsx`](../../packages/ui/src/components/scroll-area.tsx)             |
+| SegmentedControl       | [20:367](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-367)   | [`segmented-control.tsx`](../../packages/ui/src/components/segmented-control.tsx) |
+| SegmentedControlItem   | [20:336](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-336)   | [`segmented-control.tsx`](../../packages/ui/src/components/segmented-control.tsx) |
+| SidebarRow             | [20:729](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-729)   | [`sidebar-row.tsx`](../../packages/ui/src/components/sidebar-row.tsx)             |
+| Tabs                   | [20:447](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-447)   | [`tabs.tsx`](../../packages/ui/src/components/tabs.tsx)                           |
+| Tab                    | [20:412](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-412)   | [`tabs.tsx`](../../packages/ui/src/components/tabs.tsx)                           |
+| TextField              | [23:255](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-255)   | [`text-field.tsx`](../../packages/ui/src/components/text-field.tsx)               |
+| PromptField            | [23:412](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-412)   | [`text-field.tsx`](../../packages/ui/src/components/text-field.tsx)               |
+| Timeline               | [29:1112](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-1112) | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelineClip           | [29:744](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-744)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelineWaveform       | [29:552](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-552)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelineTrackLabel     | [29:787](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-787)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelineLane           | [29:809](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-809)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelineRuler          | [29:821](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-821)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| TimelinePlayhead       | [29:857](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=29-857)   | [`timeline.tsx`](../../packages/ui/src/components/timeline.tsx)                   |
+| Toast                  | [23:467](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-467)   | [`toast.tsx`](../../packages/ui/src/components/toast.tsx)                         |
+| Tooltip                | [23:480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-480)   | [`tooltip.tsx`](../../packages/ui/src/components/tooltip.tsx)                     |
+| Icons                  | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211) | [`icons.tsx`](../../packages/ui/src/icons.tsx)                                    |
+
+The logo, on the Brand page:
+
+| Component      | Figma                                                                           | Files                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Logo           | [50:8083](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=50-8083) | [`logo-light.svg`](../brand/logo-light.svg), [`logo-dark.svg`](../brand/logo-dark.svg)                       |
+| App icon       | [50:8092](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=50-8092) | [`icon.svg`](../../apps/desktop/build/icon.svg), [`icon-small.svg`](../../apps/desktop/build/icon-small.svg) |
+| Social preview | [51:259](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=51-259)   | [`social-preview.png`](../brand/social-preview.png)                                                          |
 
 From the app's screens:
 
@@ -148,7 +157,7 @@ From the app's screens:
 | FileList       | [33:1400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1400) | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
 | FileRow        | [33:1382](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1382) | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
 
-Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, AppLogo is the app icon, and SheetHeading titles the explaining frames.
+Four components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, and SheetHeading titles the explaining frames.
 
 ## Where Figma and the app differ
 
