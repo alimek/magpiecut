@@ -28,7 +28,9 @@ export type DescriptionQuality = typeof DescriptionQuality.Type;
 const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
 export type ExportFormat = typeof ExportFormat.Type;
 export const ToolRole = S.Literals(["describe", "plan", "pictures"]);
+export type ToolRole = typeof ToolRole.Type;
 export const Tool = S.Literals(["codex", "claude", "antigravity"]);
+export type Tool = typeof Tool.Type;
 const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
 export const Tools = S.Struct({
   installed: S.Array(
@@ -147,6 +149,7 @@ export const JobEvent = S.Union([
   S.TaggedStruct("Exported", {
     ...job,
     folderId: S.String,
+    folderPath: S.String,
     files: S.Array(S.String),
     narration: NarrationUse,
   }),
@@ -183,7 +186,7 @@ export const FootageItem = S.Struct({
 export type FootageItem = typeof FootageItem.Type;
 const urls = S.Record(S.String, S.String);
 /** Player input. Paths are opaque keys, and Live Photo parts get separate playback IDs. */
-const Preview = S.Struct({
+export const Preview = S.Struct({
   missingAssetIds: S.Array(AssetId),
   aspectRatio: Brief.fields.aspectRatio,
   cut: Cut,
@@ -193,6 +196,27 @@ const Preview = S.Struct({
   media: S.Array(ResolvedMedia),
   mediaUrls: S.Struct({ assets: urls, generated: urls }),
 });
+export type Preview = typeof Preview.Type;
+
+export const MenuAction = S.Literals(["new-film", "settings", "export"]);
+export type MenuAction = typeof MenuAction.Type;
+
+export const ContextMenuItem = S.Struct({
+  id: S.String,
+  label: S.String,
+  destructive: S.optionalKey(S.Boolean),
+  disabled: S.optionalKey(S.Boolean),
+});
+export type ContextMenuItem = typeof ContextMenuItem.Type;
+
+export const ConfirmOptions = S.Struct({
+  title: S.String,
+  message: S.String,
+  confirmLabel: S.String,
+  cancelLabel: S.String,
+  destructive: S.optionalKey(S.Boolean),
+});
+export type ConfirmOptions = typeof ConfirmOptions.Type;
 const ids = S.Array(AssetId);
 const version = S.Int.check(S.isGreaterThan(0));
 const method = <const A extends ReadonlyArray<S.Constraint>, B extends S.Constraint>(
@@ -257,6 +281,7 @@ export const desktopMethods = {
   listProjects: method([], S.Struct({ projects: S.Array(Project), damagedCount: S.Int })),
   getProject: method([ProjectId], Project),
   createProject: method([S.String, Brief, ids], Project),
+  updateProject: method([ProjectId, S.Struct({ name: S.String, brief: Brief })], Project),
   setFootage: method([ProjectId, ids], Project),
   getDescriptions: method([ids], S.Array(AssetDescription)),
   describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"])], S.String),
@@ -275,6 +300,13 @@ export const desktopMethods = {
   exportCut: method([ProjectId, version, ExportOptions], S.String),
   showInFinder: method([S.String], S.Void),
   cancelJob: method([S.String], S.Void),
+  getAppVersion: method([], S.String),
+  setMenuState: method(
+    [S.Struct({ language: S.Literals(["en", "pl"]), canExport: S.Boolean })],
+    S.Void,
+  ),
+  showContextMenu: method([S.Array(ContextMenuItem)], S.NullOr(S.String)),
+  confirmAction: method([ConfirmOptions], S.Boolean),
 };
 type Methods = typeof desktopMethods;
 export type DesktopApi = {
@@ -285,6 +317,7 @@ export type DesktopApi = {
   readonly onUpdateState: (listener: (event: UpdateState) => void) => () => void;
   readonly onToolsChanged: (listener: (tools: Tools) => void) => () => void;
   readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;
+  readonly onMenuAction: (listener: (action: MenuAction) => void) => () => void;
 };
 
 export const thumbnailUrl = (assetId: AssetId): string =>

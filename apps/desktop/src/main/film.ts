@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { AssetId, narrationUse } from "@magpiecut/core";
 import type { Cut, ExportOptions, Project, MediaAsset, ResolvedMedia } from "@magpiecut/core";
@@ -257,7 +258,15 @@ export function films(
     }
     const folderId = randomUUID();
     folders.set(folderId, output);
-    publish({ _tag: "Exported", folderId, files, narration: narrationUse(cut) });
+    const home = homedir();
+    const folderPath = output.startsWith(home + sep) ? "~" + output.slice(home.length) : output;
+    publish({
+      _tag: "Exported",
+      folderId,
+      folderPath,
+      files,
+      narration: narrationUse(cut),
+    });
   });
   const prepare = Effect.fnUntraced(function* (film: Film, report: Report) {
     const assets = film.assets.filter((item) => item.availability === "cloudOnly");

@@ -1,0 +1,175 @@
+import { AssetId, ClipId, CutId } from "@magpiecut/core";
+import type { Brief, Cut } from "@magpiecut/core";
+import { Schema } from "effect";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  buildExtendLastShotEdit,
+  computeChangedIds,
+  detectSystemLanguage,
+  extractMusicKeywords,
+  findCutVoiceProblems,
+  formatDurationMs,
+  pluralEn,
+  pluralPl,
+  translateVideoEdit,
+} from "../src/renderer/rules/edit-rules.ts";
+
+const asClip = Schema.decodeUnknownSync(ClipId);
+const asAsset = Schema.decodeUnknownSync(AssetId);
+const asCut = Schema.decodeUnknownSync(CutId);
+
+const baseCut: Cut = {
+  id: asCut("c1"),
+  version: 1,
+  createdAt: "2026-06-20T10:00:00Z",
+  instruction: "First cut",
+  scenes: [
+    { id: asClip("sc1"), startFrame: 0, durationFrames: 100, name: "Intro", note: "Road" },
+    { id: asClip("sc2"), startFrame: 100, durationFrames: 100, name: "End", note: "Camp" },
+  ],
+  video: [
+    {
+      id: asClip("v1"),
+      startFrame: 0,
+      durationFrames: 100,
+      assetId: asAsset("a1"),
+      label: "Road",
+      sourceInMs: 0,
+    },
+    {
+      id: asClip("v2"),
+      startFrame: 100,
+      durationFrames: 100,
+      assetId: asAsset("a2"),
+      label: "Camp",
+      sourceInMs: 1000,
+    },
+  ],
+  titles: [],
+  graphics: [],
+  voice: [
+    {
+      id: asClip("vo1"),
+      startFrame: 150,
+      durationFrames: 90,
+      path: "voice/1.m4a",
+      text: "Long closing line.",
+    },
+  ],
+  music: [],
+};
+
+describe("pluralization and language detection", () => {
+  it("handles Polish plural forms across 0, 1, few, teens, and 22+", () => {
+    expect(pluralPl(0, "plik", "pliki", "plików")).toBe("plików");
+    expect(pluralPl(1, "plik", "pliki", "plików")).toBe("plik");
+    expect(pluralPl(2, "plik", "pliki", "plików")).toBe("pliki");
+    expect(pluralPl(4, "plik", "pliki", "plików")).toBe("pliki");
+    expect(pluralPl(5, "plik", "pliki", "plików")).toBe("plików");
+    expect(pluralPl(12, "plik", "pliki", "plików")).toBe("plików");
+    expect(pluralPl(14, "plik", "pliki", "plików")).toBe("plików");
+    expect(pluralPl(22, "plik", "pliki", "plików")).toBe("pliki");
+    expect(pluralPl(25, "plik", "pliki", "plików")).toBe("plików");
+  });
+
+  it("handles English plural forms", () => {
+    expect(pluralEn(1, "file", "files")).toBe("file");
+    expect(pluralEn(0, "file", "files")).toBe("files");
+    expect(pluralEn(3, "file", "files")).toBe("files");
+  });
+
+  it("detects Polish or defaults to English", () => {
+    expect(detectSystemLanguage(["pl-PL", "en-US"])).toBe("pl");
+    expect(detectSystemLanguage(["en-GB", "pl"])).toBe("en");
+    expect(detectSystemLanguage(["de-DE"])).toBe("en");
+  });
+});
+
+describe("cut diffing, voice overflow, and timeline edit translation", () => {
+  it("highlights changed clips and scenes without highlighting shifted-only items", () => {
+    const revised: Cut = {
+      ...baseCut,
+      id: asCut("c2"),
+      version: 2,
+      video: [
+        { ...baseCut.video[0]!, durationFrames: 80 },
+        { ...baseCut.video[1]!, startFrame: 80 },
+      ],
+      scenes: [
+        { ...baseCut.scenes[0]!, durationFrames: 80 },
+        { ...baseCut.scenes[1]!, startFrame: 80 },
+      ],
+    };
+    const result = computeChangedIds(baseCut, revised);
+    expect(result.clipIds.has("v1")).toBe(true);
+    expect(result.clipIds.has("v2")).toBe(false);
+    expect(result.sceneIds.has("sc1")).toBe(true);
+    expect(result.sceneIds.has("sc2")).toBe(false);
+    expect(result.durationDeltaFrames).toBe(-20);
+  });
+
+  it("detects truncated voice lines and builds an extend-last-shot Trim edit", () => {
+    const problems = findCutVoiceProblems(baseCut);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toEqual({
+      _tag: "VoiceLineCutOff",
+      lineId: "vo1",
+      missingFrames: 40,
+    });
+
+    const edit = buildExtendLastShotEdit(baseCut, 40);
+    expect(edit).toEqual({
+      _tag: "Trim",
+      id: "v2",
+      sourceInMs: 1000,
+      durationFrames: 140,
+    });
+  });
+
+  it("translates video track reorder into Move and resize into Trim", () => {
+    const fps = { numerator: 25, denominator: 1 };
+    const moveEdit = translateVideoEdit(
+      baseCut.video,
+      [
+        { id: "v2", start: 0, end: 100 },
+        { id: "v1", start: 100, end: 200 },
+      ],
+      fps,
+    );
+    expect(moveEdit).toEqual({ _tag: "Move", id: "v2", index: 0 });
+
+    const trimEdit = translateVideoEdit(
+      baseCut.video,
+      [
+        { id: "v1", start: 0, end: 125 },
+        { id: "v2", start: 125, end: 225 },
+      ],
+      fps,
+    );
+    expect(trimEdit).toEqual({ _tag: "Trim", id: "v1", sourceInMs: 0, durationFrames: 125 });
+  });
+
+  it("extracts music keywords from musicBrief or falls back to brief pace", () => {
+    const brief: Brief = {
+      prompt: "Trip",
+      lengthSeconds: 60,
+      aspectRatio: "16:9",
+      pace: "calm",
+      voiceLanguage: "en",
+    };
+    expect(
+      extractMusicKeywords({ description: "Solo piano, warm strings", tempoBpm: 72 }, brief),
+    ).toEqual(["Solo piano", "warm strings", "72 BPM"]);
+    expect(extractMusicKeywords(undefined, brief)).toEqual([
+      "ambient piano",
+      "acoustic",
+      "70–85 BPM",
+    ]);
+  });
+
+  it("formats milliseconds as M:SS", () => {
+    expect(formatDurationMs(72_000)).toBe("1:12");
+    expect(formatDurationMs(9000)).toBe("0:09");
+    expect(formatDurationMs(undefined)).toBe("0:00");
+  });
+});

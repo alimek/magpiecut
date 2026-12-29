@@ -19,7 +19,6 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let current: BrowserWindow | undefined;
-const contents = () => current?.webContents;
 const openWindow = async () => {
   const window = new BrowserWindow({
     backgroundColor: "#0f0f0f",
@@ -75,8 +74,8 @@ if (!app.requestSingleInstanceLock()) {
       ? join(resources, "magpie-photos")
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
     const page = pathToFileURL(fromDist("renderer/index.html")).href;
-    allowOnlyMicrophone(page, contents);
-    const { stop, start } = await desktop(resources, helper, page, contents);
+    allowOnlyMicrophone(page, () => current?.webContents);
+    const { stop, start } = await desktop(resources, helper, page, () => current);
     let stopped = false;
     let stopping = false;
     app.on("before-quit", (event) => {
