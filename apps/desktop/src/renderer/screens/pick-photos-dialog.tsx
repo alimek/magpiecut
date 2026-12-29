@@ -287,14 +287,17 @@ export function PickPhotosDialog({
     return count;
   }, [assetsByAlbum, selectedSet]);
 
-  const openAlbum = (albumId: AlbumId) => {
-    void loadAlbumAssets(albumId);
+  const showAlbum = (albumId: AlbumId) => {
     const section = sectionRefs.current.get(albumId);
     if (section) {
       section.scrollIntoView({ block: "start" });
-      return;
+    } else {
+      scrollToRef.current = albumId;
     }
-    scrollToRef.current = albumId;
+  };
+  const openAlbum = (albumId: AlbumId) => {
+    void loadAlbumAssets(albumId);
+    showAlbum(albumId);
     setBrowsedAlbumId(albumId);
   };
 
@@ -550,7 +553,10 @@ export function PickPhotosDialog({
                           title={album.title}
                           meta={String(album.assetCount)}
                           checked={false}
-                          onCheckedChange={(next) => void toggleAlbum(album.id, next)}
+                          onCheckedChange={(next) => {
+                            showAlbum(album.id);
+                            void toggleAlbum(album.id, next);
+                          }}
                           selected={browsedAlbumId === album.id}
                           onClick={() => openAlbum(album.id)}
                           thumbnail={
