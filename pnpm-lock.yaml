@@ -187,8 +187,8 @@ catalogs:
       specifier: ^0.4.0
       version: 0.4.0
     '@e2e-dev/electron':
-      specifier: 0.2.0-beta.1
-      version: 0.2.0-beta.1
+      specifier: 0.2.0-nightly-20261225030620
+      version: 0.2.0-nightly-20261225030620
     '@effect/platform-node':
       specifier: 4.2.2
       version: 4.2.2
@@ -280,7 +280,7 @@ importers:
         version: 0.4.0(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(tsrs@7.1.0)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@e2e-dev/electron':
         specifier: 'catalog:'
-        version: 0.2.0-beta.1(@e2e-dev/core@0.27.0-beta.1)(e2e@0.27.0-beta.1)(electron@45.8.2(supports-color@8.1.1))
+        version: 0.2.0-nightly-20261225030620(@e2e-dev/core@0.27.0-nightly-20261225030620)(e2e@0.27.0-beta.1)(electron@45.8.2(supports-color@8.1.1))
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -605,14 +605,23 @@ packages:
       ai:
         optional: true
 
-  '@e2e-dev/desktop-darwin-arm64@0.2.0-beta.1':
-    resolution: {integrity: sha512-aZvbawgWng6rwP7D/klmnrga3p4dNaB1UVDYQuPrir/fdcuf+rKjyOLWBqi7E3XgNrj770xjsUs0DE8NKIbR4w==}
+  '@e2e-dev/core@0.27.0-nightly-20261225030620':
+    resolution: {integrity: sha512-pzCOmtncE+mgDoQJI3fLlYYkn7ZOuG+98uuMUlgyIHJWaXKk8VCvRIPq22mAv2l4z6mF5IpGAAbFw/rKl30q0w==}
+    engines: {node: ^22.22.3 || >=24.8.0}
+    peerDependencies:
+      ai: ^7.0.0
+    peerDependenciesMeta:
+      ai:
+        optional: true
+
+  '@e2e-dev/desktop-darwin-arm64@0.2.0-nightly-20261225030620':
+    resolution: {integrity: sha512-r2LoN3L8aq7948nFIv9z8LZenAsnLWjf8hVfCZFNfG1wlKPxf6YssaMy6/Oe4jiDVdPOzOVDzz6ExLuuY7YJTA==}
     engines: {node: ^22.22.3 || >=24.8.0}
     cpu: [arm64]
     os: [darwin]
 
-  '@e2e-dev/desktop-darwin-x64@0.2.0-beta.1':
-    resolution: {integrity: sha512-M3krZX8ZCDnWxi8DiuNowURWf2VTrc71S8o5uCxkEP99XM/qe8ZqVJHN1V3EvWVtl1mfGeLEmzROYO2QoRZzYw==}
+  '@e2e-dev/desktop-darwin-x64@0.2.0-nightly-20261225030620':
+    resolution: {integrity: sha512-QFqB2ZxB/1M1LxDUnP1hB1Wgj4BsRhQPg3wSbkwMtwP3BLpkMv0sfFDLbeaQsp1lg8+EY/AKg9Bu28ofR4vJKg==}
     engines: {node: ^22.22.3 || >=24.8.0}
     cpu: [x64]
     os: [darwin]
@@ -623,12 +632,18 @@ packages:
     peerDependencies:
       '@e2e-dev/core': 0.27.0-beta.1
 
-  '@e2e-dev/electron@0.2.0-beta.1':
-    resolution: {integrity: sha512-JglfEd8DbPoTqaPuFoWoDkGvzWmpVsfvjqczQvhfRIAeB16Wf4pWdNZ7YSSy5Xt22jgmvq5WrFIkAsCKqiwEJQ==}
+  '@e2e-dev/dom@0.0.1-nightly-20261225030620':
+    resolution: {integrity: sha512-nKD7fMz2B3VETUheLm3xVf8ix5uvg+dG2+UDeolAVf1g0JhInrHmYJBJJMGPgAaeNK/EZlHAk9AoA2mJelOexw==}
     engines: {node: ^22.22.3 || >=24.8.0}
     peerDependencies:
-      '@e2e-dev/core': 0.27.0-beta.1
-      e2e: 0.27.0-beta.1
+      '@e2e-dev/core': 0.27.0-nightly-20261225030620
+
+  '@e2e-dev/electron@0.2.0-nightly-20261225030620':
+    resolution: {integrity: sha512-3vA1CSq6MFmLHGg0n8r49Fnb4X7aimL7TxQ7+0pd4dbaDjifJbNxG9phjBx7gt4mqa0dpEG0F4ZTukYSrKaK6Q==}
+    engines: {node: ^22.22.3 || >=24.8.0}
+    peerDependencies:
+      '@e2e-dev/core': 0.27.0-nightly-20261225030620
+      e2e: 0.27.0-nightly-20261225030620
       electron: '*'
     peerDependenciesMeta:
       e2e:
@@ -4437,24 +4452,34 @@ snapshots:
       '@swc/anyfiles-image': 0.4.0
       zod: 4.6.7
 
-  '@e2e-dev/desktop-darwin-arm64@0.2.0-beta.1':
+  '@e2e-dev/core@0.27.0-nightly-20261225030620':
+    dependencies:
+      '@swc/anyfiles-image': 0.4.0
+      yaml: 2.9.1
+      zod: 4.6.7
+
+  '@e2e-dev/desktop-darwin-arm64@0.2.0-nightly-20261225030620':
     optional: true
 
-  '@e2e-dev/desktop-darwin-x64@0.2.0-beta.1':
+  '@e2e-dev/desktop-darwin-x64@0.2.0-nightly-20261225030620':
     optional: true
 
   '@e2e-dev/dom@0.0.1-beta.1(@e2e-dev/core@0.27.0-beta.1)':
     dependencies:
       '@e2e-dev/core': 0.27.0-beta.1
 
-  '@e2e-dev/electron@0.2.0-beta.1(@e2e-dev/core@0.27.0-beta.1)(e2e@0.27.0-beta.1)(electron@45.8.2(supports-color@8.1.1))':
+  '@e2e-dev/dom@0.0.1-nightly-20261225030620(@e2e-dev/core@0.27.0-nightly-20261225030620)':
     dependencies:
-      '@e2e-dev/core': 0.27.0-beta.1
-      '@e2e-dev/dom': 0.0.1-beta.1(@e2e-dev/core@0.27.0-beta.1)
+      '@e2e-dev/core': 0.27.0-nightly-20261225030620
+
+  '@e2e-dev/electron@0.2.0-nightly-20261225030620(@e2e-dev/core@0.27.0-nightly-20261225030620)(e2e@0.27.0-beta.1)(electron@45.8.2(supports-color@8.1.1))':
+    dependencies:
+      '@e2e-dev/core': 0.27.0-nightly-20261225030620
+      '@e2e-dev/dom': 0.0.1-nightly-20261225030620(@e2e-dev/core@0.27.0-nightly-20261225030620)
       electron: 45.8.2(supports-color@8.1.1)
     optionalDependencies:
-      '@e2e-dev/desktop-darwin-arm64': 0.2.0-beta.1
-      '@e2e-dev/desktop-darwin-x64': 0.2.0-beta.1
+      '@e2e-dev/desktop-darwin-arm64': 0.2.0-nightly-20261225030620
+      '@e2e-dev/desktop-darwin-x64': 0.2.0-nightly-20261225030620
       e2e: 0.27.0-beta.1
 
   '@effect/platform-node-shared@4.2.2(effect@4.2.2)':

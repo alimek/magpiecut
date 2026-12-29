@@ -6,7 +6,7 @@ catalogMode: strict
 
 catalog:
   "@cloudflare/oxlint-config": ^0.4.0
-  "@e2e-dev/electron": 0.2.0-beta.1
+  "@e2e-dev/electron": 0.2.0-nightly-20261225030620
   "@effect/platform-node": 4.2.2
   "@effect/vitest": 4.2.2
   "@electron/osx-sign": 2.7.3
