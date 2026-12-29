@@ -34,6 +34,7 @@ Packages depend on `core` at most, never on each other. `apps/desktop` joins the
 - `pnpm e2e`: build the app, run the end-to-end tests in `e2e/` and save pictures of the screens in `.e2e/screens`
 
 Dependency versions live in the catalog in `pnpm-workspace.yaml`.
+Keep dependencies on their newest compatible versions. Check with `pnpm outdated -r` and `pnpm view <package> dist-tags` for beta pins.
 
 ## Domain rules
 

@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { signAsync } from "@electron/osx-sign";
+import { sign } from "@electron/osx-sign";
 import updater from "electron-updater/package.json" with { type: "json" };
 
 /** Our own command-line tools and the only entitlements each of them gets. */
@@ -73,7 +73,7 @@ export default {
             ),
           ],
           sign: (options) =>
-            signAsync({
+            sign({
               ...options,
               optionsForFile(file) {
                 const defaults = options.optionsForFile(file);
