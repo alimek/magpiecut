@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { frameTime, sourceTime } from "../src/time.ts";
+import { frameTime, resolveConformDuration, sourceTime } from "../src/time.ts";
 
 it.each([
   [24, 1, "1/24s"],
@@ -28,4 +28,16 @@ it("anchors on the source clock and advances by film frames", () => {
   const source = { numerator: 24_000, denominator: 1001 };
   const film = { numerator: 30_000, denominator: 1001 };
   expect(sourceTime(42, source, 1, film)).toBe("3003/40000s");
+});
+
+it("undoes Resolve's frame-for-frame conform only for 23.976 footage in a 25 fps film", () => {
+  const film = { numerator: 25, denominator: 1 };
+  const source = { numerator: 24_000, denominator: 1001 };
+  expect(resolveConformDuration(25_025, source, film)).toBe("960s");
+  expect(resolveConformDuration(35, source, film)).toBe("192/143s");
+  expect(resolveConformDuration(35, film, film)).toBeUndefined();
+  expect(resolveConformDuration(35, source, source)).toBeUndefined();
+  expect(
+    resolveConformDuration(35, { numerator: 30_000, denominator: 1001 }, film),
+  ).toBeUndefined();
 });

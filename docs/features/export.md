@@ -6,13 +6,15 @@
 ## Rules
 
 - Originals of the clips used are copied into the film's folder first. Those in iCloud have to be downloaded.
-- A timeline points to those copies, relative to the folder. Move the whole folder, not one file.
-- For Resolve each title also gets a marker with its text, in case Resolve doesn't keep its look.
+- The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.
+- In Resolve, use the Text clips to edit the words. Resolve ignored the title markers in our test.
 
 ## Limits
 
 - Colour, transitions and effects are left for the editing app.
-- The timelines are valid FCPXML 1.10 but haven't been opened in the real apps yet ([issue 11](https://github.com/alimek/magpiecut/issues/11)).
+- Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
+- Check portrait framing, graphic size and title placement. The subtitle came in centred. Photo movement, graphic fades, title backdrops and automatic music ducking need to be recreated in Resolve.
+- Final Cut Pro has not been tested yet ([issue 11](https://github.com/alimek/magpiecut/issues/11)).
 
 ## Code
 
