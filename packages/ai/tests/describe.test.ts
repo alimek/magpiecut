@@ -124,6 +124,21 @@ describe("describing footage", () => {
     }),
   );
 
+  it.effect("doesn't ask again when this Mac has no larger picture", () =>
+    Effect.gen(function* () {
+      const { requests, tool } = scriptedTool([{ items: [entry("a1", { sure: false })] }]);
+      const results = yield* describeFootage(tool, {
+        assets: [asset("cloud")],
+        existing: new Map(),
+        loadFrames: () => Effect.succeed({ frames: [{ path: "/frames/cloud.jpg", width: 340 }] }),
+        quality: "automatic",
+      }).pipe(Stream.runCollect);
+
+      expect(requests).toHaveLength(1);
+      expect(results).toMatchObject([{ assetId: "cloud", inputQuality: "preview" }]);
+    }),
+  );
+
   it.effect("asks once more for items the AI left out, then reports them", () =>
     Effect.gen(function* () {
       const { requests, tool } = scriptedTool([{ items: [entry("a1")] }, { items: [] }]);
