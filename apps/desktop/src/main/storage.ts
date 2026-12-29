@@ -112,7 +112,10 @@ export const projectReferences = (project: Project) => [
   ...new Set([...project.assetIds, ...project.cuts.flatMap(usedIds)]),
 ];
 
-const Consent = S.Struct({ role: S.Literals(["describe", "plan", "pictures"]), tool: Tool });
+const Consent = S.Struct({
+  role: S.Literals(["describe", "plan", "pictures", "chat"]),
+  tool: Tool,
+});
 export type Consent = typeof Consent.Type;
 const Preferences = S.Struct({
   consents: S.optionalKey(S.Array(Consent)),

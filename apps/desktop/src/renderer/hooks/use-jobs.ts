@@ -135,6 +135,8 @@ export function useJobs({
     const source = jobSourceRef.current.get(event.jobId) ?? null;
     const projectId = source?.projectId ?? null;
     switch (event._tag) {
+      case "Chat":
+        break;
       case "Progress":
         progress.set(event);
         break;

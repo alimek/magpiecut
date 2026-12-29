@@ -69,6 +69,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobFailedTitle: "MagpieCut could not finish",
     jobKinds: {
       describe: "Footage descriptions are ready.",
+      chat: "Your editor replied.",
       plan: "First cut is ready.",
       pictures: "Picture request finished.",
       revise: "Revised cut is ready.",
@@ -108,6 +109,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobFailedTitle: "MagpieCut napotkał błąd",
     jobKinds: {
       describe: "Opisy materiałów są gotowe.",
+      chat: "Montażysta odpowiedział.",
       plan: "Pierwszy montaż jest gotowy.",
       pictures: "Zakończono pracę nad ilustracją.",
       revise: "Poprawiona wersja jest gotowa.",
@@ -284,6 +286,7 @@ export function aiConsentOptions(language: UiLanguage, { role, tool }: Consent):
     ? {
         describe:
           "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Może dostać więcej klatek przy ponownej próbie.",
+        chat: "Narzędzie otrzyma rozmowę, ustawienia i montaż filmu, opisy i dane wybranych materiałów oraz pomniejszone zdjęcia i klatki na żądanie.",
         plan: "Narzędzie otrzyma Twoje polecenie, ustawienia filmu, opisy, rodzaj, wymiary, długość i kolejność materiałów. Przy poprawkach dostanie też Twoje uwagi, sceny, notatki, czasy ujęć, kadrowanie, napisy, narrację i pomysł na muzykę. Może dostać poprzednią odpowiedź i listę błędów.",
         pictures:
           "Narzędzie otrzyma opis ilustracji z planu filmu, proporcje obrazu i informację o przezroczystości. Opis może zawierać szczegóły z Twoich materiałów.",
@@ -291,13 +294,24 @@ export function aiConsentOptions(language: UiLanguage, { role, tool }: Consent):
     : {
         describe:
           "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry.",
+        chat: "The tool receives the conversation, film settings and edit, descriptions and media details of selected footage, and resized photos and frames on request.",
         plan: "The tool receives your request, film settings, descriptions, media types, dimensions, lengths and order. Revisions include your changes, scenes, notes, shot timings, framing, titles, narration and music ideas. Retries may include the previous answer and errors.",
         pictures:
           "The tool receives the picture prompt from the plan, aspect ratio and transparency setting. The prompt may include details from your footage.",
       };
   const job = polish
-    ? { describe: "opisy materiałów", plan: "montaż i poprawki", pictures: "ilustracje" }
-    : { describe: "footage descriptions", plan: "planning and revisions", pictures: "pictures" };
+    ? {
+        chat: "czat o filmie",
+        describe: "opisy materiałów",
+        plan: "montaż i poprawki",
+        pictures: "ilustracje",
+      }
+    : {
+        chat: "film chat",
+        describe: "footage descriptions",
+        plan: "planning and revisions",
+        pictures: "pictures",
+      };
   const copies =
     tool === "antigravity"
       ? polish

@@ -1,0 +1,99 @@
+import { Schema as S } from "effect";
+import { AssetId, Framing } from "./media.ts";
+
+const text = S.NonEmptyString.check(S.isMaxLength(4000));
+const index = S.Int.check(S.isGreaterThanOrEqualTo(0));
+const durationMs = S.Int.check(S.isBetween({ minimum: 1, maximum: 600_000 }));
+const item = S.NonEmptyString.check(S.isMaxLength(80));
+const range = { item, startMs: index, endMs: index };
+const source = { item, startMs: index, label: text, framing: S.optionalKey(Framing) };
+
+export const FilmChange = S.Union([
+  S.TaggedStruct("add", { ...source, durationMs, index: S.optionalKey(index) }),
+  S.TaggedStruct("move", { index, to: index }),
+  S.TaggedStruct("trim", { index, startMs: index, durationMs }),
+  S.TaggedStruct("replace", { index, ...source }),
+  S.TaggedStruct("remove", { index }),
+  S.TaggedStruct("titles", {
+    titles: S.Array(
+      S.Struct({
+        text,
+        style: S.Literals(["opening", "subtitle", "closing"]),
+        startMs: index,
+        durationMs,
+      }),
+    ).check(S.isMaxLength(300)),
+  }),
+  S.TaggedStruct("voice", {
+    lines: S.Array(S.Struct({ text, startMs: index })).check(S.isMaxLength(300)),
+  }),
+  S.TaggedStruct("music", {
+    brief: S.NullOr(
+      S.Struct({
+        description: text,
+        tempoBpm: S.optionalKey(S.Int.check(S.isBetween({ minimum: 1, maximum: 1000 }))),
+      }),
+    ),
+  }),
+]);
+export type FilmChange = typeof FilmChange.Type;
+const answers = <A extends S.Constraint>(moment: A) =>
+  S.Array(S.Struct({ label: text, moment: S.optionalKey(moment) })).check(S.isMaxLength(4));
+
+export const chatTools = {
+  search_library: {
+    description:
+      "Search the film's footage. Empty query lists all items. Use offset to page through results.",
+    input: S.Struct({ query: S.String.check(S.isMaxLength(500)), offset: S.optionalKey(index) }),
+  },
+  read_footage: {
+    description: "Read full descriptions, dimensions and timed moments by item reference.",
+    input: S.Struct({ ids: S.Array(item).check(S.isMinLength(1), S.isMaxLength(8)) }),
+  },
+  look_at: {
+    description:
+      "See small frames between startMs and endMs in a video. For a photo use zero for both.",
+    input: S.Struct(range),
+  },
+  read_film: {
+    description:
+      "Read the current draft with zero-based shot indices and times in milliseconds, 50 shots per page from offset.",
+    input: S.Struct({ offset: S.optionalKey(index) }),
+  },
+  edit_film: {
+    description:
+      'Apply all changes together, in order. Use _tag. Shot indices start at zero and update after each change. add appends unless index supplied. Shot startMs is in the source, replace keeps duration. titles, voice and music replace their whole tracks, timed from film start. Example: {"_tag":"titles","titles":[{"text":"Blue","style":"opening","startMs":0,"durationMs":1000}]}.',
+    input: S.Struct({ changes: S.Array(FilmChange).check(S.isMinLength(1), S.isMaxLength(300)) }),
+  },
+  ask_user: {
+    description:
+      "End the turn with one question before editing. Offer up to four answers with optional footage ranges.",
+    input: S.Struct({ question: text, answers: answers(S.Struct(range)) }),
+  },
+};
+
+export const ChatQuestion = S.Struct({
+  question: text,
+  answers: answers(S.Struct({ assetId: AssetId, startMs: index, endMs: index })),
+});
+export type ChatQuestion = typeof ChatQuestion.Type;
+export const Conversation = S.Array(
+  S.Struct({
+    request: text,
+    reply: S.String,
+    from: S.NullOr(index),
+    version: S.optionalKey(index),
+    question: S.optionalKey(ChatQuestion),
+  }),
+);
+export type Conversation = typeof Conversation.Type;
+
+export const ChatEvent = S.Union([
+  S.TaggedStruct("Search", { query: S.String }),
+  S.TaggedStruct("Read", { assetIds: S.Array(AssetId) }),
+  S.TaggedStruct("Look", { assetId: AssetId, startMs: index, endMs: index }),
+  S.TaggedStruct("Edited", { changes: S.Array(FilmChange) }),
+  S.TaggedStruct("Text", { text: S.String }),
+  S.TaggedStruct("Question", { question: ChatQuestion }),
+]);
+export type ChatEvent = typeof ChatEvent.Type;

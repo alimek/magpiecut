@@ -1,4 +1,5 @@
 import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
+import { ChatEvent } from "./chat.ts";
 import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
 import { Brief, ClipId, Cut, Project, ProjectId } from "./cut.ts";
@@ -101,6 +102,7 @@ const job = {
     "describe",
     "plan",
     "revise",
+    "chat",
     "pictures",
     "export",
     "prepare",
@@ -129,6 +131,7 @@ export const JobEvent = S.Union([
     done: S.Finite,
     total: S.Finite,
   }),
+  S.TaggedStruct("Chat", { ...job, event: ChatEvent }),
   S.TaggedStruct("Described", { ...job, description: AssetDescription }),
   S.TaggedStruct("CutReady", {
     ...job,
@@ -320,6 +323,10 @@ export const desktopMethods = {
   setFootage: method([ProjectId, ids], Project),
   getDescriptions: method([ids], S.Array(AssetDescription)),
   describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"]), ids], S.String),
+  chat: method(
+    [ProjectId, S.NullOr(version), S.NonEmptyString.check(S.isMaxLength(4000)), Tool],
+    S.String,
+  ),
   planCut: method([ProjectId], S.String),
   reviseCut: method([ProjectId, version, S.NonEmptyString, Tool], S.String),
   retryPictures: method([ProjectId, version, Tool], S.String),

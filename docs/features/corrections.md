@@ -21,3 +21,11 @@ The user asks for a change in plain words ("a shorter beginning and calmer music
 ## Code
 
 `reviseCut` in [`packages/ai`](../../packages/ai/README.md), `editCut` and `diffCuts` in [`packages/core`](../../packages/core/README.md), where every rule is described. Screens: [8 and 9](../design/README.md).
+
+## Film chat · Built
+
+A film keeps completed turns with the project. Changing tools preserves the conversation. The editor receives the last twelve turns with shortened replies and can read the current cut. Answers and questions leave the version list alone. A question may offer up to four choices with moments to show.
+
+Each edit checks a whole list of changes. Shots can be added, moved, trimmed, replaced or removed. Titles, voice lines and the music brief can be replaced. Failed lists leave the draft as it was. A successful turn saves its edits together as one version. Cancellation discards the turn until the final atomic save starts.
+
+Subscribe to `onJobEvent` before calling `chat(projectId, version, request, tool)`. Use null for a new film. The job reports searches, reads, frame requests, staged edits, text and questions through `Chat` events. Only `CutReady` announces a saved version. Read `getProject` for the conversation and use `cancelJob` to stop a turn.
