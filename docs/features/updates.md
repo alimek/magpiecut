@@ -19,7 +19,7 @@ The app can open local footage without a separate installation of Node, Homebrew
 
 ## Limits
 
-Download progress, the ready notice and the installation guides are available to the interface through the desktop API. The in-window controls are still pending. A local update between two self-signed builds preserved a project and its description. The GitHub release and Gatekeeper checks on another Mac remain open in [issue 21](https://github.com/alimek/magpiecut/issues/21).
+Download progress, the ready notice and the installation guides are available to the interface through the desktop API. The in-window controls are [drawn](../design/README.md#screens) and still to be built. A local update between two self-signed builds preserved a project and its description. The GitHub release and Gatekeeper checks on another Mac remain open in [issue 21](https://github.com/alimek/magpiecut/issues/21).
 
 ## Code
 
