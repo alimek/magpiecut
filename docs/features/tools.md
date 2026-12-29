@@ -15,7 +15,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Interface to design
 
-Settings with a tool for each job, and the reasons a tool can't do its job, are [drawn](../design/README.md#screens) and still to be built.
+Still to be built from the [drawings](../design/README.md#screens): Settings with a tool for each job and the reasons a tool can't do it, a paused job with a choice of what comes next, and the notice about a skipped picture. Choosing another tool in a paused job starts it only when the button says so, such as “Continue with Codex”.
 
 Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 
