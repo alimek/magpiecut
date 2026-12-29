@@ -106,6 +106,12 @@ export const en: Messages = {
     picturesRole: "Generate pictures",
     noToolsInstalled: "No supported AI command-line tools were found on this Mac.",
   },
+  closeUnsaved: {
+    title: "Close without saving?",
+    message: "Your last changes to this film could not be saved.",
+    confirmLabel: "Close Anyway",
+    cancelLabel: "Keep Open",
+  },
   newFilm: {
     sidebarHeading: "Your films",
     newFilmButton: "New film",
@@ -293,10 +299,6 @@ export const en: Messages = {
       fasterPace: "Faster cuts",
       slowerPace: "Slower, calmer pacing",
     },
-    recordScriptInviteTitle: "Voice-over script is ready to record",
-    recordScriptInviteDescription:
-      "Choose a voice and record the lines to hear them on the timeline.",
-    recordScriptInviteAction: "Open Audio",
     recordScriptLaneInvite: "Voice-over script ready — click to pick a voice and record",
     tracks: {
       captions: "Captions",

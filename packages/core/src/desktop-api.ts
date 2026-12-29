@@ -284,6 +284,10 @@ export const desktopMethods = {
   exportCut: method([ProjectId, version, ExportOptions], S.String),
   showInFinder: method([S.String], S.Void),
   cancelJob: method([S.String], S.Void),
+  /** While true, closing the window or quitting first asks the page through `onCloseRequested`. */
+  setUnsaved: method([S.Boolean], S.Void),
+  /** True closes the window, or quits if the user was quitting. False keeps it open. */
+  answerClose: method([S.Boolean], S.Void),
   getAppVersion: method([], S.String),
   setMenuState: method(
     [S.Struct({ language: S.Literals(["en", "pl"]), canExport: S.Boolean })],
@@ -298,6 +302,7 @@ export type DesktopApi = {
     ...args: Methods[K]["args"]["Type"]
   ) => Promise<Methods[K]["reply"]["Type"]>;
 } & {
+  readonly onCloseRequested: (listener: () => void) => () => void;
   readonly onUpdateState: (listener: (event: UpdateState) => void) => () => void;
   readonly onToolsChanged: (listener: (tools: Tools) => void) => () => void;
   readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;

@@ -108,6 +108,12 @@ export const pl: Messages = {
     picturesRole: "Generowanie obrazów",
     noToolsInstalled: "Nie znaleziono obsługiwanych narzędzi AI na tym Macu.",
   },
+  closeUnsaved: {
+    title: "Zamknąć bez zapisania?",
+    message: "Ostatnich zmian w tym filmie nie udało się zapisać.",
+    confirmLabel: "Zamknij mimo to",
+    cancelLabel: "Nie zamykaj",
+  },
   newFilm: {
     sidebarHeading: "Twoje filmy",
     newFilmButton: "Nowy film",
@@ -294,9 +300,6 @@ export const pl: Messages = {
       fasterPace: "Szybsze cięcia",
       slowerPace: "Spokojniejsze tempo",
     },
-    recordScriptInviteTitle: "Tekst lektora jest gotowy do nagrania",
-    recordScriptInviteDescription: "Wybierz głos i nagraj kwestie, aby usłyszeć je na osi czasu.",
-    recordScriptInviteAction: "Otwórz Dźwięk",
     recordScriptLaneInvite: "Tekst lektora gotowy — kliknij, aby wybrać głos i nagrać",
     tracks: {
       captions: "Napisy",

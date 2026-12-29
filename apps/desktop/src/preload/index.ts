@@ -23,6 +23,7 @@ const subscribe =
   };
 contextBridge.exposeInMainWorld("magpie", {
   ...calls,
+  onCloseRequested: subscribe("magpie:close", Schema.Null),
   onJobEvent: subscribe("magpie:event", JobEvent),
   onMenuAction: subscribe("magpie:menu", MenuAction),
   onToolsChanged: subscribe("magpie:tools", Tools),

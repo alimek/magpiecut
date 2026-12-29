@@ -679,20 +679,6 @@ export function EditScreen({
             />
           ) : null}
 
-          {cutContents?.hasUnrecordedScript && leftTab !== "audio" ? (
-            <Banner
-              tone="neutral"
-              title={t.edit.recordScriptInviteTitle}
-              description={t.edit.recordScriptInviteDescription}
-              className="w-full max-w-3xl"
-              action={
-                <Button size="sm" variant="primary" onClick={() => setLeftTab("audio")}>
-                  {t.edit.recordScriptInviteAction}
-                </Button>
-              }
-            />
-          ) : null}
-
           {primaryVoiceProblem ? (
             <Banner
               tone="warning"
@@ -836,7 +822,7 @@ export function EditScreen({
           }
         }}
       >
-        {cutContents?.hasUnrecordedScript ? (
+        {cutContents?.hasUnrecordedScript && leftTab !== "audio" ? (
           <button
             type="button"
             onClick={() => setLeftTab("audio")}

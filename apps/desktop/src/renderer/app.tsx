@@ -87,6 +87,9 @@ interface ConnectedAppProps {
   readonly onLanguageChange: (language: Language) => void;
 }
 
+/** A running job can hold up a save. After this long the user decides. */
+const SAVE_BEFORE_CLOSE_MS = 5000;
+
 function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const t = useMemo(() => getMessages(language), [language]);
   const toaster = useMemo(() => createToastController(), []);
@@ -276,6 +279,36 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       }
     });
   }, [api, proj, edit, openExportDialog]);
+
+  // The window waits with closing while something typed isn't saved.
+  const { flushProjectUpdate } = proj;
+  useEffect(() => {
+    let asking = false;
+    const saveOrAsk = async () => {
+      const saved = await Promise.race([
+        flushProjectUpdate(),
+        new Promise<false>((resolve) => {
+          setTimeout(resolve, SAVE_BEFORE_CLOSE_MS, false);
+        }),
+      ]);
+      if (saved) {
+        return true;
+      }
+      const reply = await api.confirmAction({ ...t.closeUnsaved, destructive: true });
+      return reply._tag === "Ok" && reply.value;
+    };
+    return api.onCloseRequested(() => {
+      if (asking) {
+        return;
+      }
+      asking = true;
+      void saveOrAsk()
+        .then((close) => api.answerClose(close))
+        .finally(() => {
+          asking = false;
+        });
+    });
+  }, [api, t, flushProjectUpdate]);
 
   // Close export modal once Exported arrives
   const exportDialogOpen = exportOpen && !jobs.exportedResult;

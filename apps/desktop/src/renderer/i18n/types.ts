@@ -97,6 +97,12 @@ export interface Messages {
     readonly picturesRole: string;
     readonly noToolsInstalled: string;
   };
+  readonly closeUnsaved: {
+    readonly title: string;
+    readonly message: string;
+    readonly confirmLabel: string;
+    readonly cancelLabel: string;
+  };
   readonly newFilm: {
     readonly sidebarHeading: string;
     readonly newFilmButton: string;
@@ -262,9 +268,6 @@ export interface Messages {
     readonly thinkingLabel: string;
     readonly thinkingWithElapsed: (elapsed: string) => string;
     readonly suggestions: RevisionSuggestionTemplates;
-    readonly recordScriptInviteTitle: string;
-    readonly recordScriptInviteDescription: string;
-    readonly recordScriptInviteAction: string;
     readonly recordScriptLaneInvite: string;
     readonly tracks: {
       readonly captions: string;
