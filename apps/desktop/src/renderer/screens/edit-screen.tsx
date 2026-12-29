@@ -60,7 +60,7 @@ import {
   sortVoicesByQuality,
   translateVideoEdit,
 } from "../rules/edit-rules.ts";
-import type { CutVoiceProblem } from "../rules/edit-rules.ts";
+import type { CutVoiceProblem, VideoEdit } from "../rules/edit-rules.ts";
 import { clipWaveform } from "../rules/waveform.ts";
 
 export interface EditScreenProps {
@@ -84,7 +84,7 @@ export interface EditScreenProps {
   readonly busyReason: string | null;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
-  readonly onManualEdit: (edit: CutEdit) => void;
+  readonly onManualEdit: (edit: CutEdit) => Promise<boolean>;
   readonly onTimelineClipContextMenu: (clip: VideoClip, fps: number, onJump: () => void) => void;
   readonly onPrepareMedia: () => void;
   readonly onRecordVoiceOver: (
@@ -161,22 +161,20 @@ export function EditScreen({
   t,
 }: EditScreenProps) {
   const [leftTab, setLeftTab] = useState<LeftTab>("script");
-  const [playhead] = useState(() => createLiveValue(0));
+  const [playhead, setPlayhead] = useState(() => createLiveValue(0));
   const [isPlaying, setIsPlaying] = useState(false);
   // Sound in preview is on by default.
   const [isMuted, setIsMuted] = useState(false);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
-  const [voiceDrafts, setVoiceDrafts] = useState<Record<string, string>>(() => {
-    if (!cut) {
-      return {};
-    }
-    const lines = cut.voiceScript ?? cut.voice;
-    const drafts: Record<string, string> = {};
-    for (const line of lines) {
-      drafts[line.id] = line.text;
-    }
-    return drafts;
-  });
+  // The timeline lives for the whole project. Playback and voice drafts belong to one version.
+  const [voiceDrafts, setVoiceDrafts] = useState<Record<string, string>>({});
+  const [version, setVersion] = useState(cut?.id);
+  if (version !== cut?.id) {
+    setVersion(cut?.id);
+    setPlayhead(createLiveValue(0));
+    setIsPlaying(false);
+    setVoiceDrafts({});
+  }
   const previewRef = useRef<CutPreviewHandle | null>(null);
   const reviseElapsed = useElapsedSeconds(revising ? revisingStartedAt : null);
   const sortedVoices = useMemo(() => sortVoicesByQuality(voices), [voices]);
@@ -206,7 +204,7 @@ export function EditScreen({
       ) {
         return;
       }
-      if (event.code === "Space" && cut && preview) {
+      if (!event.defaultPrevented && event.code === "Space" && cut && preview) {
         event.preventDefault();
         previewRef.current?.toggle();
       }
@@ -324,18 +322,10 @@ export function EditScreen({
     return list;
   }, [cut, changedIds.clipIds, secondsPerFrame, soundLevels, totalFrames, voiceProblemIds]);
 
-  const handleClipsChange = useCallback(
-    (nextClips: Array<TimelineClip>) => {
-      if (!cut) {
-        return;
-      }
-      const nextVideoSpans = nextClips.flatMap((clip) =>
-        clip.track === "video" ? [{ id: clip.id, start: clip.start, end: clip.end }] : [],
-      );
-      const edit = translateVideoEdit(cut.video, nextVideoSpans, project.frameRate);
-      if (edit) {
-        onManualEdit(edit);
-      }
+  const handleVideoEdit = useCallback(
+    async (change: VideoEdit) => {
+      const edit = cut && translateVideoEdit(cut.video, change, project.frameRate);
+      return edit ? onManualEdit(edit) : false;
     },
     [cut, onManualEdit, project.frameRate],
   );
@@ -354,6 +344,14 @@ export function EditScreen({
         : t.edit.versionScenesAndShots(cut.scenes.length, cut.video.length);
 
     const notedChanges = changesByCutId.get(cut.id) ?? [];
+    // The conversation is a live region too. Manual versions store the operation tag.
+    const { instruction } = cut;
+    const prompt =
+      previousCut &&
+      !changesByCutId.has(cut.id) &&
+      (instruction === "Move" || instruction === "Trim" || instruction === "Remove")
+        ? t.edit.manualChanges[instruction]
+        : instruction;
     const bulletItems = notedChanges.map((text, idx) => ({
       id: `note-${idx}`,
       text,
@@ -377,7 +375,7 @@ export function EditScreen({
         }));
 
     return [
-      { id: `u-${cut.id}`, role: "user", text: cut.instruction },
+      { id: `u-${cut.id}`, role: "user", text: prompt },
       {
         id: `a-${cut.id}`,
         role: "assistant",
@@ -442,7 +440,7 @@ export function EditScreen({
     }
     const edit = buildExtendLastShotEdit(cut, primaryVoiceProblem.missingFrames + fps);
     if (edit) {
-      onManualEdit(edit);
+      void onManualEdit(edit);
     }
   };
 
@@ -451,10 +449,7 @@ export function EditScreen({
   const handleRerecordVoice = () => {
     const corrections: Array<{ readonly id: ClipId; readonly text: string }> = [];
     for (const line of voiceLines) {
-      const draft = voiceDrafts[line.id];
-      if (draft !== undefined) {
-        corrections.push({ id: line.id, text: draft });
-      }
+      corrections.push({ id: line.id, text: voiceDrafts[line.id] ?? line.text });
     }
     onRecordVoiceOver(activeVoiceId, corrections);
   };
@@ -877,7 +872,8 @@ export function EditScreen({
           ariaLabel={t.edit.timelineAriaLabel}
           tracks={tracks}
           clips={timelineClips}
-          onClipsChange={handleClipsChange}
+          sequence={{ track: "video", onEdit: handleVideoEdit, messages: t.edit.timeline }}
+          fitLabel={t.edit.fitTimeline}
           totalFrames={totalFrames}
           fps={fps}
           playhead={playhead}

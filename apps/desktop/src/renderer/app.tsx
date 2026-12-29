@@ -1,5 +1,6 @@
 import type {
   AssetId,
+  CutEdit,
   DescriptionQuality,
   DesktopApi,
   DesktopError,
@@ -561,6 +562,33 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api, t, tools.describe, busyReason, requestDescribe],
   );
 
+  const handleManualEdit = useCallback(
+    async (operation: CutEdit) => {
+      if (operation._tag === "Remove") {
+        const clip = edit.activeCut?.video.find((shot) => shot.id === operation.id);
+        if (!clip || !edit.activeCut) {
+          return false;
+        }
+        if (edit.activeCut.video.length === 1) {
+          showWarning(t.edit.lastShot);
+          return false;
+        }
+        const confirm = await api.confirmAction({
+          title: t.contextMenu.confirmRemoveTitle,
+          message: t.contextMenu.confirmRemoveMessage(clip.label),
+          confirmLabel: t.contextMenu.confirmRemoveAction,
+          cancelLabel: t.common.cancel,
+          destructive: true,
+        });
+        if (confirm._tag !== "Ok" || !confirm.value) {
+          return false;
+        }
+      }
+      return edit.applyManualEdit(operation);
+    },
+    [api, t, edit, showWarning],
+  );
+
   const handleTimelineClipContextMenu = useCallback(
     async (clip: VideoClip, fps: number, onJump: () => void) => {
       const reply = await api.showContextMenu([
@@ -579,33 +607,24 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       if (reply.value === "jump") {
         onJump();
       } else if (reply.value === "shorter") {
-        await edit.applyManualEdit({
+        await handleManualEdit({
           _tag: "Trim",
           id: clip.id,
           sourceInMs: clip.sourceInMs,
           durationFrames: Math.max(1, clip.durationFrames - fps),
         });
       } else if (reply.value === "longer") {
-        await edit.applyManualEdit({
+        await handleManualEdit({
           _tag: "Trim",
           id: clip.id,
           sourceInMs: clip.sourceInMs,
           durationFrames: clip.durationFrames + fps,
         });
       } else if (reply.value === "remove") {
-        const confirm = await api.confirmAction({
-          title: t.contextMenu.confirmRemoveTitle,
-          message: t.contextMenu.confirmRemoveMessage(clip.label),
-          confirmLabel: t.contextMenu.confirmRemoveAction,
-          cancelLabel: t.common.cancel,
-          destructive: true,
-        });
-        if (confirm._tag === "Ok" && confirm.value) {
-          await edit.applyManualEdit({ _tag: "Remove", id: clip.id });
-        }
+        await handleManualEdit({ _tag: "Remove", id: clip.id });
       }
     },
-    [api, t, edit],
+    [api, t, handleManualEdit],
   );
 
   const activeFps = proj.activeProject
@@ -705,7 +724,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         />
       ) : proj.activeProject ? (
         <EditScreen
-          key={edit.activeCut?.id ?? "empty"}
+          key={proj.activeProject.id}
           project={proj.activeProject}
           cut={edit.activeCut}
           previousCut={edit.previousCut}
@@ -737,7 +756,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               void jobs.startRevise(projectId, version, instruction);
             });
           }}
-          onManualEdit={(cutEdit) => void edit.applyManualEdit(cutEdit)}
+          onManualEdit={handleManualEdit}
           onTimelineClipContextMenu={(clip, fps, onJump) =>
             void handleTimelineClipContextMenu(clip, fps, onJump)
           }

@@ -131,76 +131,40 @@ export function buildExtendLastShotEdit(cut: Cut, extraFrames: number): CutEdit 
   };
 }
 
-export interface TimelineVideoSpan {
-  readonly id: string;
-  readonly start: number;
-  readonly end: number;
-}
+export type VideoEdit =
+  | { readonly action: "move"; readonly id: string; readonly index: number }
+  | { readonly action: "remove"; readonly id: string }
+  | { readonly action: "trim"; readonly id: string; readonly start: number; readonly end: number };
 
-/**
- * Translate a drag or edge-trim on the video track into a single `CutEdit`
- * (`Move` when order changed, `Trim` when duration/start changed).
- */
+/** Use the picked-up shot, even when either neighbour could explain the same swap. */
 export function translateVideoEdit(
   currentVideo: ReadonlyArray<VideoClip>,
-  nextSpans: ReadonlyArray<TimelineVideoSpan>,
+  edit: VideoEdit,
   frameRate: FrameRate,
 ): CutEdit | null {
-  const before = currentVideo.toSorted((a, b) => a.startFrame - b.startFrame);
-  const after = nextSpans.toSorted((a, b) => a.start - b.start);
-
-  if (before.length !== after.length) {
+  const clip = currentVideo.find((item) => item.id === edit.id);
+  if (!clip) {
     return null;
   }
-
-  for (let i = 0; i < before.length; i += 1) {
-    const b = before[i];
-    const a = after[i];
-    if (b && a && b.id !== a.id) {
-      let movedId: ClipId | null = null;
-      let targetIndex = -1;
-      let maxDist = 0;
-      for (let newIdx = 0; newIdx < after.length; newIdx += 1) {
-        const span = after[newIdx];
-        if (!span) {
-          continue;
-        }
-        const oldIdx = before.findIndex((clip) => clip.id === span.id);
-        const dist = Math.abs(newIdx - oldIdx);
-        if (dist > maxDist) {
-          maxDist = dist;
-          movedId = before[oldIdx]?.id ?? null;
-          targetIndex = newIdx;
-        }
+  switch (edit.action) {
+    case "move":
+      return { _tag: "Move", id: clip.id, index: edit.index };
+    case "remove":
+      return { _tag: "Remove", id: clip.id };
+    case "trim": {
+      const delta = edit.start - clip.startFrame;
+      const durationFrames = edit.end - edit.start;
+      if (delta === 0 && durationFrames === clip.durationFrames) {
+        return null;
       }
-      if (movedId !== null && targetIndex >= 0) {
-        return { _tag: "Move", id: movedId, index: targetIndex };
-      }
-    }
-  }
-
-  for (const clip of before) {
-    const span = after.find((item) => item.id === clip.id);
-    if (!span) {
-      continue;
-    }
-    const nextDuration = Math.max(1, Math.round(span.end - span.start));
-    const deltaStart = Math.round(span.start) - clip.startFrame;
-    if (nextDuration !== clip.durationFrames || deltaStart !== 0) {
-      const nextSourceInMs = Math.max(
-        0,
-        Math.round(clip.sourceInMs + framesToMs(deltaStart, frameRate)),
-      );
       return {
         _tag: "Trim",
         id: clip.id,
-        sourceInMs: nextSourceInMs,
-        durationFrames: nextDuration,
+        sourceInMs: Math.max(0, Math.round(clip.sourceInMs + framesToMs(delta, frameRate))),
+        durationFrames,
       };
     }
   }
-
-  return null;
 }
 
 /**

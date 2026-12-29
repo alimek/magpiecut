@@ -399,6 +399,20 @@ export const pl: Messages = {
       music: "Muzyka",
     },
     timelineAriaLabel: "Oś czasu filmu",
+    manualChanges: { Move: "Przenieś ujęcie", Trim: "Przytnij ujęcie", Remove: "Usuń ujęcie" },
+    fitTimeline: "Dopasuj",
+    lastShot: "Nie można usunąć ostatniego ujęcia. Film musi mieć co najmniej jedno ujęcie.",
+    timeline: {
+      instructions:
+        "Naciśnij spację lub Enter, przesuń ujęcie strzałkami w lewo i w prawo, a potem zatwierdź spacją lub klawiszem Enter. Escape anuluje. Shift ze strzałką zmienia koniec ujęcia. Backspace usuwa ujęcie.",
+      grab: (label, position, total) =>
+        `Wybrano ${label} do przeniesienia, pozycja ${position} z ${total}.`,
+      position: (label, position, total) => `${label}, pozycja ${position} z ${total}.`,
+      moved: (label, position, total) => `Przeniesiono ${label} na pozycję ${position} z ${total}.`,
+      canceled: (label) => `Anulowano zmianę ujęcia ${label}.`,
+      removed: (label) => `Usunięto ${label}.`,
+      trimmed: (label, duration) => `Zmieniono długość ujęcia ${label} na ${duration}.`,
+    },
     zoomIn: "Przybliż oś czasu",
     zoomOut: "Oddal oś czasu",
     playheadLabel: "Pozycja głowicy",
