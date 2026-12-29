@@ -1,5 +1,6 @@
 import type {
   AssetId,
+  Cut,
   CutEdit,
   ClipId,
   DescriptionQuality,
@@ -177,14 +178,23 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     t,
   });
 
+  const { appendCutToProject } = proj;
+  const showCut = useCallback(
+    (projectId: ProjectId, cut: Cut, from: Cut) => {
+      appendCutToProject(projectId, cut);
+      setVoiceDrafts((prev) => carryDrafts(prev, from.id, cut));
+    },
+    [appendCutToProject],
+  );
+  const showEditTab = useCallback((tab: LeftTab) => {
+    setEditTab(tab);
+    setLimitsShownFrom(null);
+  }, []);
   const edit = useEditSession({
     api,
     activeProject: proj.activeProject,
     voiceLanguage: proj.brief.voiceLanguage,
-    onCutCreated: (projectId, cut, from) => {
-      proj.appendCutToProject(projectId, cut);
-      setVoiceDrafts((prev) => carryDrafts(prev, from.id, cut));
-    },
+    onCutCreated: showCut,
     onError: showError,
   });
 
@@ -863,10 +873,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           assets={proj.selectedAssets}
           changesByCutId={jobs.changesByCutId}
           leftTab={editTab}
-          onLeftTabChange={(tab) => {
-            setEditTab(tab);
-            setLimitsShownFrom(null);
-          }}
+          onLeftTabChange={showEditTab}
           narration={narration}
           limitsShownFrom={limitsShownFrom}
           voices={edit.voices}

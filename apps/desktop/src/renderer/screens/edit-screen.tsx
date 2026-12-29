@@ -159,6 +159,16 @@ export function EditScreen({
     [cut, limitsShownFrom],
   );
 
+  const selectClip = useCallback(
+    (id: string | null) => {
+      setSelectedClipId(id);
+      if (id && voiceProblemIds.has(id)) {
+        onLeftTabChange("audio");
+      }
+    },
+    [onLeftTabChange, voiceProblemIds],
+  );
+
   if (!cut) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-canvas p-8 text-center">
@@ -311,12 +321,7 @@ export function EditScreen({
         limitingLineIds={limitingLineIds}
         selectedClipId={selectedClipId}
         inviteToRecord={Boolean(cutContents?.hasUnrecordedScript) && leftTab !== "audio"}
-        onSelectClip={(id) => {
-          setSelectedClipId(id);
-          if (id && voiceProblemIds.has(id)) {
-            onLeftTabChange("audio");
-          }
-        }}
+        onSelectClip={selectClip}
         onSeek={seekToFrame}
         onManualEdit={onManualEdit}
         onClipContextMenu={onTimelineClipContextMenu}

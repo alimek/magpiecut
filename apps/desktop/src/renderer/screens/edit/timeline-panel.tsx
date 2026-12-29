@@ -167,6 +167,12 @@ export function TimelinePanel({
     [cut, onManualEdit, project.frameRate],
   );
 
+  // The timeline draws its clips again only when one of these changes, not when a word is typed.
+  const sequence = useMemo(
+    () => ({ track: "video", onEdit: handleVideoEdit, messages: t.edit.timeline }),
+    [handleVideoEdit, t],
+  );
+
   return (
     <div
       className="shrink-0 border-t border-border-subtle"
@@ -195,7 +201,7 @@ export function TimelinePanel({
         ariaLabel={t.edit.timelineAriaLabel}
         tracks={tracks}
         clips={timelineClips}
-        sequence={{ track: "video", onEdit: handleVideoEdit, messages: t.edit.timeline }}
+        sequence={sequence}
         fitLabel={t.edit.fitTimeline}
         totalFrames={totalFrames}
         fps={fps}
