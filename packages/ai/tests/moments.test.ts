@@ -24,6 +24,15 @@ describe("looking through a video", () => {
     ]);
   });
 
+  it("keeps all samples and covers the tail when a model fits only two sheets", () => {
+    expect(videoParts(21_100, "high", 4096)).toEqual([
+      { startMs: 0, lengthMs: 10_000, intervalMs: 1000 },
+      { startMs: 10_000, lengthMs: 10_000, intervalMs: 1000 },
+      { startMs: 20_000, lengthMs: 1100, intervalMs: 1000 },
+    ]);
+    expect(videoParts(60_000, "quick", 4096)).toHaveLength(1);
+  });
+
   it("Quick looks less often throughout the video", () => {
     expect(videoParts(70_000, "quick")).toEqual([
       { startMs: 0, lengthMs: 60_000, intervalMs: 5000 },

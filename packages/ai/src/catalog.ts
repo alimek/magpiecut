@@ -220,6 +220,7 @@ export function toolOptions(
       id,
       name,
       copies,
+      ...(found?.models && (role === "plan" || role === "describe") && { models: found.models }),
       command: known.command,
       installUrl: known.installUrl,
       verified: !known.unverified,

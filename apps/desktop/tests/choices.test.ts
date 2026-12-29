@@ -158,6 +158,16 @@ describe("permission to use a tool", () => {
     expect(tools.jobs.every((job) => job.selected === null)).toBe(true);
   });
 
+  it("blocks an expired session even if discovery still reports it as signed in", () => {
+    const claude = { ...available, id: "claude" as const };
+    const failed = new Map([["plan", { tool: "claude", reason: "signedOut" }]] as const);
+    const tools = assignments([claude, codex], {}, failed);
+    expect(tools.plan).toBeNull();
+    expect(tools.jobs.find((job) => job.role === "plan")?.options).toContainEqual(
+      expect.objectContaining({ id: "claude", blocked: "signedOut", account: "signedOut" }),
+    );
+  });
+
   it("stays with the tool that failed, and never moves its job to another one", () => {
     const failed = new Map([["describe", { tool: "codex", reason: "failed" }]] as const);
     expect(assignments([codex, google], {}, failed).describe?.tool).toBe("codex");
@@ -172,4 +182,44 @@ describe("permission to use a tool", () => {
       expect.objectContaining({ id: "antigravity", blocked: null }),
     );
   });
+});
+
+it("keeps model choices separate for describing and editing", () => {
+  const tool = {
+    id: "codex",
+    name: "Codex",
+    version: "1",
+    account: "signedIn",
+    cost: { _tag: "Subscription" },
+    blocked: null,
+    canLookAtPictures: true,
+    canAnswerAsJson: true,
+    canMakePictures: false,
+    models: ["small", "large"],
+  } as const;
+  const choices = assignments([tool], {
+    describeModel: { tool: "codex", model: "small" },
+    planModel: { tool: "codex", model: "large" },
+  });
+  expect(choices.describe?.model).toBe("small");
+  expect(choices.plan?.model).toBe("large");
+});
+it("binds a remote model permission to the exact server and job", () => {
+  const own = {
+    server: { address: "https://example.org/v1", api: "openai", contextTokens: 4096 },
+    models: [],
+    checked: [],
+  } as const;
+  const consents = [{ tool: "own", role: "describe", destination: own.server.address }] as const;
+  expect(hasConsent({ own, consents }, { role: "describe", tool: "own" })).toBe(true);
+  expect(hasConsent({ own, consents }, { role: "chat", tool: "own" })).toBe(false);
+  expect(
+    hasConsent(
+      {
+        own: { ...own, server: { ...own.server, address: "https://example.org/other" } },
+        consents,
+      },
+      { role: "describe", tool: "own" },
+    ),
+  ).toBe(false);
 });

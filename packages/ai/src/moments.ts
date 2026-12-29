@@ -9,11 +9,14 @@ export type VideoPart = {
 export function videoParts(
   durationMs: number,
   quality: DescriptionQuality,
+  contextTokens?: number,
 ): ReadonlyArray<VideoPart> {
   if (durationMs <= 0) {
     return [];
   }
-  const size = 60_000;
+  // Reserve room for the schema, time labels and answer. Ten seconds fit on two sheets
+  // even with two extra tiles for each of the ten strongest changes. Quick needs one per minute.
+  const size = contextTokens && contextTokens < 8192 && quality !== "quick" ? 10_000 : 60_000;
   // A container can run a few milliseconds past the last frame. Avoid a whole extra request.
   const length = Math.max(1, Math.ceil((durationMs - 999) / size));
   return Array.from({ length }, (_, index) => ({

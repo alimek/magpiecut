@@ -11,6 +11,10 @@ Videos also get a list of moments. Each has a start, an end, a description and a
 - The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go a minute at a time. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
 - MagpieCut moves estimated boundaries to the closest detected picture change or phrase edge within half a second. Times are stored in milliseconds from the start of the video.
 
+## Your own model · Built
+
+A [configured model](tools.md) must pass the picture check before it can describe footage. The app sends one item at a time and uses shorter parts for detailed video descriptions with a small context. It sends the same labelled sheets and keeps the sampling rate.
+
 ## What stays on this Mac
 
 Apple's Sound Analysis identifies sounds such as laughter, applause and music. Speech recognition runs on device. The description language only sets the language of the visual notes.

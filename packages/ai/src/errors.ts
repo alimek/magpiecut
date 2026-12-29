@@ -38,7 +38,11 @@ export class CutNotPlanned extends Schema.TaggedError<CutNotPlanned>()("CutNotPl
 
 /** Capacity and an HTTP 429 on their own do not prove that the account is exhausted. */
 export function toolFailureReason(message: string) {
-  if (/not (?:logged|signed) in|authentication required|please (?:log|sign) in/iu.test(message)) {
+  if (
+    /not (?:logged|signed) in|authentication required|please (?:log|sign) in|OAuth session expired|this login reached its time limit and cannot be renewed/iu.test(
+      message,
+    )
+  ) {
     return "signedOut" as const;
   }
   if (

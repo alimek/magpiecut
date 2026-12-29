@@ -7,7 +7,10 @@ export type ToolJob = NonNullable<Tools["jobs"]>[number];
 
 const isEditingTool = (option: ToolOption): option is ToolOption & { id: Tool } =>
   option.verified &&
-  (option.id === "claude" || option.id === "codex" || option.id === "antigravity");
+  (option.id === "own" ||
+    option.id === "claude" ||
+    option.id === "codex" ||
+    option.id === "antigravity");
 
 /** A tool can sign out between showing the editor and asking for consent. */
 export function blockedCorrection(job: ToolJob | undefined, requested: Tool | null) {
@@ -60,7 +63,8 @@ export function isToolOptionSelectable(option: ToolOption): boolean {
   return (
     option.verified &&
     !option.blocked &&
-    ((option.account === "signedIn" && option.cost._tag === "Subscription") ||
+    (option.id === "own" ||
+      (option.account === "signedIn" && option.cost._tag === "Subscription") ||
       (option.account === "local" && option.cost._tag === "Free"))
   );
 }
@@ -347,9 +351,10 @@ export function buildPausedJobModel(
 
   const options: ReadonlyArray<PausedToolChoice> = verifiedOptions.map((option) => {
     const isFailedTool = option.id === failedToolId;
-    const selectable = isToolOptionSelectable(option);
+    const selectable =
+      isToolOptionSelectable(option) && !(isFailedTool && failureReason === "signedOut");
     const reason: PausedOptionReason =
-      option.cost._tag === "PerUse"
+      option.id !== "own" && option.cost._tag === "PerUse"
         ? "perUse"
         : (option.blocked ?? (isFailedTool ? failureReason : null));
     const guideToolId = reason === "missing" || reason === "incompatible" ? option.id : undefined;

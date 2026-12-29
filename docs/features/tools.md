@@ -1,6 +1,6 @@
 # AI tools
 
-The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures, speech, music, effects and video each have their own choice. Checking a tool never generates content. Account and model checks can use the network.
+The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures, speech, music, effects and video each have their own choice. Automatic discovery never generates content. Account and model checks can use the network.
 
 ## Rules
 
@@ -45,10 +45,23 @@ Before export show `use.allows`, required credits and affected lines and graphic
 
 ## Limits
 
-Only Claude Code, Codex and Antigravity are enabled for descriptions and planning. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Cloud speech, music, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
+The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Cloud speech, music, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
 
 ## Film chat · Built
 
-Chat uses the planning tool. Its first turn asks separately for each destination because a chat can send the conversation, film settings, edits, selected descriptions and small frame copies. The app runs one private MCP server per turn. Its six operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
+Chat uses the planning tool. Its first turn asks separately for each destination because a chat can send the conversation, film settings, edits, selected descriptions and small frame copies. For a command-line tool the app runs one private MCP server per turn. Its six operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
 
 Claude Code runs in restricted mode with an explicit tool list. Codex and Antigravity run in temporary homes linked to the CLI sign-in only. Codex also disables shell, browser, image generation, plugins and subagents. Its tool dispatcher can still list built-ins such as patching. The permission profile blocks writes and limits reads to the empty workspace. Antigravity loads the six tools eagerly from the temporary workspace.
+
+If a CLI replaces the linked sign-in file during a refresh, the app moves the update back atomically with owner-only permissions after the process stops, including after cancellation. A concurrent change to the original takes precedence. An expired session reported by a turn counts as signed out even when the CLI still reports an active login. Returning to the window allows another try.
+
+## Your own model · Built
+
+The desktop API accepts one OpenAI Chat Completions or Anthropic Messages server. Setup screens come separately. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.
+
+Other destinations are named before the model list or compatibility checks and again on first use for each job. Only loopback and private numeric LAN addresses may use HTTP. There are no redirects. A replacement server clears the old permissions and turns off jobs assigned to it. Automatic selection never picks an API server.
+
+- `configureModelServer` saves the address, protocol and context size. Asking for a key opens a native password prompt. Electron safeStorage encrypts the key and macOS Keychain holds the encrypted value. The window sees only `hasKey`. Pass null to disconnect.
+- `listModels` asks the server for names. `checkModel` accepts a listed or typed name and tries a sample picture and a tool call. Results are saved per model, and a model that failed a test can be checked again. `getModelServer` returns the setup and results without contacting the server.
+- `chooseModel` selects from the models in each tool option for descriptions or planning, which also leads chat. Passing null as the model restores the suggested choice. A model needs pictures to describe and tools to edit. A text-only editor can still read descriptions.
+- The app runs the same six tools itself for API chats. The server sees only their definitions and the results it requests. The app streams replies and stops after five minutes without data. For small contexts it shortens the history and tool results, keeps calls with their answers and reserves space for the reply. The size estimate depends on the model’s tokenizer.

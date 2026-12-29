@@ -89,16 +89,19 @@ export const en: Messages = {
   },
   tools: {
     names: {
+      own: "Your model",
       claude: "Claude",
       codex: "Codex",
       antigravity: "Antigravity",
     },
     fullNames: {
+      own: "Your model",
       claude: "Claude Code",
       codex: "Codex",
       antigravity: "Antigravity",
     },
     guideDescriptions: {
+      own: "Your model",
       claude: "Describes footage and plans cuts",
       codex: "Describes footage, plans cuts and generates pictures",
       antigravity: "Describes footage, plans cuts and generates pictures",
