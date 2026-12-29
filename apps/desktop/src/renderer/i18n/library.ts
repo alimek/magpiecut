@@ -76,7 +76,8 @@ export const libraryEn = {
   untouched: "The original stays untouched.",
   moments: "What happens",
   use: "Use in a film",
-  unplayable: "Video unavailable on this Mac.",
+  unplayable: "This video can’t be played on this Mac.",
+  inCloud: "This video is in iCloud, so you only see its preview here.",
 };
 export const libraryPl: typeof libraryEn = {
   title: "Z czego AI może korzystać w Twoich filmach?",
@@ -154,4 +155,5 @@ export const libraryPl: typeof libraryEn = {
   moments: "Co się dzieje",
   use: "Użyj w filmie",
   unplayable: "Tego wideo nie da się odtworzyć na tym Macu.",
+  inCloud: "To wideo jest w iCloud, więc tutaj widać tylko podgląd.",
 };
