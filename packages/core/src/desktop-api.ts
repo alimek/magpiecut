@@ -1,3 +1,4 @@
+import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
 import { Brief, ClipId, Cut, Project, ProjectId } from "./cut.ts";
 import {
@@ -16,9 +17,10 @@ const DescriptionQuality = S.Literals(["automatic", "high"]);
 export type DescriptionQuality = typeof DescriptionQuality.Type;
 const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
 export type ExportFormat = typeof ExportFormat.Type;
-const Tool = S.Literals(["codex", "claude", "antigravity"]);
+export const ToolRole = S.Literals(["describe", "plan", "pictures"]);
+export const Tool = S.Literals(["codex", "claude", "antigravity"]);
 const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
-const Tools = S.Struct({
+export const Tools = S.Struct({
   installed: S.Array(
     S.Struct({
       id: Tool,
@@ -35,6 +37,13 @@ export type Tools = typeof Tools.Type;
 
 export const DesktopError = S.Literals([
   "InvalidRequest",
+  "InvalidEdit",
+  "InvalidVideo",
+  "VoiceMissing",
+  "NothingSpoken",
+  "VoiceLineRejected",
+  "NoVoiceScript",
+  "MusicUnusable",
   "Busy",
   "StorageFailed",
   "DamagedFile",
@@ -59,7 +68,10 @@ export const DesktopError = S.Literals([
   "Unexpected",
 ]);
 export type DesktopError = typeof DesktopError.Type;
-const job = { jobId: S.String, kind: S.Literals(["describe", "plan", "revise", "export"]) };
+const job = {
+  jobId: S.String,
+  kind: S.Literals(["describe", "plan", "revise", "export", "prepare", "voice", "music"]),
+};
 export type JobId = string;
 export const JobEvent = S.Union([
   S.TaggedStruct("Progress", {
@@ -67,6 +79,9 @@ export const JobEvent = S.Union([
     stage: S.Literals([
       "describing",
       "planning",
+      "downloading",
+      "recording",
+      "music",
       "copying",
       "browser",
       "preparing",
@@ -79,11 +94,39 @@ export const JobEvent = S.Union([
     total: S.Finite,
   }),
   S.TaggedStruct("Described", { ...job, description: AssetDescription }),
-  S.TaggedStruct("CutReady", { ...job, cut: Cut, changes: S.Array(S.String) }),
+  S.TaggedStruct("CutReady", {
+    ...job,
+    cut: Cut,
+    changes: S.Array(S.String),
+    voiceProblems: S.Array(
+      S.Struct({
+        _tag: S.Literals(["VoiceLineCutOff", "VoiceLineLeftOut"]),
+        lineId: ClipId,
+        missingFrames: S.Int,
+      }),
+    ),
+  }),
   S.TaggedStruct("Exported", { ...job, folderId: S.String, files: S.Array(S.String) }),
   S.TaggedStruct("Completed", job),
   S.TaggedStruct("Cancelled", job),
-  S.TaggedStruct("Failed", { ...job, error: DesktopError }),
+  S.TaggedStruct("Failed", {
+    ...job,
+    error: DesktopError,
+    tool: S.optionalKey(Tool),
+    lineId: S.optionalKey(ClipId),
+    reason: S.optionalKey(
+      S.Literals([
+        "empty",
+        "nothingSpoken",
+        "unknown",
+        "missing",
+        "tooShort",
+        "unreadable",
+        "unsupportedType",
+      ]),
+    ),
+    assetIds: S.optionalKey(S.Array(AssetId)),
+  }),
 ]);
 export type JobEvent = typeof JobEvent.Type;
 
@@ -95,6 +138,7 @@ export type FootageItem = typeof FootageItem.Type;
 const urls = S.Record(S.String, S.String);
 /** Player input. Paths are opaque keys, and Live Photo parts get separate playback IDs. */
 const Preview = S.Struct({
+  missingAssetIds: S.Array(AssetId),
   aspectRatio: Brief.fields.aspectRatio,
   cut: Cut,
   frameRate: FrameRate,
@@ -116,11 +160,40 @@ const method = <const A extends ReadonlyArray<S.Constraint>, B extends S.Constra
   ]),
 });
 
+export const ExportOptions = S.Struct({
+  formats: S.NonEmptyArray(ExportFormat),
+  resolution: S.Literals(["1080p", "2160p"]),
+  codec: S.Literals(["h264", "h265"]),
+});
+export type ExportOptions = typeof ExportOptions.Type;
 /** Subscribe before starting work. Every job ends with Completed, Cancelled or Failed.
  * Before first use explain that Codex and Antigravity keep generated pictures and
  * Antigravity keeps conversations. Only request Photos access after a user action.
  */
 export const desktopMethods = {
+  chooseTool: method([ToolRole, Tool], Tools),
+  editCut: method([ProjectId, version, CutEdit], Cut),
+  prepareMedia: method([ProjectId, version], S.String),
+  listVoices: method(
+    [S.String],
+    S.Struct({
+      onlyBasic: S.Boolean,
+      voices: S.Array(
+        S.Struct({
+          id: S.String,
+          name: S.String,
+          language: S.String,
+          quality: S.Literals(["standard", "enhanced", "premium"]),
+        }),
+      ),
+    }),
+  ),
+  recordVoiceOver: method(
+    [ProjectId, version, S.String, S.Array(S.Struct({ id: ClipId, text: S.String }))],
+    S.String,
+  ),
+  pickMusic: method([ProjectId, version], S.NullOr(S.String)),
+  getRecordingUrl: method([ProjectId, version, ClipId], S.String),
   getTools: method([], Tools),
   photosAccess: method([], PhotosAccess),
   requestPhotosAccess: method([], PhotosAccess),
@@ -141,7 +214,7 @@ export const desktopMethods = {
     [ProjectId, version],
     S.Struct({ cloudItems: S.Int, usedItems: S.Int, truncatedVoiceIds: S.Array(ClipId) }),
   ),
-  exportCut: method([ProjectId, version, S.NonEmptyArray(ExportFormat)], S.String),
+  exportCut: method([ProjectId, version, ExportOptions], S.String),
   showInFinder: method([S.String], S.Void),
   cancelJob: method([S.String], S.Void),
 };
