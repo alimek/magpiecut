@@ -214,7 +214,7 @@ const SourceFiles = memo(function SourceFiles({
         {assets.length > 0 ? (
           <ScrollArea
             ariaLabel={t.newFilm.chosenFilesListLabel}
-            className="h-60 rounded-md border border-border-subtle bg-panel px-1 py-1"
+            className={`rounded-md border border-border-subtle bg-panel px-1 py-1 ${assets.length > 4 ? "h-60" : ""}`}
           >
             <LazyGrid
               items={assets}
