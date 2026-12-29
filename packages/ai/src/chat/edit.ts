@@ -9,17 +9,78 @@ import {
   layVoice,
   msToFrames,
   musicOf,
+  sourceSpanMs,
 } from "@magpiecut/core";
-import type { Cut, CutEdit, FilmChange, VoiceLine } from "@magpiecut/core";
+import type {
+  AssetDescription,
+  AssetId,
+  Cut,
+  CutEdit,
+  FilmChange,
+  VoiceLine,
+} from "@magpiecut/core";
 import { Result } from "effect";
 import { explainCutProblems } from "../draft.ts";
 import type { DraftContext } from "../draft.ts";
 
-export function filmView(cut: Cut | undefined, context: DraftContext) {
+// Keep only framing and timing information for placed footage. The notes themselves
+// (including transcripts and long scene lists) belong to individual tool calls.
+export function editNote(note: AssetDescription) {
+  return {
+    subject: note.subject,
+    readableText: note.readableText,
+    framesPerSecond: note.framesPerSecond,
+    speech: note.moments.flatMap(({ kind, startMs, endMs }) =>
+      kind === "speech" ? [{ startMs, endMs }] : [],
+    ),
+  };
+}
+export type EditContext = Omit<DraftContext, "descriptions"> & {
+  descriptions: ReadonlyMap<AssetId, ReturnType<typeof editNote>>;
+};
+
+export function trimmedIds(previous: Cut, cut: Cut, context: EditContext) {
+  const before = new Map(previous.video.map((shot) => [shot.id, shot]));
+  const changed = cut.video.filter((shot) => {
+    const old = before.get(shot.id);
+    return (
+      old &&
+      !context.descriptions.has(shot.assetId) &&
+      (old.sourceInMs !== shot.sourceInMs || old.durationFrames !== shot.durationFrames)
+    );
+  });
+  return [...new Set(changed.map((shot) => shot.assetId))];
+}
+
+// Speech boundaries are estimates. Flag audible fragments for the editor to review.
+export function splitSpeech(cut: Cut, { descriptions, frameRate }: EditContext) {
+  const warnings = [];
+  for (const [index, shot] of cut.video.entries()) {
+    if (shot.sound?.muted || shot.livePart === "photo") {
+      continue;
+    }
+    const start = shot.sourceInMs;
+    const end = start + sourceSpanMs(shot, frameRate);
+    for (const { startMs, endMs } of descriptions.get(shot.assetId)?.speech ?? []) {
+      if ((startMs < start && start < endMs) || (startMs < end && end < endMs)) {
+        warnings.push({ index, startMs, endMs });
+        if (warnings.length === 8) {
+          return warnings;
+        }
+      }
+    }
+  }
+  return warnings;
+}
+
+export function filmView(
+  cut: Cut | undefined,
+  context: EditContext,
+  refs: ReadonlyMap<AssetId, string>,
+) {
   if (!cut) {
     return { shots: [] };
   }
-  const refs = new Map([...context.footage].map(([ref, asset]) => [asset.id, ref]));
   const ms = (frames: number) => Math.round(framesToMs(frames, context.frameRate));
   return {
     durationMs: ms(filmLengthFrames(cut)),
@@ -31,6 +92,7 @@ export function filmView(cut: Cut | undefined, context: DraftContext) {
       index,
       item: (refs.get(shot.assetId) ?? "missing") + (shot.livePart === "video" ? "-video" : ""),
       label: shot.label,
+      availability: context.footage.get(refs.get(shot.assetId) ?? "")?.availability ?? "missing",
       framing: shot.framing,
       framesPerSecond: context.descriptions.get(shot.assetId)?.framesPerSecond,
       speedPercent: shot.speedPercent ?? null,
@@ -72,7 +134,7 @@ export function filmView(cut: Cut | undefined, context: DraftContext) {
 
 /** Intermediate versions exist only inside this call. Discard them all on the first invalid change. */
 export function applyChanges(
-  context: DraftContext,
+  context: EditContext,
   current: Cut | undefined,
   changes: ReadonlyArray<FilmChange>,
   batch: number,
@@ -98,6 +160,9 @@ export function applyChanges(
     music: [],
   };
   for (const [step, change] of changes.entries()) {
+    if (change._tag === "film") {
+      continue;
+    }
     const key = `v${version}-chat-${batch}-${step}`;
     const length = filmLengthFrames(cut);
     if (change._tag === "music") {

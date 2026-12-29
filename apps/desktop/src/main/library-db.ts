@@ -19,6 +19,7 @@ import type {
   LibraryPage,
   LibraryQuery,
   AssetId,
+  Project,
 } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
@@ -144,6 +145,50 @@ const fold = (text: string) =>
 const activeSource =
   "SELECT item FROM members JOIN sources ON sources.id=members.source WHERE members.source=? AND NOT unavailable";
 
+function matches(query: LibraryQuery, selection?: ReadonlyArray<AssetId>) {
+  const where: Array<string> = [];
+  const args: Array<string | number> = [];
+  function filter(sql: string, value: string | number | undefined) {
+    if (value !== undefined) {
+      where.push(sql);
+      args.push(value);
+    }
+  }
+  const tokens = fold(query.text ?? "").match(/[\p{L}\p{N}]+/gu);
+  if (query.text?.trim() && !tokens) {
+    where.push("0");
+  }
+  if (tokens) {
+    filter("words MATCH ?", tokens.map((word) => `"${word}"*`).join(" AND "));
+  }
+  filter("m.kind=?", query.kind);
+  filter("m.quality=?", query.quality);
+  const firstItemFilter = where.length;
+  if (selection) {
+    filter("i.id IN (SELECT value FROM json_each(?))", JSON.stringify(selection));
+  }
+  filter(`i.id IN (${activeSource})`, query.sourceId);
+  filter("i.mediaKind=?", query.mediaKind);
+  filter("i.captured>=?", query.from);
+  filter("i.captured<?", query.until);
+  filter("i.duration>=?", query.minDurationMs);
+  filter("i.duration<=?", query.maxDurationMs);
+  filter("i.latitude>=?", query.place?.south);
+  filter("i.latitude<=?", query.place?.north);
+  filter("i.longitude>=?", query.place?.west);
+  filter("i.longitude<=?", query.place?.east);
+  // Evaluate restrictive metadata once per item, not once for every matching word occurrence.
+  if (where.length > firstItemFilter) {
+    const conditions = where.splice(firstItemFilter);
+    where.push(`m.item IN (SELECT id FROM items i WHERE ${conditions.join(" AND ")})`);
+  }
+
+  const sql = `FROM ${tokens ? "words CROSS JOIN moments m ON words.rowid=m.id" : "moments m"}
+      JOIN ${selection || query.sourceId !== undefined ? "items" : "active"} i ON i.id=m.item
+      ${where.length ? "WHERE " + where.join(" AND ") : ""}`;
+  return { sql, args };
+}
+
 function libraryDatabase(db: DatabaseSync) {
   // FTS5 writes to shadow tables. Even a subsequent unrelated UPDATE can return their
   // last row ID from run(), outside the range Node can safely represent as a number.
@@ -223,6 +268,7 @@ function libraryDatabase(db: DatabaseSync) {
     );
   }
   const link = prepareWrite("INSERT OR IGNORE INTO members VALUES(?,?)");
+  const hasItem = db.prepare("SELECT 1 FROM items WHERE id=?");
   const findItem = db.prepare("SELECT asset,stamp FROM items WHERE id=?");
   function stored(id: AssetId) {
     const row = findItem.get(id);
@@ -265,86 +311,97 @@ function libraryDatabase(db: DatabaseSync) {
       forgetApprovals.run();
     });
   }
-  function matches(query: LibraryQuery) {
-    const where: Array<string> = [];
-    const args: Array<string | number> = [];
-    function filter(sql: string, value: string | number | undefined) {
-      if (value !== undefined) {
-        where.push(sql);
-        args.push(value);
-      }
-    }
-    const tokens = fold(query.text ?? "").match(/[\p{L}\p{N}]+/gu);
-    if (query.text?.trim() && !tokens) {
-      return [];
-    }
-    if (tokens) {
-      filter("words MATCH ?", tokens.map((word) => `"${word}"*`).join(" AND "));
-    }
-    filter("m.kind=?", query.kind);
-    filter("m.quality=?", query.quality);
-    const firstItemFilter = where.length;
-    filter(`i.id IN (${activeSource})`, query.sourceId);
-    filter("i.mediaKind=?", query.mediaKind);
-    filter("i.captured>=?", query.from);
-    filter("i.captured<?", query.until);
-    filter("i.duration>=?", query.minDurationMs);
-    filter("i.duration<=?", query.maxDurationMs);
-    filter("i.latitude>=?", query.place?.south);
-    filter("i.latitude<=?", query.place?.north);
-    filter("i.longitude>=?", query.place?.west);
-    filter("i.longitude<=?", query.place?.east);
-    // Evaluate restrictive metadata once per item, not once for every matching word occurrence.
-    if (where.length > firstItemFilter) {
-      const conditions = where.splice(firstItemFilter);
-      where.push(`m.item IN (SELECT id FROM items i WHERE ${conditions.join(" AND ")})`);
-    }
-
-    const sql = `SELECT m.item,m.startMs,coalesce(m.endMs,i.duration) AS endMs,m.kind,m.quality,m.summary
-      FROM ${tokens ? "words CROSS JOIN moments m ON words.rowid=m.id" : "moments m"}
-      JOIN active i ON i.id=m.item
-      ${where.length ? "WHERE " + where.join(" AND ") : ""} LIMIT ? OFFSET ?`;
-    return db.prepare(sql).iterate(...args, query.limit ?? 50, query.offset ?? 0);
-  }
+  const fields =
+    "m.item,m.startMs,coalesce(m.endMs,i.duration) AS endMs,m.kind,m.quality,m.summary";
   function search(query: LibraryQuery): Array<LibraryHit> {
-    return Array.from(matches(query), (row) => decodeHit(row));
+    const { sql, args } = matches(query);
+    return db
+      .prepare(`SELECT ${fields} ${sql} LIMIT ? OFFSET ?`)
+      .all(...args, query.limit ?? 50, query.offset ?? 0)
+      .map((row) => decodeHit(row));
   }
-  // The chat driver pages after matching references against a film. Yield while collecting a
-  // broad query so the main process can keep responding, and close the cursor on interruption.
-  const searchFilm = (text: string) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const rows = yield* Effect.acquireRelease(
-          database(() => matches({ text, limit: -1 })[Symbol.iterator]()),
-          (iterator) =>
-            Effect.sync(() => {
-              iterator.return?.();
-            }),
-        );
-        const hits: Array<LibraryHit> = [];
-        for (;;) {
-          const ended = yield* database(() => {
-            for (let i = 0; i < 500; i++) {
-              const row = rows.next();
-              if (row.done) {
-                return true;
-              }
-              hits.push(decodeHit(row.value));
-            }
-            return false;
-          });
-          if (ended) {
-            return hits;
-          }
-          yield* Effect.yieldNow;
-        }
-      }),
+
+  type Scope = Pick<Project, "sourceId" | "assetIds">;
+  function summary({ sourceId, assetIds }: Scope, overview: boolean) {
+    const scope =
+      sourceId === undefined
+        ? "items WHERE id IN (SELECT value FROM json_each(?))"
+        : sourceId === null
+          ? "active"
+          : `items WHERE id IN (${activeSource})`;
+    const args =
+      sourceId === undefined ? [JSON.stringify(assetIds)] : sourceId === null ? [] : [sourceId];
+    const items = `(SELECT id,mediaKind,captured,latitude,longitude FROM ${scope})`;
+    const counts = db
+      .prepare(`SELECT count(*) AS files, count(d.id) AS described
+      FROM ${items} i LEFT JOIN descriptions d ON i.id=d.id`)
+      .get(...args);
+    const files = Number(counts?.["files"]);
+    const described = Number(counts?.["described"]);
+    const waiting = files - described;
+    if (!overview) {
+      return { waiting };
+    }
+    const kinds = db
+      .prepare(`SELECT mediaKind, count(*) AS files, min(captured) AS earliest,
+      max(captured) AS latest FROM ${items} GROUP BY mediaKind`)
+      .all(...args);
+    const places = db
+      .prepare(`SELECT round(latitude,1) AS lat, round(longitude,1) AS lon,
+      count(*) AS files FROM ${items} WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+      GROUP BY lat,lon ORDER BY files DESC LIMIT 8`)
+      .all(...args);
+    const sources =
+      sourceId === undefined
+        ? []
+        : db
+            .prepare(`SELECT substr(name,1,80) AS name,
+      count(*) AS files FROM sources s JOIN members m ON s.id=m.source WHERE NOT unavailable
+      ${sourceId === null ? "" : "AND s.id=?"} GROUP BY s.id ORDER BY files DESC LIMIT 12`)
+            .all(...args);
+    return { waiting, overview: { files, described, kinds, places, sources } };
+  }
+
+  // Rank narrow rows only. Fetch text and item metadata for just the requested page.
+  function searchFilm(scope: Scope, query: LibraryQuery) {
+    const { sourceId, assetIds } = scope;
+    const { sql, args } = matches(
+      { ...query, ...(typeof sourceId === "string" && { sourceId }) },
+      sourceId === undefined ? assetIds : undefined,
     );
+    const rows = db
+      .prepare(`WITH ranked AS (
+      SELECT m.id, i.cloud, m.quality='skip' AS skip, m.quality='strong' AS strong,
+        row_number() OVER (PARTITION BY m.item ORDER BY m.quality='skip',m.quality='strong' DESC,m.startMs,m.id) AS position
+        ${sql}
+    ), page AS (
+      SELECT * FROM ranked ORDER BY skip,cloud,position,strong DESC,id LIMIT ? OFFSET ?
+    )
+    SELECT counts.*, ${fields} FROM
+      (SELECT count(*) AS moments,count(*) FILTER (WHERE position=1) AS files FROM ranked) counts
+      LEFT JOIN page ON true LEFT JOIN moments m ON m.id=page.id LEFT JOIN items i ON i.id=m.item
+      ORDER BY page.skip,page.cloud,page.position,page.strong DESC,page.id`)
+      .all(...args, query.limit ?? 16, query.offset ?? 0);
+    return {
+      ...summary(scope, !query.text?.trim() && !query.offset),
+      moments: Number(rows[0]?.["moments"]),
+      files: Number(rows[0]?.["files"]),
+      hits: rows.flatMap((row) => (row["item"] === null ? [] : [decodeHit(row)])),
+    };
+  }
   const find = db.prepare(
     "SELECT asset,document FROM active JOIN descriptions USING(id) WHERE id=?",
   );
-  function read(ids: ReadonlyArray<AssetId>): Array<DescribedItem> {
+  const membership = db.prepare(`SELECT 1 FROM members m JOIN sources s ON s.id=m.source
+    WHERE m.item=? AND NOT s.unavailable AND (? IS NULL OR m.source=?)`);
+  function includes(id: AssetId, sourceId: string | null) {
+    return !!membership.get(id, sourceId, sourceId);
+  }
+  function read(ids: ReadonlyArray<AssetId>, sourceId: string | null = null): Array<DescribedItem> {
     return [...new Set(ids)].flatMap((id) => {
+      if (sourceId !== null && !includes(id, sourceId)) {
+        return [];
+      }
       const row = find.get(id);
       return row
         ? [{ item: visible(row["asset"]), description: decodeDescription(row["document"]) }]
@@ -418,6 +475,11 @@ function libraryDatabase(db: DatabaseSync) {
     stored,
     search,
     searchFilm,
+    includes,
+    hasSource: (id: string) => !!db.prepare("SELECT 1 FROM sources WHERE id=?").get(id),
+    hasItem: (id: AssetId) => !!hasItem.get(id),
+    // Older projects predate the items table. Their notes already have an FTS index.
+    rememberItem,
     read,
     sources,
     reconcile,

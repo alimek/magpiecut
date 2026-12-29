@@ -96,7 +96,7 @@ export const chatTools = {
   },
   edit_film: {
     description:
-      'Apply all changes together, in order. Use _tag. Shot indices start at zero and update after each change. add appends unless index supplied. Shot startMs is in the source, durationMs is on screen. replace keeps duration. Speed keeps the source action and shifts later shots. Effects use milliseconds. Set an effect to null to clear it. Use effects sparingly, prefer high frame rates for slow motion and avoid movement over important text. A transition into a shot needs spare footage on both sides of the cut. titles, voice and music replace their whole tracks, timed from film start. Example: {"_tag":"titles","titles":[{"text":"Blue","style":"opening","startMs":0,"durationMs":1000}]}.',
+      "Apply changes atomically in order. Use _tag. film sets title, voiceLanguage or first-version aspectRatio. Zero-based indices update after each change. add appends by default. Shot startMs is in source, durationMs on screen. replace keeps length. Speed preserves source action. Transitions need spare footage on both sides. Null clears effects. titles, voice and music replace tracks, timed from film start.",
     input: S.Struct({ changes: S.Array(FilmChange).check(S.isMinLength(1), S.isMaxLength(300)) }),
   },
   show_moments: {

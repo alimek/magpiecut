@@ -292,6 +292,8 @@ export function aiConsentOptions(
           "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Może dostać więcej klatek przy ponownej próbie.",
         models:
           "Aplikacja wyśle prośbę o listę modeli i dwa krótkie testy z przykładowym obrazem i narzędziem. Usługa może naliczyć opłatę.",
+        libraryChat:
+          "Narzędzie otrzyma rozmowę, nazwę, ustawienia i montaż filmu. Może przeszukać całą wybraną bibliotekę lub jedno źródło i otrzymać nazwy źródeł, daty, przybliżone miejsca, opisy, transkrypcje oraz pomniejszone zdjęcia i klatki.",
         chat: "Narzędzie otrzyma rozmowę, ustawienia i montaż filmu, opisy wraz z transkrypcją mowy i dane wybranych materiałów oraz pomniejszone zdjęcia i klatki na żądanie.",
         plan: "Narzędzie otrzyma Twoje polecenie, ustawienia filmu, opisy wraz z transkrypcją mowy, rodzaj, wymiary, długość i kolejność materiałów. Przy poprawkach dostanie też Twoje uwagi, sceny, notatki, czasy ujęć, kadrowanie, napisy, narrację i pomysł na muzykę. Może dostać poprzednią odpowiedź i listę błędów.",
         pictures:
@@ -302,6 +304,8 @@ export function aiConsentOptions(
           "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry.",
         models:
           "The server may receive a model list request and two short tests with a sample image and a tool. Charges may apply. No film data is sent.",
+        libraryChat:
+          "The tool receives your conversation, film name, settings and edit. It can search the whole library or the chosen source and receive source names, dates, approximate places, descriptions, transcripts and resized photos and frames.",
         chat: "The tool receives the conversation, film settings and edit, descriptions including speech transcripts, media details of selected footage, and resized photos and frames on request.",
         plan: "The tool receives your request, film settings, descriptions including speech transcripts, media types, dimensions, lengths and order. Revisions include your changes, scenes, notes, shot timings, framing, titles, narration and music ideas. Retries may include the previous answer and errors.",
         pictures:
@@ -310,6 +314,7 @@ export function aiConsentOptions(
   const job = polish
     ? {
         models: "sprawdzenie modeli",
+        libraryChat: "czat o filmie z dostępem do biblioteki",
         chat: "czat o filmie",
         describe: "opisy materiałów",
         plan: "montaż i poprawki",
@@ -317,6 +322,7 @@ export function aiConsentOptions(
       }
     : {
         models: "model checks",
+        libraryChat: "film chat with library access",
         chat: "film chat",
         describe: "footage descriptions",
         plan: "planning and revisions",
