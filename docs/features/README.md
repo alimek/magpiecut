@@ -13,7 +13,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Sound](sound.md)               | Built | Voice-over by a macOS voice or the user, and music the user picked |
 | [Preview](preview.md)           | Built | Plays a cut the way it will be rendered                            |
 | [Export](export.md)             | Built | MP4, and timelines for DaVinci Resolve and Final Cut Pro           |
-| [Updates](updates.md)           | Built | Downloads new versions from GitHub Releases. No version is out yet |
+| [Updates](updates.md)           | Built | Checks for updates and asks before restarting from the app menu    |
 
 Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
 

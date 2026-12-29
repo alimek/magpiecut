@@ -3,7 +3,6 @@ import { desktop } from "./desktop";
 import { allowOnlyMicrophone } from "./microphone";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, shell, protocol } from "electron";
-import { startUpdates } from "./updates";
 
 const fromDist = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -77,7 +76,7 @@ if (!app.requestSingleInstanceLock()) {
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
     const page = pathToFileURL(fromDist("renderer/index.html")).href;
     allowOnlyMicrophone(page, contents);
-    const { stop, busy } = await desktop(resources, helper, page, contents);
+    const { stop, start } = await desktop(resources, helper, page, contents);
     let stopped = false;
     let stopping = false;
     app.on("before-quit", (event) => {
@@ -97,6 +96,6 @@ if (!app.requestSingleInstanceLock()) {
         });
     });
     await openWindow();
-    startUpdates(busy);
+    start();
   });
 }
