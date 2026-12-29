@@ -26,6 +26,14 @@ it("keeps the words, paragraphs and symbols in GitHub release notes", () => {
   ).toBe("Video & audio\nFix export\n✓ Faster");
 });
 
+it("leaves out the version line and the commit and issue numbers", () => {
+  expect(
+    plainNotes(
+      "<h2><a href='#'>1.2.0</a> (2026-12-29)</h2><h3>Features</h3><ul><li>add 4K (HEVC) export (<a href='#'>#12</a>) (<a href='#'>a68e469</a>), refs <a href='#'>#7</a></li></ul>",
+    ),
+  ).toBe("Features\nadd 4K (HEVC) export");
+});
+
 const failed = (reason: "Offline" | "ReadOnly") =>
   ({ _tag: "Failed", installedVersion: "1.0.0", reason }) as const;
 
