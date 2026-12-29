@@ -42,6 +42,18 @@ These states have no picture here:
 | Voice-over and music                      | [42:7715](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7715)   |
 | Voice-over and music, the whole panel     | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
 | A voice line past the end of the film     | [42:7718](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7718)   |
+| An update is downloading                  | [57:9985](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-9985)   |
+| An update is ready, while editing         | [57:10040](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10040) |
+| Updates, every notice                     | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887) |
+| First start, no AI tool                   | [57:10054](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10054) |
+| First start, an AI tool found             | [57:10063](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10063) |
+| Settings, no AI tool                      | [57:10130](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10130) |
+| Settings, when a tool can’t do its job    | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462) |
+| Framing, the whole picture shown          | [57:10072](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10072) |
+| Framing, the frame filled by the user     | [57:10086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10086) |
+| Recording your own voice                  | [57:10100](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10100) |
+| No access to the microphone               | [57:10115](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10115) |
+| Your own voice, every state of a line     | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
 | What stays native in macOS                | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
 ## Keeping Figma and code in step
@@ -143,7 +155,7 @@ From the app's screens:
 | JobProgress    | [32:1344](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1344) | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
 | EditWorkspace  | [34:3893](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=34-3893) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
 | EditSidebar    | [33:1034](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1034) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| VideoPreview   | [33:1238](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1238) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
+| VideoPreview   | [56:2545](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2545) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
 | PlayerBar      | [33:1278](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1278) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
 | AudioPanel     | [33:1230](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1230) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
 | VoiceLineCard  | [33:1109](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1109) | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
@@ -154,10 +166,25 @@ From the app's screens:
 | FileList       | [33:1400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1400) | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
 | FileRow        | [33:1382](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1382) | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
 
+Drawn first, not in the code yet:
+
+| Component                  | Figma                                                                           | For                                                                  | Data or place in code                                      |
+| -------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| UpdateNotice               | [55:2508](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2508) | A new version, from the bottom of the left sidebar                   | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
+| ToolGuideCard              | [55:2651](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2651) | The AI tools to install when none is found                           | [`catalog.ts`](../../packages/ai/src/catalog.ts)           |
+| ToolGuideRow               | [55:2570](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2570) | One of those tools and the link to its guide                         | [`catalog.ts`](../../packages/ai/src/catalog.ts)           |
+| ToolJobRow                 | [57:3005](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-3005) | Settings: one job, its tool and what stops it                        | [`tools.ts`](../../packages/core/src/tools.ts)             |
+| ShotInspector              | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535) | “Fill” or “Show the whole picture” for the selected shot             | [`framing.ts`](../../packages/core/src/framing.ts)         |
+| FramedPicture              | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480) | How a picture of another shape sits in the frame                     | [`framing.ts`](../../packages/core/src/framing.ts)         |
+| VoiceLineSource            | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588) | Who speaks a line, and recording it yourself                         | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
+| PanelNotice                | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494) | A short note in a narrow panel. Styled text in the app today         | `packages/ui`, to add                                      |
+| Select                     | [57:2605](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2605) | A closed list that opens the menu of macOS. A plain `<select>` today | `packages/ui`, to add                                      |
+| ExternalLinkIcon, StopIcon | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211) | Opens a page in the browser. Stops a recording                       | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add     |
+
 Four components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, and SheetHeading titles the explaining frames.
 
 ## Where Figma and the app differ
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo and a voice line marked as too long. The photo picker runs edge to edge and shows chosen albums one under another. Both export dialogs are wider. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, update notices, installation guides, picture framing, the user’s own voice and a tool for each job in Settings. The photo picker runs edge to edge and shows chosen albums one under another. Both export dialogs are wider. The app doesn't do these yet.

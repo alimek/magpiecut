@@ -15,6 +15,8 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Interface to design
 
+Settings with a tool for each job, and the reasons a tool can't do its job, are [drawn](../design/README.md#screens) and still to be built.
+
 Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 
 Show the job, model when known, tool, version, account, cost, retained copies, terms and what leaves the Mac before starting. Show reference and transparency support for pictures, language and voice for speech. A credit allowance can run out. Explain possible metered charges before any future opt-in. Keep unverified options disabled even after installation.
