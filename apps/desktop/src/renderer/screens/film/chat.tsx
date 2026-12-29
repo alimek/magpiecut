@@ -229,7 +229,7 @@ export function FilmConversation({
   );
   const announcement = chat.announcement?.projectId === project.id ? chat.announcement : null;
   const failed = chat.failure?.projectId === project.id ? chat.failure.reason : null;
-  const disabled = busy || !tools.plan || !!chat.working;
+  const disabled = busy || !tools.plan || model.choosingModel || !!chat.working;
   const send = useCallback(
     (text: string) => {
       if (disabled) {

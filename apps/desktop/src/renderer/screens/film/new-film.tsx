@@ -85,7 +85,7 @@ export function NewFilm({
     setSource(id);
   }
   async function send(request: string) {
-    if (saving || busy || !count || !tools.plan || request.length > 4000) {
+    if (saving || busy || !count || !tools.plan || model.choosingModel || request.length > 4000) {
       return;
     }
     setSaving(true);
@@ -175,7 +175,14 @@ export function NewFilm({
             placeholder={t.film.prompt}
             sendLabel={t.edit.sendLabel}
             onSend={(text) => void send(text)}
-            sendDisabled={!count || saving || busy || !tools.plan || value.trim().length > 4000}
+            sendDisabled={
+              !count ||
+              saving ||
+              busy ||
+              !tools.plan ||
+              model.choosingModel ||
+              value.trim().length > 4000
+            }
             model={<Model {...model} />}
             source={
               <Select

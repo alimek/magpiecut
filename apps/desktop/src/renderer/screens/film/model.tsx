@@ -1,4 +1,4 @@
-import type { DesktopApi, DesktopError, Tools } from "@magpiecut/core";
+import type { DesktopApi, DesktopError, Tool, Tools } from "@magpiecut/core";
 import { Select } from "@magpiecut/ui";
 import type { Messages } from "../../i18n/index.ts";
 import { isEditingTool, isToolOptionSelectable } from "../../rules/tool-rules.ts";
@@ -7,11 +7,12 @@ export interface ModelProps {
   t: Messages;
   tools: Tools;
   toolsLoaded: boolean;
-  onTools: (tools: Tools) => void;
+  choosingModel: boolean;
+  onModel: (tool: Tool, model: string | null) => Promise<void>;
   onError: (error: DesktopError) => void;
   onSettings: () => void;
 }
-export function Model({ api, t, tools, toolsLoaded, onTools, onError, onSettings }: ModelProps) {
+export function Model({ t, tools, toolsLoaded, onModel, onSettings }: ModelProps) {
   const job = tools.jobs?.find((item) => item.role === "plan");
   const entries =
     job?.options
@@ -58,13 +59,7 @@ export function Model({ api, t, tools, toolsLoaded, onTools, onError, onSettings
         if (!pick) {
           return onSettings();
         }
-        void api.chooseModel("plan", pick.tool, pick.model).then((result) => {
-          if (result._tag === "Ok") {
-            onTools(result.value);
-          } else {
-            onError(result.error);
-          }
-        });
+        void onModel(pick.tool, pick.model);
       }}
     />
   );

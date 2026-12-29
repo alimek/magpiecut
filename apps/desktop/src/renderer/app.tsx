@@ -8,7 +8,6 @@ import type {
   PhotosAccess,
   ProjectId,
   ToolId,
-  Tools,
   VideoClip,
 } from "@magpiecut/core";
 import {
@@ -59,6 +58,7 @@ import { NewFilm } from "./screens/film/new-film.tsx";
 import { FilmConversation } from "./screens/film/chat.tsx";
 import { RenameFilm } from "./screens/film/rename.tsx";
 import { useChat, draftKey } from "./hooks/use-chat.ts";
+import { useTools } from "./hooks/use-tools.ts";
 import { LibraryScreen } from "./screens/library/library-screen.tsx";
 import { ExportDialog } from "./screens/export-dialog.tsx";
 import type { ExportInfoState } from "./screens/export-dialog.tsx";
@@ -68,7 +68,6 @@ import { jobLabel } from "./rules/job-label.ts";
 
 const TEXT_FIELD =
   'textarea,input:not([type]),input:is([type="text"],[type="search"],[type="email"],[type="url"],[type="password"],[type="tel"],[type="number"]),[contenteditable]:not([contenteditable="false"])';
-const EMPTY_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
 
 export function App() {
   const api = typeof window !== "undefined" ? window.magpie : undefined;
@@ -159,8 +158,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     });
     return () => cancelAnimationFrame(frame);
   }, [activeTab]);
-  const [tools, setTools] = useState<Tools>(EMPTY_TOOLS);
-  const [toolsLoaded, setToolsLoaded] = useState(false);
   const [photosAccess, setPhotosAccess] = useState<PhotosAccess>("notDetermined");
   const [appVersion, setAppVersion] = useState("");
 
@@ -171,13 +168,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [toaster, t],
   );
 
-  const reloadTools = useCallback(async () => {
-    const reply = await api.getTools();
-    if (reply._tag === "Ok") {
-      setTools(reply.value);
-    }
-    setToolsLoaded(true);
-  }, [api]);
+  const { tools, toolsLoaded, choosingModel, changeTools, reloadTools, chooseEditor } = useTools(
+    api,
+    showError,
+  );
 
   const openSettings = useCallback(() => {
     setSettingsOpen(true);
@@ -411,37 +405,21 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   // Bootstrap startup data (reads nothing from Photos on start)
   useEffect(() => {
     let active = true;
-    const stopTools = api.onToolsChanged(() => {
-      void api.getTools().then((reply) => {
+    const stopTools = api.onToolsChanged(() => void reloadTools());
+    void reloadTools();
+    void Promise.all([api.photosAccess(), api.getAppVersion()]).then(
+      ([accessReply, versionReply]) => {
         if (!active) {
           return;
         }
-        if (reply._tag === "Ok") {
-          setTools(reply.value);
+        if (accessReply._tag === "Ok") {
+          setPhotosAccess(accessReply.value);
         }
-        setToolsLoaded(true);
-      });
-    });
-    void Promise.all([
-      api.getTools(),
-
-      api.photosAccess(),
-      api.getAppVersion(),
-    ]).then(([toolsReply, accessReply, versionReply]) => {
-      if (!active) {
-        return;
-      }
-      if (toolsReply._tag === "Ok") {
-        setTools(toolsReply.value);
-      }
-      setToolsLoaded(true);
-      if (accessReply._tag === "Ok") {
-        setPhotosAccess(accessReply.value);
-      }
-      if (versionReply._tag === "Ok") {
-        setAppVersion(versionReply.value);
-      }
-    });
+        if (versionReply._tag === "Ok") {
+          setAppVersion(versionReply.value);
+        }
+      },
+    );
 
     let checkingPhotos = false;
     const onWindowFocus = () => {
@@ -466,8 +444,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       stopTools();
       window.removeEventListener("focus", onWindowFocus);
     };
-    // Run once on mount
-  }, [api]);
+  }, [api, reloadTools]);
 
   const canOpenExport = Boolean(proj.activeProject && edit.activeCut);
 
@@ -845,7 +822,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
                 showError(reply.error);
                 return false;
               }
-              setTools(reply.value);
+              changeTools(reply.value);
               // A declined native confirmation returns the previous assignment.
               const choice = reply.value.jobs.find((item) => item.role === role);
               if (choice?.preference !== tool || choice.selected !== tool || choice.lastFailure) {
@@ -876,7 +853,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     t,
     tools,
     toolsLoaded,
-    onTools: setTools,
+    choosingModel,
+    onModel: chooseEditor,
     onSettings: openSettings,
     onError: showError,
   };
@@ -931,7 +909,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           language={language}
           tools={tools}
           toolsLoaded={toolsLoaded}
-          onToolsChange={setTools}
+          onToolsChange={changeTools}
           onError={showError}
           onOpenSettings={openSettings}
           updateNotice={updateNoticeNode}
@@ -1122,7 +1100,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         toolsLoaded={toolsLoaded}
         appVersion={appVersion}
         api={api}
-        onToolsChange={setTools}
+        onToolsChange={changeTools}
         reloadTools={reloadTools}
         showError={showError}
         onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
