@@ -4,6 +4,7 @@ import {
   ArrowUpIcon,
   Badge,
   Banner,
+  CreditLine,
   Button,
   CheckIcon,
   Checkbox,
@@ -1204,6 +1205,13 @@ export function App() {
                   Add from disk
                 </Button>
               }
+            />
+            <CreditLine
+              label="Put this next to the film when you publish it"
+              credit="Voice: Marta, Example Voices, CC BY-NC 4.0"
+              copyLabel="Copy"
+              copiedLabel="Copied"
+              onCopy={async () => true}
             />
           </div>
         </section>

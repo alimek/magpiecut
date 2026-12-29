@@ -251,6 +251,14 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api],
   );
 
+  const copyText = async (text: string) => {
+    const reply = await api.copyText(text);
+    if (reply._tag !== "Ok") {
+      showError(reply.error);
+    }
+    return reply._tag === "Ok";
+  };
+
   const openExportDialog = useCallback(async () => {
     if (!proj.activeProject || !edit.activeCut) {
       return;
@@ -678,6 +686,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           projectId={proj.activeProject.id}
           filmName={proj.activeProject.name}
           version={edit.activeCut.version}
+          cut={edit.activeCut}
           cutContents={activeCutContents}
           exportInfoState={exportInfoState}
           onRetryExportInfo={() => {
@@ -694,6 +703,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             }
           }}
           onCancelJob={() => void jobs.cancelJob()}
+          onCopy={copyText}
           t={t}
         />
       ) : null}
@@ -710,9 +720,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           folderPath={jobs.exportedResult.folderPath}
           durationLabel={activeDurationLabel}
           usedShotsCount={edit.activeCut.video.length}
+          cut={edit.activeCut}
           cutContents={activeCutContents}
           files={jobs.exportedResult.files}
           folderId={jobs.exportedResult.folderId}
+          use={jobs.exportedResult.use}
+          onCopy={copyText}
           onShowInFinder={(folderId) => void api.showInFinder(folderId)}
           t={t}
         />

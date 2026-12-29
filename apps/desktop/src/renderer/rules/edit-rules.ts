@@ -1,9 +1,10 @@
-import { diffCuts, framesToMs } from "@magpiecut/core";
+import { diffCuts, framesToMs, macOSVoice } from "@magpiecut/core";
 import type {
   Brief,
   ClipId,
   Cut,
   CutEdit,
+  FilmUse,
   FrameRate,
   JobEvent,
   MusicBrief,
@@ -334,4 +335,40 @@ export function describeCutContents(cut: Cut): CutContents {
   const hasGraphics = cut.graphics.length > 0;
   const hasUnrecordedScript = Boolean(cut.voiceScript && cut.voiceScript.length > 0 && !hasVoice);
   return { hasVoice, hasMusic, hasTitles, hasGraphics, hasUnrecordedScript };
+}
+
+/** What keeps a film from being published, or from earning money. */
+export interface FilmLimit {
+  readonly allows: Exclude<FilmUse["allows"], "anything">;
+  /** Places on the list of lines, from 1. Only the lines as strict as the whole film. */
+  readonly lines: ReadonlyArray<number>;
+  readonly everyLine: boolean;
+  readonly macOSVoice: boolean;
+  /** Names of the pictures as strict as the whole film. */
+  readonly pictures: ReadonlyArray<string>;
+}
+
+/** A line or a picture without terms counts as private, as in `filmUse`. */
+export function findFilmLimit(
+  cut: Pick<Cut, "graphics" | "voice" | "voiceScript">,
+  { allows, limitedGraphicIds, limitedLineIds }: FilmUse,
+): FilmLimit | null {
+  if (allows === "anything") {
+    return null;
+  }
+  const script = cut.voiceScript ?? [];
+  const terms = new Map(script.map(({ id, recording }) => [id, recording?.use]));
+  const order = (cut.voiceScript ?? cut.voice).map(({ id }) => id);
+  const lineIds = limitedLineIds.filter((id) => (terms.get(id)?.allows ?? "private") === allows);
+  return {
+    allows,
+    everyLine: lineIds.length > 1 && lineIds.length === order.length,
+    lines: lineIds.map((id) => order.indexOf(id) + 1).toSorted((a, b) => a - b),
+    macOSVoice:
+      lineIds.length > 0 &&
+      lineIds.every((id) => terms.get(id)?.termsUrl === macOSVoice.use.termsUrl),
+    pictures: cut.graphics.flatMap(({ id, label, use }) =>
+      limitedGraphicIds.includes(id) && (use?.allows ?? "private") === allows ? [label] : [],
+    ),
+  };
 }

@@ -1,5 +1,5 @@
 import type { DesktopError, ExportFormat, JobEvent, Tool } from "@magpiecut/core";
-import type { CutContents, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
+import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -26,6 +26,8 @@ export interface Messages {
     readonly close: string;
     readonly retry: string;
     readonly done: string;
+    readonly copy: string;
+    readonly copied: string;
     readonly save: string;
     readonly openSettings: string;
     readonly dismiss: string;
@@ -319,7 +321,13 @@ export interface Messages {
     readonly finishHeading: string;
     readonly finishItems: readonly [string, string, string];
     readonly exportButton: string;
+    readonly exportAnywayButton: string;
     readonly destinationHint: (filmName: string) => string;
+  };
+  readonly filmUse: {
+    readonly title: Record<FilmLimit["allows"], string>;
+    readonly reason: (limit: FilmLimit) => string;
+    readonly creditLabel: string;
   };
   readonly exportedDialog: {
     readonly filmReady: string;

@@ -103,9 +103,10 @@ export const FilmUse = Schema.Struct({
   ...NarrationUse.fields,
   limitedGraphicIds: Schema.Array(ClipId),
 });
+export type FilmUse = typeof FilmUse.Type;
 
 /** As for narration, an older file without terms is safe only for a private draft. */
-export function filmUse(cut: Pick<Cut, "graphics" | "voice" | "voiceScript">): typeof FilmUse.Type {
+export function filmUse(cut: Pick<Cut, "graphics" | "voice" | "voiceScript">): FilmUse {
   const narration = narrationUse(cut);
   const pictures = cut.graphics.map(({ id, use }) => ({
     id,

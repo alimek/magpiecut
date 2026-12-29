@@ -32,7 +32,7 @@ import type { Cut, AssetId, ClipId, DesktopApi, LostFootage, Project } from "@ma
 import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
-import { app, dialog, ipcMain, protocol, shell } from "electron";
+import { app, clipboard, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
 import { editing } from "./ai";
@@ -490,6 +490,7 @@ export async function desktop(
         }
         shell.showItemInFolder(folder);
       }),
+    copyText: (text) => Effect.sync(() => clipboard.writeText(text)),
     cancelJob: job.cancel,
     setUnsaved: (unsaved) => Effect.sync(() => close.setUnsaved(unsaved)),
     answerClose: (agreed) => Effect.sync(() => close.answer(agreed)),

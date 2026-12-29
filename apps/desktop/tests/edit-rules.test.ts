@@ -1,5 +1,5 @@
-import { AssetId, ClipId, CutId } from "@magpiecut/core";
-import type { Brief, Cut } from "@magpiecut/core";
+import { AssetId, ClipId, CutId, filmUse, macOSVoice } from "@magpiecut/core";
+import type { Brief, Cut, UseTerms } from "@magpiecut/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { exportFileName } from "../src/main/film.ts";
@@ -11,6 +11,7 @@ import {
   detectSystemLanguage,
   extractMusicKeywords,
   findCutVoiceProblems,
+  findFilmLimit,
   formatDurationMs,
   formatElapsedSeconds,
   pluralEn,
@@ -245,5 +246,49 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
     expect(exportFileName("A/B:C", 1, "mp4")).toBe("A-B-C v1.mp4");
     expect(exportFileName("..hidden", 1, "mp4")).toBe("hidden v1.mp4");
     expect(exportFileName("   ", 2, "mp4")).toBe("Film v2.mp4");
+  });
+});
+
+const spoken = (id: string, use?: UseTerms) => ({
+  id: asClip(id),
+  startFrame: 0,
+  durationFrames: 10,
+  text: id,
+  recording: { durationMs: 400, path: `${id}.wav`, voiceId: "v", ...(use ? { use } : null) },
+});
+
+const limitOf = (lines: Array<ReturnType<typeof spoken>>, graphics: Cut["graphics"] = []) => {
+  const voice = lines.map(({ recording, ...clip }) => ({ ...clip, path: recording.path }));
+  const cut = { graphics, voice, voiceScript: lines };
+  return findFilmLimit(cut, filmUse(cut));
+};
+
+describe("what keeps a film from being published", () => {
+  const free: UseTerms = { allows: "anything" };
+  const nonCommercial: UseTerms = { allows: "nonCommercial" };
+
+  it("finds nothing when everything may be published", () => {
+    expect(limitOf([spoken("a", free)])).toBeNull();
+  });
+
+  it("names only what is as strict as the whole film", () => {
+    const map = { durationFrames: 10, id: asClip("g"), label: "Map", path: "g.png", startFrame: 0 };
+    expect(
+      limitOf([spoken("a", nonCommercial), spoken("b", macOSVoice.use), spoken("c", free)], [map]),
+    ).toEqual({
+      allows: "private",
+      everyLine: false,
+      lines: [2],
+      macOSVoice: true,
+      pictures: ["Map"],
+    });
+  });
+
+  it("doesn't blame macOS for a recording that doesn't say", () => {
+    expect(limitOf([spoken("a"), spoken("b", macOSVoice.use)])).toMatchObject({
+      everyLine: true,
+      lines: [1, 2],
+      macOSVoice: false,
+    });
   });
 });

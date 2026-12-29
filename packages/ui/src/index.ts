@@ -16,6 +16,7 @@ export {
   type ConversationMessage,
   type ConversationProps,
 } from "./components/conversation.tsx";
+export { CreditLine, type CreditLineProps } from "./components/credit-line.tsx";
 export { Dialog, type DialogProps } from "./components/dialog.tsx";
 export {
   FilterChips,

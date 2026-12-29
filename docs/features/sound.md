@@ -19,7 +19,7 @@ A film has its own sound, a voice-over and music.
 
 ## Limits
 
-- **The user’s own voice isn’t on screen yet.** It is [drawn](../design/README.md#screens): recording, sound files, no access to the microphone and every failure. So are the limits of each voice, the question before a paid one, and what the whole film may be used for, before and after an export.
+- **The user’s own voice isn’t on screen yet.** It is [drawn](../design/README.md#screens): recording, sound files, no access to the microphone and every failure. So are the limits of each voice and the question before a paid one.
 - **Films with a macOS voice are for private use.** Apple's licence allows system voices for personal, non-commercial use, so such a film may not be published. For one to publish, speak every line yourself. The user answers for the rights to a file they import.
 - **No free offline voice for publishing yet.** Piper has Polish and English voices that would do, but no official build that runs on a Mac without Python. See [AI tools](../ai-tools.md#local-speech).
 - The user is responsible for the rights to the music.

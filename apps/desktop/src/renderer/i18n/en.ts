@@ -2,6 +2,7 @@ import { pluralEn } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
 const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const joinEn = new Intl.ListFormat("en");
 
 export const en: Messages = {
   app: {
@@ -26,6 +27,8 @@ export const en: Messages = {
     close: "Close",
     retry: "Try again",
     done: "Done",
+    copy: "Copy",
+    copied: "Copied",
     save: "Save",
     openSettings: "Open settings",
     dismiss: "Dismiss",
@@ -390,7 +393,38 @@ export const en: Messages = {
     finishHeading: "Finish by hand there",
     finishItems: ["Color grading", "Effects and transitions", "Final render"],
     exportButton: "Export",
+    exportAnywayButton: "Export anyway",
     destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
+  },
+  filmUse: {
+    title: {
+      private: "This film is for private use only",
+      nonCommercial: "You can publish this film, but not earn from it",
+    },
+    reason: ({ allows, everyLine, lines, macOSVoice, pictures }) => {
+      const films = allows === "private" ? "private films only" : "non-commercial films";
+      const one = lines.length === 1;
+      const sentences: Array<string> = [];
+      if (lines.length > 0) {
+        const who = everyLine
+          ? "All lines use"
+          : one
+            ? `Line ${lines.join("")} uses`
+            : `Lines ${joinEn.format(lines.map(String))} use`;
+        sentences.push(`${who} ${macOSVoice ? "a macOS voice" : `a voice for ${films}`}.`);
+        if (allows === "private") {
+          sentences.push(`Record ${one ? "it" : "them"} yourself to publish the film.`);
+        }
+      }
+      if (pictures.length > 0) {
+        const names = joinEn.format(pictures.map((name) => `“${name}”`));
+        sentences.push(
+          `${pluralEn(pictures.length, "Picture", "Pictures")} ${names} ${pluralEn(pictures.length, "is", "are")} for ${films}.`,
+        );
+      }
+      return sentences.join(" ");
+    },
+    creditLabel: "Put this next to the film when you publish it",
   },
   exportedDialog: {
     filmReady: "Your film is ready",
