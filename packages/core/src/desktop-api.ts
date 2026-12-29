@@ -91,7 +91,6 @@ export const DesktopError = S.Literals([
   "DamagedFile",
   "NewerFile",
   "MediaChanged",
-  "ShapeLocked",
   "ProjectMissing",
   "CutMissing",
   "ConsentRequired",
@@ -100,7 +99,6 @@ export const DesktopError = S.Literals([
   "ToolTimedOut",
   ...ModelServerError.literals,
   "FootageNotDescribed",
-  "CutNotPlanned",
   "NoPhotosAccess",
   "MediaGone",
   "NotOnThisMac",
@@ -119,25 +117,14 @@ export const DesktopError = S.Literals([
 export type DesktopError = typeof DesktopError.Type;
 const job = {
   jobId: S.String,
-  kind: S.Literals([
-    "describe",
-    "plan",
-    "revise",
-    "chat",
-    "pictures",
-    "export",
-    "prepare",
-    "voice",
-    "music",
-  ]),
+  kind: S.Literals(["chat", "pictures", "export", "prepare", "voice", "music"]),
 };
 export type JobId = string;
 export const JobEvent = S.Union([
   S.TaggedStruct("Progress", {
     ...job,
     stage: S.Literals([
-      "describing",
-      "planning",
+      "drawing",
       "downloading",
       "recording",
       "music",
@@ -153,12 +140,11 @@ export const JobEvent = S.Union([
     total: S.Finite,
   }),
   S.TaggedStruct("Chat", { ...job, event: ChatEvent }),
-  S.TaggedStruct("Described", { ...job, description: AssetDescription }),
   S.TaggedStruct("CutReady", {
     ...job,
     cut: Cut,
     changes: S.Array(S.String),
-    /** Comes with a planned film, because its first version sets it. */
+    /** The first saved version sets the frame rate. */
     frameRate: S.optionalKey(FrameRate),
     pictureSkipped: S.optionalKey(S.Struct({ tool: Tool, reason: ToolBlock })),
     voiceProblems: S.Array(
@@ -226,7 +212,10 @@ export const Preview = S.Struct({
 });
 export type Preview = typeof Preview.Type;
 
-export const MenuAction = S.Literals(["new-film", "settings", "export", "undo", "redo"]);
+export const MenuAction = S.Union([
+  S.Literals(["new-film", "settings", "export", "undo", "redo", "rename-film", "delete-film"]),
+  S.Struct({ openFilm: ProjectId }),
+]);
 export type MenuAction = typeof MenuAction.Type;
 
 export const ContextMenuItem = S.Struct({
@@ -295,8 +284,6 @@ export const desktopMethods = {
   describingState: method([], DescribingState),
   pauseDescribing: method([], S.Void),
   resumeDescribing: method([DescribingOptions], S.Void),
-  approveDownloads: method([ids], S.Void),
-  requestAiConsent: method([S.Literals(["describe", "plan"]), Tool], S.Boolean),
   getModelServer: method([], S.NullOr(ServerStatus)),
   /** A new key crosses once, on Set. Only hasKey is returned. */
   configureModelServer: method([S.NullOr(ModelServer), ModelKeyAction], S.NullOr(ServerStatus)),
@@ -352,10 +339,6 @@ export const desktopMethods = {
   listAlbums: method([], S.Array(Album)),
   listAssets: method([AlbumId], S.Array(FootageItem)),
   getAssets: method([ids], S.Array(FootageItem)),
-  pickFilesFromDisk: method(
-    [],
-    S.Struct({ assets: S.Array(FootageItem), unusableCount: S.Int, replaced: ids }),
-  ),
   listProjects: method(
     [],
     S.Struct({ projects: S.Array(Project), damagedCount: S.Int, newerCount: S.Int }),
@@ -367,18 +350,22 @@ export const desktopMethods = {
   ),
   renameFilm: method([ProjectId, S.NonEmptyString], Project),
   deleteFilm: method([ProjectId], S.Void),
-  createProject: method([S.String, Brief, ids], Project),
-  updateProject: method([ProjectId, S.Struct({ name: S.String, brief: Brief })], Project),
-  setFootage: method([ProjectId, ids], Project),
   getDescriptions: method([ids], S.Array(AssetDescription)),
-  describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"]), ids], S.String),
   chat: method(
     [ProjectId, S.NullOr(version), S.NonEmptyString.check(S.isMaxLength(4000)), Tool],
     S.String,
   ),
-  planCut: method([ProjectId], S.String),
-  reviseCut: method([ProjectId, version, S.NonEmptyString, Tool], S.String),
-  retryPictures: method([ProjectId, version, Tool], S.String),
+  makePicture: method(
+    [
+      ProjectId,
+      version,
+      Tool,
+      S.NullOr(
+        S.Struct({ shotId: ClipId, description: S.NonEmptyString.check(S.isMaxLength(1000)) }),
+      ),
+    ],
+    S.String,
+  ),
   getPreview: method([ProjectId, version], Preview),
   /**
    * How loud each music and voice file of a version is in every tenth of a second, from 0 to 100.
@@ -416,6 +403,9 @@ export const desktopMethods = {
       S.Struct({
         language: S.Literals(["en", "pl"]),
         canExport: S.Boolean,
+        films: S.Array(S.Struct({ id: ProjectId, name: S.String })),
+        activeFilm: S.NullOr(ProjectId),
+        canChangeFilm: S.Boolean,
         textFocus: S.Boolean,
         canUndo: S.Boolean,
         canRedo: S.Boolean,

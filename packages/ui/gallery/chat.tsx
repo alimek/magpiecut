@@ -7,6 +7,8 @@ import {
   ChatShots,
   ChatStep,
   ChatSteps,
+  ChevronDownIcon,
+  Menu,
   MessageField,
   Select,
 } from "../src/index.ts";
@@ -31,11 +33,13 @@ function Picker({ source = false }: { readonly source?: boolean }) {
 function Composer({
   start = false,
   disabledReason,
+  sendDisabled = false,
   onSend,
   onStop,
 }: {
   readonly start?: boolean;
   readonly disabledReason?: string;
+  readonly sendDisabled?: boolean;
   readonly onSend: (text: string) => void;
   readonly onStop?: () => void;
 }) {
@@ -54,6 +58,7 @@ function Composer({
       model={<Picker />}
       source={start ? <Picker source /> : null}
       sendLabel="Send"
+      sendDisabled={sendDisabled}
       onSend={(text) => {
         onSend(text);
         setValue("");
@@ -258,7 +263,23 @@ function ConversationDemo({
       </div>
       <div className="h-213 w-full max-w-120">
         <ChatColumn
+          announcement={messages.at(-1)?.text ?? ""}
           title="Lofoten 2026"
+          titleControl={
+            <Menu
+              trigger={
+                <Button size="sm" variant="ghost" trailingIcon={<ChevronDownIcon size={13} />}>
+                  Lofoten 2026
+                </Button>
+              }
+              items={["New film", "Rename film", "Delete film"].map((label) => ({
+                kind: "item",
+                label,
+                value: label,
+              }))}
+              onAction={notify}
+            />
+          }
           jumpToLatestLabel="Jump to latest"
           headerActions={
             <Button size="sm" onClick={() => notify("Version history")}>
@@ -313,7 +334,14 @@ export function ChatGallery({ notify }: { readonly notify: (text: string) => voi
             onAnswer={setAnswer}
           />
         </div>
-        <Composer disabledReason="Finish describing the library to start a film." onSend={notify} />
+        <div className="flex flex-col gap-3">
+          <Composer
+            disabledReason="Finish describing the library to start a film."
+            onSend={notify}
+          />
+          <p className="text-sm text-secondary">You can write while the model connects.</p>
+          <Composer sendDisabled onSend={notify} />
+        </div>
       </div>
     </section>
   );

@@ -11,7 +11,7 @@ Videos also get a list of moments. Each has a start, an end, a description and a
 - The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go up to a minute at a time. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
 - MagpieCut moves estimated boundaries to the closest detected picture change or phrase edge within half a second. Times are stored in milliseconds from the start of the video.
 
-## Your own model · Built
+## Your own model
 
 A [configured model](tools.md) must pass the picture check before it can describe footage. The app sends one item at a time and uses shorter parts for detailed video descriptions with a small context. It sends the same labelled sheets and keeps the sampling rate.
 
@@ -28,7 +28,7 @@ The original is only read. Temporary audio stays on the Mac. The microphone is n
 ## Reuse and limits
 
 - Nothing is described before the user chooses it. Only items approved in the iCloud download dialog may use the network to fetch footage. Approval keeps the chosen quality and also applies to an automatic second look.
-- The picker and film screen count new and repeat requests. A description belongs to its item across films. Older notes still work, with unlabelled moments treated as scenes. They count toward the next refresh. High also refreshes descriptions made from previews.
+- The library counts new and repeat requests. A description belongs to its item across films. Older notes still work, with unlabelled moments treated as scenes. They count toward the next refresh. High also refreshes descriptions made from previews.
 - Fast action between samples can be missed. Speech can be missed, especially at part boundaries or after a change of language. Sound labels and times are estimates. One unreadable item does not stop the rest.
 
 ## Shared library
@@ -40,7 +40,7 @@ In **Library**, choose **Quick** or **Every second**. Every second uses Automati
 - **Pause** keeps completed descriptions. **Continue** resumes work. A pause explains what to fix. Use Settings to choose a different model. **Try again** retries failed files.
 - When files need a download, confirm the displayed count or continue with local files only. The approval covers only the items in that offer, even if a source changes while the dialog is open.
 - Search for a word or the beginning of a word. Results include times, speech and sounds. Selecting a result opens the matching moment. Click a timed row to play a local video from that point. The strip shows the relative lengths and ratings of scenes. **Describe again** keeps the old note searchable until the replacement succeeds.
-- **Use in a film** adds the file to the current film selection. It does not insert a shot into the cut.
+- **Use in a film** opens the current film or New film and puts the file name in the message. Edit it before sending.
 
 ### Queue and search rules
 
@@ -49,7 +49,7 @@ In **Library**, choose **Quick** or **Every second**. Every second uses Automati
 - A missing tool, sign-out or usage limit pauses the queue immediately with a reason. A bad item is marked failed while the rest continue. If a tool fails without saying why, the queue retries unfinished items individually and pauses after three consecutive tool failures on those retries. Resume retries failed items.
 - Search matches word prefixes across the summary, details and individual moments, with or without Polish accents. Filters cover media and moment kind, capture dates, a geographic rectangle, item length, source and moment quality. Each hit gives the item, start and end in milliseconds, kind, quality and summary. Older moments count as scenes. A note with no moments matches as one scene covering the item, with both times zero for a still. Full notes can be read by item ID.
 
-### Finding footage in chat · Built
+### Finding footage in chat
 
 An empty search gives the editor counts, dates by media type, approximate places and the largest sources by name within the film’s scope. Each search returns the matching moment and file counts, the number of items still without notes and up to 16 moments. Search can narrow by word prefixes, capture dates, media type, moment kind or quality. Dates start at `from` and stop before `until`. SQLite pages the results and favours different files, local originals and strong moments. The same item keeps its short reference across searches in a turn.
 

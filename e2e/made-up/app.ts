@@ -25,6 +25,7 @@ type MadeUp = {
   readonly correctFilm: (instruction: string) => Promise<void>;
   /** The user's home folder, which is where films are saved. */
   readonly home: string;
+  readonly describe: () => Promise<void>;
   /** Takes the footage from disk to the first version of a film, as a user would. */
   readonly makeFilm: (name: string) => Promise<void>;
   /** Starts the app, or starts it again on what it has saved. */
@@ -85,7 +86,16 @@ export const test = base.extend<{ madeUp: MadeUp }>({
       );
     };
 
+    const describe = async () => {
+      await screen.getByRole("button", en.library.addDisk).click();
+      await screen.getByRole("button", en.newFilm.describeCta(footage.length)).click();
+      await screen.getByRole("tab", en.app.nav.film).click();
+      await expect(screen.getByText(en.film.ready(footage.length), { exact: false })).toBeVisible({
+        timeout: 20_000,
+      });
+    };
     await provide({
+      describe,
       breakTool: (tool) => writeFile(brokenFile(tool), ""),
       correctFilm: async (instruction) => {
         await screen.getByRole("textbox", en.edit.promptAriaLabel).fill(instruction);
@@ -93,15 +103,9 @@ export const test = base.extend<{ madeUp: MadeUp }>({
       },
       home,
       makeFilm: async (name) => {
-        const button = (label: string) => screen.getByRole("button", label);
-        await screen.getByRole("tab", en.app.nav.film).click();
-        await screen.getByRole("textbox", en.newFilm.titleLabel).fill(name);
-        await screen.getByRole("textbox", en.newFilm.promptAriaLabel).fill("Colours that move.");
-        await screen.getByRole("radio", en.newFilm.lengthOptions.s30).click();
-        await screen.getByRole("radio", en.newFilm.voiceOptions.none).click();
-        await button(en.newFilm.addFromDisk).click();
-        await button(en.newFilm.describeCta(footage.length)).click();
-        await button(en.footage.buildFilm).click();
+        await describe();
+        await screen.getByRole("textbox", en.film.prompt).fill(name);
+        await screen.getByRole("button", en.edit.sendLabel).click();
         // The first film starts every tool for the first time, which can be slow on a cold machine.
         await expect(screen.getByRole("button", en.edit.versionLabel(1))).toBeVisible({
           timeout: 20_000,

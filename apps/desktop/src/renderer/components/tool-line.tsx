@@ -3,21 +3,11 @@ import { AlertTriangleIcon, Button } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
 import { getToolLineState } from "../rules/tool-rules.ts";
 
-type ToolLineJob =
-  | {
-      readonly kind: "describe";
-      readonly count: number;
-      readonly renew: number;
-      readonly quality: DescriptionQuality;
-    }
-  | {
-      readonly kind: "plan";
-      readonly describedCount: number;
-    }
-  | {
-      readonly kind: "revise";
-    };
-
+type ToolLineJob = {
+  readonly count: number;
+  readonly renew: number;
+  readonly quality: DescriptionQuality;
+};
 export interface ToolLineProps {
   readonly job: ToolLineJob;
   readonly tools: Tools;
@@ -43,7 +33,7 @@ export function ToolLine({
   onOpenToolGuide,
   t,
 }: ToolLineProps) {
-  const role = job.kind === "describe" ? "describe" : "plan";
+  const role = "describe";
   const state = getToolLineState(role, tools, toolsLoaded);
 
   if (state.status === "checking") {
@@ -88,12 +78,7 @@ export function ToolLine({
   }
 
   const toolName = state.toolName ?? t.tools.fullNames[state.toolId];
-  const baseText =
-    job.kind === "describe"
-      ? t.tools.toolLine.describe(job.count, job.renew, job.quality, toolName)
-      : job.kind === "plan"
-        ? t.tools.toolLine.plan(job.describedCount, toolName)
-        : t.tools.toolLine.revise(toolName);
+  const baseText = t.tools.toolLine.describe(job.count, job.renew, job.quality, toolName);
   const costText = state.cost === "unknown" ? "" : t.tools.toolLine.cost[state.cost];
 
   return (

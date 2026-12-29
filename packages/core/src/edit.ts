@@ -21,6 +21,9 @@ const { framing, subject, readableText } = VideoClip.fields;
 const source = { assetId, label, sourceInMs, livePart, framing, subject, readableText };
 const index = Schema.Int;
 const effectEdits = [
+  Schema.TaggedStruct("SetMusicLevel", {
+    gainDb: Schema.Finite.check(Schema.isBetween({ minimum: -60, maximum: 0 })),
+  }),
   Schema.TaggedStruct("SetSpeed", { id: ClipId, speedPercent: SpeedPercent }),
   Schema.TaggedStruct("SetColour", { id: ClipId, colour: Schema.NullOr(Colour) }),
   Schema.TaggedStruct("SetMovement", { id: ClipId, movement: Schema.NullOr(Movement) }),
@@ -90,6 +93,9 @@ function resizeScene(video: Array<VideoClip>, scene: Placement, length: number):
 // Mutate only the working copy. Return the original timeline boundary where
 // the change in length takes effect, or undefined for an invalid edit.
 function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undefined {
+  if (edit._tag === "SetMusicLevel") {
+    return cut.music.length ? 0 : undefined;
+  }
   if (edit._tag === "SetFilmFades") {
     return 0;
   }
@@ -266,6 +272,13 @@ export function editCut(
     manual: true,
     version: cut.version + 1,
   };
+  if (edit._tag === "SetMusicLevel") {
+    return Result.succeed({
+      ...cut,
+      ...version,
+      music: cut.music.map((clip) => ({ ...clip, gainDb: edit.gainDb })),
+    });
+  }
   if (isEffect(tag) && tag !== "SetSpeed") {
     return Result.succeed({ ...cut, ...version, ...fades, video });
   }

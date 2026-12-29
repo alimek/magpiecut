@@ -353,7 +353,7 @@ export function Sources(props: Props) {
                     <ToolLine
                       tools={tools}
                       toolsLoaded={props.toolsLoaded}
-                      job={{ kind: "describe", count, renew: counts?.renew ?? 0, quality }}
+                      job={{ count, renew: counts?.renew ?? 0, quality }}
                       onOpenSettings={props.onOpenSettings}
                       onOpenToolGuide={props.onOpenToolGuide}
                       t={t}
@@ -389,7 +389,6 @@ export function Sources(props: Props) {
           onOpenPhotosSettings={props.onOpenPhotosSettings}
           onAddFromDisk={() => void addDisk()}
           initialAlbumIds={albums.flatMap((a) => (a.albumId ? [a.albumId] : []))}
-          quality={quality}
           onAddAlbums={(albums) => void addAlbums(albums)}
           onError={onError}
           t={t}

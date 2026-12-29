@@ -118,10 +118,12 @@ describe("library choices", () => {
   it("keeps a paused queue, unfinished work, and consent only for the chosen cloud item", async () => {
     const first = clip("first", true),
       second = clip("second", true);
+    db.reconcile("all", [boat, first, clip("damaged")].map(item));
+    const offer = db.offerDownloads("automatic");
     db.reconcile("all", [boat, first, second, clip("damaged")].map(item));
     expect(db.state([])).toMatchObject({ paused: "paused", waiting: 2, cloud: 2 });
     db.resume(options);
-    db.approve([first.id]);
+    db.acceptDownloads(offer.token);
     db.fail(clip("damaged").id);
     db.save(note());
     db.pause("limitReached");

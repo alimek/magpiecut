@@ -17,11 +17,9 @@ export function LiveJobStatus({ job, progress, onCancel, t }: Props) {
   const value = useLiveValue(progress, (current) => current);
   const elapsed = useElapsedSeconds(job.startedAt);
   const detail =
-    job.kind === "describe" && value && value.total > 0
-      ? t.history.count(value.done, value.total)
-      : value && value.total > 0 && (value.total > 1 || value.done > 0)
-        ? Math.round((100 * value.done) / value.total) + "%"
-        : formatElapsedSeconds(elapsed);
+    value && value.total > 0 && (value.total > 1 || value.done > 0)
+      ? Math.round((100 * value.done) / value.total) + "%"
+      : formatElapsedSeconds(elapsed);
   const label = jobLabel(job.kind, value?.stage ?? job.stage, t);
   return <JobStatus label={label} detail={detail} cancel={t.common.cancel} onCancel={onCancel} />;
 }

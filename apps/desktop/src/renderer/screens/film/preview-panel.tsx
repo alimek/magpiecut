@@ -20,7 +20,7 @@ import type { LiveValue } from "../../hooks/live-value.ts";
 import type { Messages } from "../../i18n/index.ts";
 import { buildExtendLastShotEdit } from "../../rules/edit-rules.ts";
 import type { CutVoiceProblem } from "../../rules/edit-rules.ts";
-import type { EditScreenProps } from "../edit-screen.tsx";
+import type { StageProps } from "./stage.tsx";
 
 function formatTimecodeLong(frame: number, fps: number): string {
   const safeFps = Math.max(1, Math.round(fps));
@@ -60,7 +60,7 @@ export interface PreviewPanelProps {
   readonly playLocked: boolean;
   readonly onTogglePlay: () => void;
   readonly onSeek: (frame: number) => void;
-  readonly onManualEdit: EditScreenProps["onManualEdit"];
+  readonly onManualEdit: StageProps["onManualEdit"];
   readonly onPrepareMedia: () => void;
   readonly onShortenLine: () => void;
   readonly t: Messages;
@@ -119,7 +119,7 @@ export function PreviewPanel({
   const missingCloudCount = preview?.missingAssetIds.length ?? 0;
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden px-5 py-4">
+    <main className="justify-safe-center flex min-h-0 min-w-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-4">
       {notice}
       {lost.length > 0 ? (
         <Banner
@@ -178,7 +178,7 @@ export function PreviewPanel({
         />
       ) : null}
 
-      <div className="@container-size flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-3">
+      <div className="@container-size flex min-h-36 w-full flex-1 flex-col items-center justify-center gap-3">
         {/* The largest frame of the film's shape that fits above the controls, which are as wide. */}
         <div
           className="shrink-0 overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-md"
@@ -216,7 +216,7 @@ export function PreviewPanel({
         </div>
 
         <div
-          className="@container flex h-control-md min-w-56 shrink-0 items-center justify-between gap-4"
+          className="@container flex h-control-md min-w-60 shrink-0 items-center justify-between gap-1"
           style={{ width: pictureWidth }}
         >
           <div className="font-mono text-xs whitespace-nowrap text-ink tabular-nums">
@@ -240,7 +240,7 @@ export function PreviewPanel({
               label={isPlaying ? t.edit.pause : t.edit.play}
               size="md"
               variant="secondary"
-              shape="circle"
+
               disabled={playLocked || preview === null}
               onClick={onTogglePlay}
             />
@@ -254,7 +254,7 @@ export function PreviewPanel({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs whitespace-nowrap text-muted @md:inline">
+            <span className="hidden text-xs whitespace-nowrap text-muted @xl:inline">
               {t.edit.previewMeta(project.height, fps)}
             </span>
             <IconButton

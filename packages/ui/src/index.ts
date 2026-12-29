@@ -12,11 +12,9 @@ export { Checkbox, type CheckboxProps } from "./components/checkbox.tsx";
 export {
   ChatColumn,
   type ChatColumnProps,
-  Conversation,
   type ConversationAction,
   type ConversationChangeItem,
   type ConversationMessage,
-  type ConversationProps,
 } from "./components/conversation.tsx";
 export { CreditLine, type CreditLineProps } from "./components/credit-line.tsx";
 export { Dialog, type DialogProps } from "./components/dialog.tsx";
@@ -66,12 +64,7 @@ export {
 export { Disclosure, type DisclosureProps } from "./components/disclosure.tsx";
 export { SidebarRow, type SidebarRowProps } from "./components/sidebar-row.tsx";
 export { Tabs, type TabItem, type TabsProps } from "./components/tabs.tsx";
-export {
-  PromptField,
-  TextField,
-  type PromptFieldProps,
-  type TextFieldProps,
-} from "./components/text-field.tsx";
+export { TextField, type TextFieldProps } from "./components/text-field.tsx";
 export { ThumbnailImage } from "./components/thumbnail-image.tsx";
 export {
   Timeline,
@@ -117,7 +110,6 @@ export {
 export * from "./icons.tsx";
 export { computeCheckedState, type CheckedState } from "./rules/selection.ts";
 export { HistoryPicker } from "./components/history-picker.tsx";
-export { CorrectionStatus } from "./components/correction-status.tsx";
 export { JobStatus } from "./components/job-status.tsx";
 export { ChatStep, ChatSteps, type ChatStepProps } from "./components/chat-step.tsx";
 export { ChatShot, ChatShots, type ChatShotProps } from "./components/chat-shot.tsx";

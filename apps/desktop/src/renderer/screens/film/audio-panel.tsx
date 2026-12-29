@@ -1,7 +1,15 @@
 import { OWN_VOICE_ID } from "@magpiecut/core";
 import type { ClipId, Cut, Project, VoiceLine } from "@magpiecut/core";
-import { Badge, Button, MicIcon, MusicIcon, PanelNotice, PickerButton } from "@magpiecut/ui";
-import { useEffect, useMemo, useState } from "react";
+import {
+  Badge,
+  Button,
+  MicIcon,
+  MusicIcon,
+  PanelNotice,
+  PickerButton,
+  Select,
+} from "@magpiecut/ui";
+import { useRef, useEffect, useMemo, useState } from "react";
 import type { VoiceOption } from "../../hooks/use-edit-session.ts";
 import type { Listening } from "../../hooks/use-listen.ts";
 import type { OwnVoice } from "../../hooks/use-own-voice.ts";
@@ -50,6 +58,8 @@ export interface AudioPanelProps {
     voiceId: string,
     corrections: ReadonlyArray<{ readonly id: ClipId; readonly text: string }>,
   ) => void;
+  readonly musicSelected: boolean;
+  readonly onLevel: (gainDb: number) => void;
   readonly onPickMusic: () => void;
   readonly onRemoveMusic: () => void;
   readonly t: Messages;
@@ -74,6 +84,8 @@ export function AudioPanel({
   onSilenceFilm,
   onRecordVoiceOver,
   onPickMusic,
+  musicSelected,
+  onLevel,
   onRemoveMusic,
   t,
 }: AudioPanelProps) {
@@ -89,7 +101,13 @@ export function AudioPanel({
   const { drafts, own } = narration;
   const ownLines = lines.filter(({ recording }) => recording?.voiceId === OWN_VOICE_ID).length;
   const allOwn = lines.length > 0 && ownLines === lines.length;
-  const hasMusic = cut.music.length > 0;
+  const track = cut.music[0];
+  const musicRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (musicSelected) {
+      musicRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [musicSelected]);
 
   // Nothing records or plays once its line can't be seen.
   const { leave } = own;
@@ -224,7 +242,7 @@ export function AudioPanel({
       </section>
 
       {/* Music section */}
-      <section className="flex flex-col gap-2 border-t border-border-subtle pt-3">
+      <section ref={musicRef} className="flex flex-col gap-2 border-t border-border-subtle pt-3">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <MusicIcon size={13} />
           <span>{text.musicHeading}</span>
@@ -245,7 +263,7 @@ export function AudioPanel({
           >
             {text.pickMusicFile}
           </Button>
-          {hasMusic ? (
+          {track ? (
             <Button
               size="sm"
               variant="ghost"
@@ -257,6 +275,17 @@ export function AudioPanel({
             </Button>
           ) : null}
         </div>
+        {track ? (
+          <Select
+            label={t.film.level}
+            disabled={!!busyReason}
+            value={String(track.gainDb)}
+            options={[...new Set([0, -3, -6, -9, -12, -15, -18, -24, -30, -40, -60, track.gainDb])]
+              .sort((a, b) => b - a)
+              .map((db) => ({ value: String(db), label: db + " dB" }))}
+            onValueChange={(value) => onLevel(Number(value))}
+          />
+        ) : null}
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted">{text.suggestedKeywords}</span>
           <div className="flex flex-wrap gap-1">

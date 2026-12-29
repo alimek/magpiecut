@@ -1,7 +1,7 @@
 import type { Tool, ToolId } from "@magpiecut/core";
 import { Button } from "@magpiecut/ui";
 import { useState } from "react";
-import { PausedJobDialog } from "./paused-describe-dialog.tsx";
+import { PausedJobDialog } from "./paused-job-dialog.tsx";
 import type { Messages } from "../i18n/index.ts";
 import type { PausedJobModel } from "../rules/tool-rules.ts";
 

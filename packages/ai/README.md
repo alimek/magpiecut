@@ -3,11 +3,10 @@
 `findTools` discovers installed command-line tools. `discoverTools(helperPath)` also queries the macOS voice helper. The [catalogue](src/catalog.ts) gives the supported jobs in preference order. `toolOptions(role, installed)` also includes missing candidates. Status checks never generate content. See [accounts and limits](../../docs/ai-tools.md).
 
 - `describeFootage(tool, options)` is a stream. Save each description as it arrives. If the stream fails, run it again with the saved ones as `existing` and only the rest is sent.
-- `planCut(tool, options)` returns version 1, or the next free version when `cuts` isn't empty.
-- `reviseCut(tool, options)` returns the next version and a list of changes. Clips that stay keep their IDs, so `diffCuts` shows what really changed.
-- `tool.makePicture(request)` accepts an optional local `reference` and `transparent` requirement. It decodes a single PNG before saving the original bytes and returning its new file name. Supplying `pictures` to a plan or revision lets only the accepted draft create overlays.
+- [`chat`](src/chat/turn.ts) streams searches, edits, questions and replies. The tool reads the film and submits changes to a draft. A turn can finish without a new version.
+- `tool.makePicture(request)` accepts an optional local `reference` and `transparent` requirement. It decodes a single PNG before saving the original bytes and returning its new file name.
 
-A plan has no sound files. `voiceScript` holds every line with an estimated length and `musicBrief` describes the music. `packages/audio` records the lines. Later revisions keep the recording of every line whose text stays, and music as long as its brief stays, placed to end with the film.
+A new script has no sound files. `voiceScript` holds every line with an estimated length and `musicBrief` describes the music. `packages/audio` records the lines. Later revisions keep the recording of every line whose text stays, and music as long as its brief stays, placed to end with the film.
 
 Interrupting any of these stops the tool and everything it started.
 
@@ -19,4 +18,4 @@ Codex and Antigravity save pictures they make in their own folders and leave the
 
 ## Prompts
 
-Prompts are in `src/prompts`. Raising `DESCRIPTION_PROMPT_VERSION` in core includes older descriptions in the count shown before the user sends selected footage again.
+The editor instructions are in `src/chat/turn.ts` and the description prompt is in `src/prompts`. Raising `DESCRIPTION_PROMPT_VERSION` in core includes older descriptions in the count shown before the user sends selected footage again.

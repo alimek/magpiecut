@@ -35,7 +35,7 @@ export function editNote(note: AssetDescription) {
     ),
   };
 }
-export type EditContext = Omit<DraftContext, "descriptions"> & {
+export type EditContext = DraftContext & {
   descriptions: ReadonlyMap<AssetId, ReturnType<typeof editNote>>;
 };
 
@@ -315,9 +315,7 @@ export function applyChanges(
       const error = result.failure;
       const reason =
         "problems" in error
-          ? explainCutProblems(error.problems, error.proposed, footage, frameRate, "chat")
-              .map(({ message }) => message)
-              .join(" ")
+          ? explainCutProblems(error.problems, error.proposed, footage, frameRate)
           : "Check the index and the source range.";
       return `Change ${step + 1} failed. ${reason}`;
     }

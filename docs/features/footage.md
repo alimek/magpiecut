@@ -1,12 +1,12 @@
 # Footage
 
-The user picks albums or single items from Apple Photos and adds files from disk. Photos is the main source, disk the addition.
+Choose Photos albums, the whole Photos library, disk folders or individual files in Library.
 
 ## Rules
 
-- A file on disk is identified by its path, size and modification time. If it changes, pick it again for a new plan. When a film loses a file, its shots are empty in the preview and the app names the file. A correction by AI replaces those shots. Export needs every file.
+- A file on disk is identified by its path, size and modification time. If it changes, describe the new file before using it again. When a film loses a file, its shots are empty in the preview and the app names the file. A correction by AI replaces those shots. Export needs every file.
 - Originals stay where they are and are only read. The app stores identifiers. Only clips used in a film are copied into its folder.
-- Footage can be removed from a film (from the chosen files list on Film with inline Undo and Remove all, from the context menu, the details, or with Delete on a focused clip) and a film's selection can be cleared and saved as empty. Originals stay untouched, descriptions remain saved, and existing cut versions keep working because their source references are retained.
+- Removing a shot from the timeline leaves the original and the descriptions intact. Earlier versions retain the source references they need.
 - The app asks for access to Photos after a user action, never on start. When access is denied or limited, it opens the Photos privacy pane in System Settings and re-reads access when the window regains focus; without access, the picker hides search and selection controls and offers adding from disk.
 - Browsing never downloads from iCloud. The helper keeps network access off unless the user chooses a download or confirms an export with the iCloud count shown. The player downloads only the items it reported missing.
 - An edited photo or video is used the way it looks after the edit. Edits that Photos only plays back, such as slow motion, use the camera's file.
@@ -15,7 +15,7 @@ The user picks albums or single items from Apple Photos and adds files from disk
 
 ## Shared library
 
-On first start, **Library** asks what the AI may use in films. A saved film still opens on its last version. Picking footage on the Film tab grants access for that film only.
+On first start, **Library** asks what the AI may use in films. A saved film still opens on its last version. On the Film tab, choose all described footage or one source before sending the first message.
 
 - Choose whole albums in the Photos picker. The small pictures preview an album. Clicking one selects or clears that entire album. **Whole library** includes everything Photos shares with MagpieCut. Switching back keeps the chosen albums.
 - Add folders or files from disk. Check the counts and previews, choose the model and sampling rate, then confirm **Describe**. **Add source** returns to the source list. Later additions use the current queue settings.

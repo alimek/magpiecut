@@ -129,28 +129,6 @@ export const needsDescription = (
     ((quality !== "quick" && description.inputQuality === "quick") ||
       (quality === "high" && description.inputQuality !== "high")));
 
-export function descriptionCounts(
-  ids: Iterable<AssetId>,
-  notes: ReadonlyMap<AssetId, AssetDescription>,
-  quality: DescriptionQuality,
-) {
-  let send = 0,
-    renew = 0,
-    reuse = 0;
-  for (const id of ids) {
-    const note = notes.get(id);
-    if (needsDescription(note, quality)) {
-      send++;
-      if (note) {
-        renew++;
-      }
-    } else {
-      reuse++;
-    }
-  }
-  return { send, renew, reuse };
-}
-
 /** An original that has been copied into the project folder and can be opened as a normal file. */
 export const ResolvedMedia = Schema.Struct({
   assetId: AssetId,

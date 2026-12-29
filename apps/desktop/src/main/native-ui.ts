@@ -1,5 +1,11 @@
 import type { Consent } from "./storage";
-import type { ConfirmOptions, ContextMenuItem, JobEvent, MenuAction } from "@magpiecut/core";
+import type {
+  ConfirmOptions,
+  ContextMenuItem,
+  Project,
+  JobEvent,
+  MenuAction,
+} from "@magpiecut/core";
 import { existsSync } from "node:fs";
 import { errorLog } from "./error-log";
 import { app, dialog, Menu, Notification, shell } from "electron";
@@ -68,11 +74,8 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobDoneTitle: "MagpieCut finished",
     jobFailedTitle: "MagpieCut could not finish",
     jobKinds: {
-      describe: "Footage descriptions are ready.",
       chat: "Your editor replied.",
-      plan: "First cut is ready.",
       pictures: "Picture request finished.",
-      revise: "Revised cut is ready.",
       export: "Export is ready.",
       prepare: "Originals downloaded from iCloud.",
       voice: "Voice-over recording is ready.",
@@ -108,11 +111,8 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobDoneTitle: "MagpieCut zakończył pracę",
     jobFailedTitle: "MagpieCut napotkał błąd",
     jobKinds: {
-      describe: "Opisy materiałów są gotowe.",
       chat: "Montażysta odpowiedział.",
-      plan: "Pierwszy montaż jest gotowy.",
       pictures: "Zakończono pracę nad ilustracją.",
-      revise: "Poprawiona wersja jest gotowa.",
       export: "Eksport jest gotowy.",
       prepare: "Pobrano oryginały z iCloud.",
       voice: "Nagranie lektora jest gotowe.",
@@ -131,7 +131,14 @@ export function setApplicationMenu(
   canExport: boolean,
   onAction: (action: MenuAction) => void,
   checkForUpdates: () => void,
-  history?: { textFocus: boolean; canUndo: boolean; canRedo: boolean },
+  history?: {
+    textFocus: boolean;
+    canUndo: boolean;
+    canRedo: boolean;
+    films: ReadonlyArray<Pick<Project, "id" | "name">>;
+    activeFilm: Project["id"] | null;
+    canChangeFilm: boolean;
+  },
 ): void {
   const l = LABELS[language];
 
@@ -171,6 +178,27 @@ export function setApplicationMenu(
           label: l.newFilm,
           accelerator: "CmdOrCtrl+N",
           click: () => onAction("new-film"),
+        },
+        {
+          label: language === "pl" ? "Otwórz film" : "Open Film",
+          enabled: !!history?.films.length,
+          submenu:
+            history?.films.map(({ id, name }) => ({
+              label: name,
+              type: "checkbox" as const,
+              checked: id === history.activeFilm,
+              click: () => onAction({ openFilm: id }),
+            })) ?? [],
+        },
+        {
+          label: language === "pl" ? "Zmień nazwę filmu…" : "Rename Film…",
+          enabled: !!history?.canChangeFilm,
+          click: () => onAction("rename-film"),
+        },
+        {
+          label: language === "pl" ? "Usuń film…" : "Delete Film…",
+          enabled: !!history?.canChangeFilm,
+          click: () => onAction("delete-film"),
         },
         {
           label: l.exportFilm,

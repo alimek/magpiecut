@@ -26,13 +26,34 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
 
   await madeUp.start("pl");
   await shows(pl.library.title);
-  await expect(screen.getByText(pl.library.speech, { exact: false })).toBeVisible();
   await keepPicture("start-pl");
   await madeUp.start("en");
   await shows(en.library.title);
-  await expect(screen.getByText(en.library.speech, { exact: false })).toBeVisible();
   await keepPicture("start-en");
-  await madeUp.makeFilm("Colours");
+  await madeUp.describe();
+  await shows(en.film.title);
+  await madeUp.start("pl");
+  await screen.getByRole("tab", pl.app.nav.film).click();
+  await shows(pl.film.title);
+  await expect(screen.getByRole("combobox", pl.film.model)).toHaveValue(/claude/u);
+  await keepPicture("new-film-pl");
+  await madeUp.start("en");
+  await screen.getByRole("tab", en.app.nav.film).click();
+  await screen.getByRole("button", en.film.examples[0] ?? "").click();
+  await expect(screen.getByRole("textbox", en.film.prompt)).toHaveValue(en.film.examples[0] ?? "");
+  await expect(screen.getByRole("combobox", en.film.model)).toHaveValue(/claude/u);
+  await keepPicture("new-film-en");
+  await screen.getByRole("textbox", en.film.prompt).fill("Help me choose");
+  await screen.getByRole("button", en.edit.sendLabel).click();
+  await says(en.film.preview);
+  await expect(screen.getByRole("button", en.film.decide)).toBeVisible();
+  await keepPicture("question-en");
+  await madeUp.start("pl");
+  await expect(screen.getByRole("button", pl.film.decide)).toBeVisible();
+  await keepPicture("question-pl");
+  await madeUp.start("en");
+  await screen.getByRole("button", en.film.decide).click();
+  await shows(en.film.readyVersion(1, "0:09"));
 
   for (const { language, t } of [
     { language: "en", t: en },
@@ -45,12 +66,7 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         name: "library",
         open: async () => {
           await openTab(t.app.nav.library);
-          if (language === "en") {
-            await screen.getByRole("button", t.library.addDisk).click();
-            await screen.getByRole("button", t.library.browse).click();
-          }
           await says(t.library.everything);
-          await expect(screen.getByText("Made-up footage", { exact: false }).first()).toBeVisible();
         },
       },
       {
@@ -77,28 +93,23 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         name: "film",
         open: async () => {
           await openTab(t.app.nav.film);
-          await says(t.newFilm.diskRowTitle(3));
-          await says(t.newFilm.chosenFilesHeading(3));
+          await shows(t.film.readyVersion(1, "0:09"));
         },
       },
       {
-        name: "footage",
+        name: "shot",
         open: async () => {
-          await openTab(t.app.nav.footage);
-          await shows(t.footage.momentsHeading);
-          await expect(
-            screen.getByText(t.tools.toolLine.plan(3, t.tools.fullNames.claude), { exact: false }),
-          ).toBeVisible();
+          await screen.getByRole("button", t.film.looks.sunset).click();
+          await shows(t.film.shot);
         },
       },
       {
-        name: "edit",
+        name: "sound",
         open: async () => {
-          await openTab(t.app.nav.edit);
-          await shows(t.edit.conversationTitle);
-          await expect(
-            screen.getByText(t.tools.toolLine.revise(t.tools.fullNames.claude), { exact: false }),
-          ).toBeVisible();
+          await screen.getByRole("button", t.film.looks.sunset).press("Escape");
+          await expect(screen.getByRole("heading", t.film.shot)).toBeHidden();
+          await screen.getByRole("button", t.edit.tracks.music, { exact: true }).click();
+          await shows(t.edit.tabs.audio);
         },
       },
       {

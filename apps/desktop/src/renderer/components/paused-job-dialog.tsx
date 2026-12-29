@@ -5,12 +5,15 @@ import { useState } from "react";
 import type { Messages } from "../i18n/index.ts";
 import type { PausedJobModel, PausedOptionReason } from "../rules/tool-rules.ts";
 
-export interface PausedDescribeDialogProps {
+interface PausedJobDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly model: PausedJobModel;
-  readonly describedCount: number;
-  readonly remainingCount: number;
+  readonly title: string;
+  readonly description: string;
+  readonly groupLabel: string;
+  readonly dismiss: string;
+  readonly trigger?: React.ReactElement;
   readonly busy: boolean;
   readonly onContinueWithTool: (toolId: ToolId) => void;
   readonly onRetryTool: (toolId: ToolId) => void;
@@ -46,37 +49,6 @@ function toneForReason(reason: PausedOptionReason): ToolOptionReasonTone {
   }
   return "warning";
 }
-
-export function PausedDescribeDialog({
-  describedCount,
-  remainingCount,
-  ...props
-}: PausedDescribeDialogProps) {
-  const { t, model } = props;
-  const text = t.footage.paused;
-  return (
-    <PausedJobDialog
-      {...props}
-      title={text.dialogTitle}
-      description={text.dialogDescription(
-        model.failedToolName,
-        text.reasons[model.failureReason],
-        describedCount,
-        remainingCount,
-      )}
-      groupLabel={text.toolsGroupLabel}
-      dismiss={text.keepWhatsDone}
-    />
-  );
-}
-
-type PausedJobDialogProps = Omit<PausedDescribeDialogProps, "describedCount" | "remainingCount"> & {
-  readonly title: string;
-  readonly description: string;
-  readonly groupLabel: string;
-  readonly dismiss: string;
-  readonly trigger?: React.ReactElement;
-};
 
 export function PausedJobDialog({
   open,

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import { descriptionCounts } from "@magpiecut/core";
 import type { MediaAsset } from "@magpiecut/core";
 import { Effect, Stream } from "effect";
 import { describeFootage, needsDescription } from "../src/index.ts";
@@ -58,17 +57,6 @@ const collect = (
 };
 
 describe("choosing what to describe", () => {
-  it("counts repeats separately from new items before sending any frames", () => {
-    const saved = [
-      description("old", { promptVersion: 0 }),
-      description("preview"),
-      description("full", { inputQuality: "high" }),
-    ];
-    const notes = new Map(saved.map((note) => [note.assetId, note]));
-    const ids = [...notes.keys(), asset("new").id];
-    expect(descriptionCounts(ids, notes, "automatic")).toEqual({ send: 2, renew: 1, reuse: 2 });
-    expect(descriptionCounts(ids, notes, "high")).toEqual({ send: 3, renew: 2, reuse: 1 });
-  });
   it("skips footage already described with the same prompt", () => {
     expect(needsDescription(description("road"), "automatic")).toBe(false);
   });

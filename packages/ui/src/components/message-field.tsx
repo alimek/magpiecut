@@ -14,6 +14,7 @@ export interface MessageFieldProps {
   readonly placeholder: string;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
+  readonly sendDisabled?: boolean;
   readonly sendLabel: string;
   readonly onSend: (text: string) => void;
   /** While present, Stop replaces Send. The next draft stays editable. */
@@ -30,6 +31,7 @@ export function MessageField({
   placeholder,
   value,
   onValueChange,
+  sendDisabled = false,
   sendLabel,
   onSend,
   stop,
@@ -39,7 +41,11 @@ export function MessageField({
 }: MessageFieldProps) {
   const [composing, setComposing] = useState(false);
   const disabled = Boolean(disabledReason);
-  const text = messageToSend(value, { composing, working: Boolean(stop), disabled });
+  const text = messageToSend(value, {
+    composing,
+    working: Boolean(stop),
+    disabled: disabled || sendDisabled,
+  });
   const send = () => {
     if (text !== null) {
       onSend(text);

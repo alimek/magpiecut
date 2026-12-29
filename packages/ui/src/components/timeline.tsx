@@ -41,6 +41,7 @@ export interface TimelineTrack {
   readonly id: string;
   readonly label: string;
   readonly kind: TimelineClipKind;
+  readonly onActivate?: () => void;
   readonly height?: number;
 }
 
@@ -1060,7 +1061,18 @@ export function Timeline({
               )}
               style={track.height !== undefined ? { height: `${track.height}px` } : undefined}
             >
-              {track.label}
+              {track.onActivate ? (
+                <Button
+                  className="min-w-0 truncate px-0 text-xs"
+                  variant="ghost"
+                  size="sm"
+                  onClick={track.onActivate}
+                >
+                  {track.label}
+                </Button>
+              ) : (
+                track.label
+              )}
             </div>
           ))}
         </div>

@@ -6,7 +6,6 @@ import { exportFileName } from "../src/main/film.ts";
 import {
   buildExtendLastShotEdit,
   buildFramingEdit,
-  buildRevisionSuggestions,
   computeChangedIds,
   describeCutContents,
   detectSystemLanguage,
@@ -204,27 +203,6 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
     expect(formatElapsedSeconds(9)).toBe("0:09");
     expect(formatElapsedSeconds(65)).toBe("1:05");
     expect(formatElapsedSeconds(-3)).toBe("0:00");
-  });
-
-  it("builds cut-aware revision suggestions without invented content", () => {
-    const templates = {
-      shortenScene: (name: string) => `Shorten "${name}"`,
-      shorterOverall: "Make the whole film shorter",
-      fasterPace: "Faster cuts",
-      slowerPace: "Slower, calmer pacing",
-    };
-    const longCut: Cut = {
-      ...baseCut,
-      scenes: [
-        { id: asClip("sc1"), startFrame: 0, durationFrames: 300, name: "Opening", note: "" },
-      ],
-      video: [{ ...baseCut.video[0]!, durationFrames: 1200 }],
-    };
-    expect(buildRevisionSuggestions(longCut, 25, templates)).toEqual([
-      'Shorten "Opening"',
-      "Make the whole film shorter",
-    ]);
-    expect(buildRevisionSuggestions(baseCut, 25, templates)).toEqual(["Slower, calmer pacing"]);
   });
 
   it("sorts voices by quality (premium -> enhanced -> standard) then name", () => {

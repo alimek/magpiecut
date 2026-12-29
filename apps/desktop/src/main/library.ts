@@ -129,12 +129,9 @@ export function libraryService(
         assets,
         run.options.quality,
         run.options.language,
-        () => undefined,
-        (event) => {
-          if (event._tag === "Described") {
-            consecutive = 0;
-            setCurrent(current.filter((id) => id !== event.description.assetId));
-          }
+        (done) => {
+          consecutive = 0;
+          setCurrent(current.filter((id) => id !== done));
         },
         run.downloads,
         run.options.tool,
@@ -310,7 +307,7 @@ export function libraryService(
     refresh();
   });
   const resume = Effect.fnUntraced(function* (options: DescribingOptions) {
-    if (!(yield* ai.requestConsent("describe", options.tool))) {
+    if (!(yield* ai.requestConsent(options.tool))) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
     again = false;
@@ -321,7 +318,6 @@ export function libraryService(
     kick();
   });
   return {
-    notify,
     add,
     remove,
     refresh,
@@ -337,12 +333,6 @@ export function libraryService(
     acceptDownloads: (token: string) =>
       database(() => {
         db.acceptDownloads(token);
-        notify();
-        kick();
-      }),
-    approve: (ids: ReadonlyArray<AssetId>) =>
-      database(() => {
-        db.approve(ids);
         notify();
         kick();
       }),
