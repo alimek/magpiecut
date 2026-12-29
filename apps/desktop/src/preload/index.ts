@@ -1,5 +1,4 @@
-import { desktopMethods, JobEvent, MenuAction } from "@magpiecut/core";
-import type { DesktopApi } from "@magpiecut/core";
+import { desktopMethods, JobEvent, MenuAction, UpdateState, Tools } from "@magpiecut/core";
 import { Schema } from "effect";
 import { contextBridge, ipcRenderer } from "electron";
 
@@ -13,19 +12,19 @@ const calls = Object.fromEntries(
     },
   ]),
 );
-const onJobEvent: DesktopApi["onJobEvent"] = (listener) => {
-  const receive = (_: unknown, data: unknown) => listener(Schema.decodeUnknownSync(JobEvent)(data));
-  ipcRenderer.on("magpie:event", receive);
-  return () => {
-    ipcRenderer.off("magpie:event", receive);
+const subscribe =
+  <A, I>(channel: string, schema: Schema.Codec<A, I>) =>
+  (listener: (value: A) => void) => {
+    const receive = (_: unknown, data: unknown) => listener(Schema.decodeUnknownSync(schema)(data));
+    ipcRenderer.on(channel, receive);
+    return () => {
+      ipcRenderer.off(channel, receive);
+    };
   };
-};
-const onMenuAction: DesktopApi["onMenuAction"] = (listener) => {
-  const receive = (_: unknown, data: unknown) =>
-    listener(Schema.decodeUnknownSync(MenuAction)(data));
-  ipcRenderer.on("magpie:menu", receive);
-  return () => {
-    ipcRenderer.off("magpie:menu", receive);
-  };
-};
-contextBridge.exposeInMainWorld("magpie", { ...calls, onJobEvent, onMenuAction });
+contextBridge.exposeInMainWorld("magpie", {
+  ...calls,
+  onJobEvent: subscribe("magpie:event", JobEvent),
+  onMenuAction: subscribe("magpie:menu", MenuAction),
+  onToolsChanged: subscribe("magpie:tools", Tools),
+  onUpdateState: subscribe("magpie:update", UpdateState),
+});

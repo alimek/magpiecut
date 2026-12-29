@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { desktop } from "./desktop";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, shell, protocol } from "electron";
-import { startUpdates } from "./updates";
 
 const fromDist = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -73,7 +72,7 @@ if (!app.requestSingleInstanceLock()) {
     const helper = app.isPackaged
       ? join(resources, "magpie-photos")
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
-    const { stop, busy } = await desktop(
+    const { stop, start } = await desktop(
       resources,
       helper,
       pathToFileURL(fromDist("renderer/index.html")).href,
@@ -98,6 +97,6 @@ if (!app.requestSingleInstanceLock()) {
         });
     });
     await openWindow();
-    startUpdates(busy);
+    start();
   });
 }
