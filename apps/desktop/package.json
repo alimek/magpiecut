@@ -1,0 +1,28 @@
+{
+  "name": "@magpiecut/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Edits a film from your photos and videos, directed by AI",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main/index.mjs",
+  "scripts": {
+    "build": "vp build && vp pack",
+    "test": "vp test --run --passWithNoTests"
+  },
+  "dependencies": {
+    "@magpiecut/core": "workspace:*",
+    "effect": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "electron": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "productName": "MagpieCut"
+}

@@ -1,0 +1,26 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  base: "./",
+  build: { emptyOutDir: true, outDir: "../../dist/renderer" },
+  pack: [
+    {
+      deps: { alwaysBundle: [/^@magpiecut\//, "effect"], neverBundle: ["electron"] },
+      dts: false,
+      entry: { index: "src/main/index.ts" },
+      format: "esm",
+      outDir: "dist/main",
+    },
+    {
+      // A sandboxed preload script has to be CommonJS.
+      deps: { neverBundle: ["electron"] },
+      dts: false,
+      entry: { index: "src/preload/index.ts" },
+      format: "cjs",
+      outDir: "dist/preload",
+    },
+  ],
+  plugins: [react()],
+  root: "src/renderer",
+});

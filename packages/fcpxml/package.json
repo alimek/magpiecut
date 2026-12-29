@@ -1,0 +1,23 @@
+{
+  "name": "@magpiecut/fcpxml",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Exports a cut as FCPXML for DaVinci Resolve and Final Cut Pro",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vp test --run --passWithNoTests"
+  },
+  "dependencies": {
+    "@magpiecut/core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

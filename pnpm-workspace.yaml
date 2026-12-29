@@ -1,0 +1,61 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalogMode: strict
+
+catalog:
+  "@cloudflare/oxlint-config": ^0.3.0
+  "@effect/vitest": 4.2.2
+  "@remotion/bundler": 4.0.552
+  "@remotion/player": 4.0.552
+  "@remotion/renderer": 4.0.552
+  "@types/node": ^24.0.0
+  "@types/react": ^19.0.0
+  "@types/react-dom": ^19.0.0
+  "@vitejs/plugin-react": ^6.0.0
+  effect: 4.2.2
+  electron: 45.8.2
+  knip: ^6.59.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  remotion: 4.0.552
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+
+overrides:
+  vite@*: "catalog:"
+
+allowBuilds:
+  electron: true
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - "@remotion/bundler@4.0.552"
+  - "@remotion/captions@4.0.552"
+  - "@remotion/codemods@4.0.552"
+  - "@remotion/compositor-darwin-arm64@4.0.552"
+  - "@remotion/compositor-darwin-x64@4.0.552"
+  - "@remotion/compositor-linux-arm64-gnu@4.0.552"
+  - "@remotion/compositor-linux-arm64-musl@4.0.552"
+  - "@remotion/compositor-linux-x64-gnu@4.0.552"
+  - "@remotion/compositor-linux-x64-musl@4.0.552"
+  - "@remotion/compositor-win32-x64-msvc@4.0.552"
+  - "@remotion/effects@4.0.552"
+  - "@remotion/elevenlabs@4.0.552"
+  - "@remotion/licensing@4.0.552"
+  - "@remotion/media-utils@4.0.552"
+  - "@remotion/media@4.0.552"
+  - "@remotion/openai-whisper@4.0.552"
+  - "@remotion/paths@4.0.552"
+  - "@remotion/player@4.0.552"
+  - "@remotion/renderer@4.0.552"
+  - "@remotion/sdk@4.0.552"
+  - "@remotion/streaming@4.0.552"
+  - "@remotion/studio-protocol@4.0.552"
+  - "@remotion/studio-shared@4.0.552"
+  - "@remotion/studio@4.0.552"
+  - "@remotion/timeline-utils@4.0.552"
+  - "@remotion/web-renderer@4.0.552"
+  - "@remotion/zod-types@4.0.552"
+  - remotion@4.0.552

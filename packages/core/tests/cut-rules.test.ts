@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vite-plus/test";
+import { AssetId, ClipId, findCutProblems } from "../src/index.ts";
+import type { FrameRate, MediaAsset, VideoClip } from "../src/index.ts";
+
+const pal: FrameRate = { denominator: 1, numerator: 25 };
+const ntsc: FrameRate = { denominator: 1001, numerator: 30_000 };
+const road = AssetId.make("road");
+const cabin = AssetId.make("cabin");
+
+const asset = (id: AssetId, durationMs?: number): [AssetId, MediaAsset] => [
+  id,
+  {
+    availability: "local",
+    ...(durationMs === undefined ? null : { durationMs }),
+    filename: `${id}.mov`,
+    height: 2160,
+    id,
+    isFavorite: false,
+    kind: durationMs === undefined ? "photo" : "video",
+    source: { _tag: "Disk", path: `/footage/${id}.mov` },
+    width: 3840,
+  },
+];
+
+const clip = (
+  assetId: AssetId,
+  startFrame: number,
+  durationFrames: number,
+  sourceInMs = 0,
+): VideoClip => ({
+  assetId,
+  durationFrames,
+  id: ClipId.make(`${assetId}-${startFrame}`),
+  label: assetId,
+  sourceInMs,
+  startFrame,
+});
+
+const footage = new Map([asset(road, 10_000), asset(cabin)]);
+
+describe("checking a cut planned by AI", () => {
+  it("accepts clips that follow each other and stay inside their sources", () => {
+    const video = [clip(road, 0, 100, 2000), clip(cabin, 100, 500)];
+
+    expect(findCutProblems({ video }, footage, pal)).toEqual([]);
+  });
+
+  it("rejects a film without any footage", () => {
+    expect(findCutProblems({ video: [] }, footage, pal)).toEqual([{ _tag: "EmptyFilm" }]);
+  });
+
+  it("reports black gaps and overlapping clips, whatever order the AI listed them in", () => {
+    const video = [clip(cabin, 90, 50), clip(road, 0, 100), clip(road, 150, 25)];
+
+    expect(findCutProblems({ video }, footage, pal)).toEqual([
+      { _tag: "OverlappingVideo", atFrame: 90 },
+      { _tag: "GapInVideo", atFrame: 140 },
+    ]);
+  });
+
+  it("rejects footage the user did not choose", () => {
+    const invented = AssetId.make("invented");
+
+    expect(findCutProblems({ video: [clip(invented, 0, 25)] }, footage, pal)).toEqual([
+      { _tag: "UnknownAsset", assetId: invented },
+    ]);
+  });
+
+  it("rejects a clip that runs past the end of its source", () => {
+    expect(findCutProblems({ video: [clip(road, 0, 100, 8000)] }, footage, pal)).toEqual([
+      { _tag: "PastEndOfSource", assetId: road, overrunMs: 2000 },
+    ]);
+  });
+
+  it("allows less than one frame of rounding at the end of a source", () => {
+    // 300 frames at 29.97 fps last 10 010 ms, which is 10 ms more than the source.
+    expect(findCutProblems({ video: [clip(road, 0, 300)] }, footage, ntsc)).toEqual([]);
+  });
+});

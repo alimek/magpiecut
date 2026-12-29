@@ -1,0 +1,93 @@
+import { Schema } from "effect";
+import { AssetId, FrameRate } from "./media.ts";
+
+export const ClipId = Schema.String.pipe(Schema.brand("ClipId"));
+export type ClipId = typeof ClipId.Type;
+
+export const CutId = Schema.String.pipe(Schema.brand("CutId"));
+export type CutId = typeof CutId.Type;
+
+export const ProjectId = Schema.String.pipe(Schema.brand("ProjectId"));
+export type ProjectId = typeof ProjectId.Type;
+
+/** Every position on the timeline is a whole number of frames at the project frame rate. */
+const placement = {
+  durationFrames: Schema.Int.check(Schema.isGreaterThan(0)),
+  id: ClipId,
+  startFrame: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+};
+
+export const VideoClip = Schema.Struct({
+  ...placement,
+  assetId: AssetId,
+  label: Schema.String,
+  /** Where in the source the clip begins. Always 0 for still photos. */
+  sourceInMs: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+export type VideoClip = typeof VideoClip.Type;
+
+export const TitleClip = Schema.Struct({
+  ...placement,
+  style: Schema.Literals(["opening", "subtitle", "closing"]),
+  text: Schema.String,
+});
+export type TitleClip = typeof TitleClip.Type;
+
+/** Music, voice-over or a picture made by an AI tool. `path` is relative to the project folder. */
+const generated = { path: Schema.String };
+
+export const GraphicClip = Schema.Struct({ ...placement, ...generated, label: Schema.String });
+export type GraphicClip = typeof GraphicClip.Type;
+
+export const VoiceClip = Schema.Struct({ ...placement, ...generated, text: Schema.String });
+export type VoiceClip = typeof VoiceClip.Type;
+
+export const MusicClip = Schema.Struct({
+  ...placement,
+  ...generated,
+  gainDb: Schema.Finite,
+  title: Schema.String,
+});
+export type MusicClip = typeof MusicClip.Type;
+
+export const Scene = Schema.Struct({ ...placement, name: Schema.String, note: Schema.String });
+export type Scene = typeof Scene.Type;
+
+/** One version of the film. A correction creates a new cut and never changes an old one. */
+export const Cut = Schema.Struct({
+  createdAt: Schema.String,
+  graphics: Schema.Array(GraphicClip),
+  id: CutId,
+  /** What the user asked for to get this version. */
+  instruction: Schema.String,
+  music: Schema.Array(MusicClip),
+  scenes: Schema.Array(Scene),
+  titles: Schema.Array(TitleClip),
+  version: Schema.Int.check(Schema.isGreaterThan(0)),
+  video: Schema.Array(VideoClip),
+  voice: Schema.Array(VoiceClip),
+});
+export type Cut = typeof Cut.Type;
+
+export const Brief = Schema.Struct({
+  aspectRatio: Schema.Literals(["16:9", "9:16", "1:1"]),
+  lengthSeconds: Schema.Int.check(Schema.isGreaterThan(0)),
+  pace: Schema.Literals(["calm", "dynamic", "onBeat"]),
+  prompt: Schema.String,
+  /** BCP 47 language tag, or `none` for a film without a voice-over. */
+  voiceLanguage: Schema.String,
+});
+export type Brief = typeof Brief.Type;
+
+export const Project = Schema.Struct({
+  assetIds: Schema.Array(AssetId),
+  brief: Brief,
+  cuts: Schema.Array(Cut),
+  frameRate: FrameRate,
+  height: Schema.Int.check(Schema.isGreaterThan(0)),
+  id: ProjectId,
+  name: Schema.String,
+  schemaVersion: Schema.Literal(1),
+  width: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+export type Project = typeof Project.Type;

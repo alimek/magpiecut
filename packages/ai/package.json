@@ -1,0 +1,23 @@
+{
+  "name": "@magpiecut/ai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Describes footage and plans cuts with locally installed AI tools",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vp test --run --passWithNoTests"
+  },
+  "dependencies": {
+    "@magpiecut/core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

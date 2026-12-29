@@ -1,0 +1,10 @@
+name: Idea
+description: Something MagpieCut could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do, and what stops you today?
+    validations:
+      required: true

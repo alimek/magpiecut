@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["@effect/vitest"],
+  "workspaces": {
+    "apps/desktop": {
+      "entry": ["src/renderer/main.tsx"],
+      "ignoreDependencies": ["@magpiecut/core", "effect"]
+    },
+    "packages/ai": {
+      "ignoreDependencies": ["@magpiecut/core", "effect"]
+    },
+    "packages/fcpxml": {
+      "ignoreDependencies": ["@magpiecut/core", "effect"]
+    },
+    "packages/photos": {
+      "ignoreDependencies": ["@magpiecut/core", "effect"]
+    },
+    "packages/render": {
+      "ignoreDependencies": [".+"]
+    }
+  },
+  "ignoreBinaries": ["swift"]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "magpiecut",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Edits a film from your photos and videos, directed by AI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alimek/magpiecut.git"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "vp run -r build",
+    "check": "vp check --deny-warnings && knip",
+    "check:swift": "swift format lint --strict --recursive native && swift build --package-path native/photos-helper",
+    "desktop": "vp run @magpiecut/desktop#build && pnpm --filter @magpiecut/desktop exec electron .",
+    "prepare": "vp config",
+    "ready": "pnpm check && pnpm test && pnpm build",
+    "test": "vp run -r test"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:",
+    "@types/node": "catalog:",
+    "knip": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.14.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
