@@ -24,6 +24,7 @@ import type { ComponentProps } from "react";
 import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
 import { needsDescription } from "@magpiecut/core";
 import { SettingsDialog } from "./components/settings-dialog.tsx";
+import { ToolLine } from "./components/tool-line.tsx";
 import { TopBar } from "./components/top-bar.tsx";
 import type { ScreenTab } from "./components/top-bar.tsx";
 import { useEditSession } from "./hooks/use-edit-session.ts";
@@ -37,6 +38,7 @@ import { useUpdates } from "./hooks/use-updates.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
 import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
+import type { RemovedFootageEntry } from "./rules/footage-rules.ts";
 import { carryDrafts, changeDraft, NO_LINE_DRAFTS } from "./rules/voice-drafts.ts";
 import type { VoiceDrafts } from "./rules/voice-drafts.ts";
 import { EditScreen } from "./screens/edit-screen.tsx";
@@ -132,6 +134,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [rememberedAlbums, setRememberedAlbums] = useState<
     ReadonlyMap<string, ReadonlyArray<AlbumId>>
   >(() => new Map());
+  const [albumTitlesByAsset, setAlbumTitlesByAsset] = useState<ReadonlyMap<AssetId, string>>(
+    () => new Map(),
+  );
 
   const switchTab = useCallback((tab: ScreenTab, moveFocus = true) => {
     shouldFocusTabRef.current = moveFocus;
@@ -705,12 +710,32 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     }
   }, [api, showError]);
 
+  const { removeAsset, removeAllAssets, restoreAssets } = proj;
+
   const handleRemoveAsset = useCallback(
     async (assetId: AssetId) => {
-      await proj.removeAsset(assetId);
+      await removeAsset(assetId);
       toaster.show(t.footage.removedToast, { tone: "neutral" });
     },
-    [proj, toaster, t],
+    [removeAsset, toaster, t],
+  );
+
+  const handleRemoveFilmAsset = useCallback(
+    (assetId: AssetId) => {
+      void removeAsset(assetId);
+    },
+    [removeAsset],
+  );
+
+  const handleRemoveAllFilmAssets = useCallback(() => {
+    void removeAllAssets();
+  }, [removeAllAssets]);
+
+  const handleRestoreFilmAssets = useCallback(
+    (entries: ReadonlyArray<RemovedFootageEntry>) => {
+      void restoreAssets(entries);
+    },
+    [restoreAssets],
   );
 
   const handleFilmContextMenu = useCallback(
@@ -966,12 +991,16 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             })
           }
           selectedAssets={proj.selectedAssets}
+          albumTitlesByAsset={albumTitlesByAsset}
           descriptions={proj.descriptions}
           quality={descriptionQuality}
           photosAccess={photosAccess}
           onOpenPhotosSettings={() => void handleOpenPhotosSettings()}
           onOpenPickPhotos={openPickPhotos}
           onAddFromDisk={() => void proj.addFromDisk()}
+          onRemoveAsset={handleRemoveFilmAsset}
+          onRemoveAllAssets={handleRemoveAllFilmAssets}
+          onRestoreAssets={handleRestoreFilmAssets}
           tools={tools}
           toolsLoaded={toolsLoaded}
           toolGuides={toolGuides}
@@ -1045,6 +1074,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           preparingMedia={jobs.activeJob?.kind === "prepare"}
           recordingVoice={jobs.activeJob?.kind === "voice" && ownVoice.line?.step._tag !== "Saving"}
           busyReason={busyReason}
+          canRevise={tools.plan !== null}
+          revisionToolLine={
+            busyReason && jobs.activeJob?.kind !== "revise" ? undefined : (
+              <ToolLine
+                job={{ kind: "revise" }}
+                tools={tools}
+                toolsLoaded={toolsLoaded}
+                layout="stacked"
+                onOpenSettings={openSettings}
+                onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
+                t={t}
+              />
+            )
+          }
           onSelectVersion={edit.setActiveCutVersion}
           onRevise={(instruction) => {
             if (!proj.activeProject || !edit.activeCut) {
@@ -1104,8 +1147,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           initialAlbumIds={rememberedAlbums.get(projectAlbumKey) ?? []}
           quality={descriptionQuality}
           onQualityChange={setDescriptionQuality}
-          onConfirm={(ids, chosenAlbumIds) => {
+          onConfirm={(ids, chosenAlbumIds, confirmedAlbumTitles) => {
             setRememberedAlbums((prev) => new Map(prev).set(projectAlbumKey, chosenAlbumIds));
+            if (confirmedAlbumTitles.size > 0) {
+              setAlbumTitlesByAsset((prev) => {
+                const next = new Map(prev);
+                for (const [assetId, title] of confirmedAlbumTitles) {
+                  next.set(assetId, title);
+                }
+                return next;
+              });
+            }
             handlePickPhotosOpenChange(false);
             void proj.confirmPhotosSelection(ids);
           }}

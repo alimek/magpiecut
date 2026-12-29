@@ -2,6 +2,7 @@ import type { Cut } from "@magpiecut/core";
 import { Button, Conversation, PromptField } from "@magpiecut/ui";
 import type { ConversationMessage } from "@magpiecut/ui";
 import { useMemo } from "react";
+import type { ReactNode } from "react";
 import { useElapsedSeconds } from "../../hooks/use-elapsed.ts";
 import type { Messages } from "../../i18n/index.ts";
 import {
@@ -22,6 +23,8 @@ export interface ConversationPanelProps {
   readonly revising: boolean;
   readonly revisingStartedAt: number | null;
   readonly busyReason: string | null;
+  readonly canRevise?: boolean;
+  readonly toolLine?: ReactNode;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly t: Messages;
@@ -44,6 +47,8 @@ export function ConversationPanel({
   revising,
   revisingStartedAt,
   busyReason,
+  canRevise = true,
+  toolLine,
   onSelectVersion,
   onRevise,
   t,
@@ -84,7 +89,7 @@ export function ConversationPanel({
       : suggestions.map((label, idx) => ({
           id: `sug-${idx + 1}`,
           label,
-          disabled: Boolean(busyReason),
+          disabled: Boolean(busyReason) || !canRevise,
           onClick: () => onRevise(label),
         }));
 
@@ -108,6 +113,7 @@ export function ConversationPanel({
     onSelectVersion,
     onRevise,
     busyReason,
+    canRevise,
     t,
   ]);
   return (
@@ -133,15 +139,18 @@ export function ConversationPanel({
         loading={revising}
         loadingLabel={t.edit.thinkingWithElapsed(formatElapsedSeconds(reviseElapsed))}
         footer={
-          <PromptField
-            placeholder={t.edit.promptPlaceholder}
-            ariaLabel={t.edit.promptAriaLabel}
-            sendLabel={t.edit.sendLabel}
-            loading={revising}
-            disabled={Boolean(busyReason)}
-            {...(busyReason && !revising ? { description: busyReason } : null)}
-            onSubmit={onRevise}
-          />
+          <div className="flex flex-col gap-2">
+            <PromptField
+              placeholder={t.edit.promptPlaceholder}
+              ariaLabel={t.edit.promptAriaLabel}
+              sendLabel={t.edit.sendLabel}
+              loading={revising}
+              disabled={Boolean(busyReason) || !canRevise}
+              {...(busyReason && !revising ? { description: busyReason } : null)}
+              onSubmit={onRevise}
+            />
+            {toolLine}
+          </div>
         }
       />
     </aside>

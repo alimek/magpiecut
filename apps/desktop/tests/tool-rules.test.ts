@@ -5,6 +5,7 @@ import {
   buildPausedJobModel,
   buildToolJobRowModel,
   getJobBlockReason,
+  getToolLineState,
   isToolOptionSelectable,
   parseToolChoiceValue,
 } from "../src/renderer/rules/tool-rules";
@@ -341,5 +342,119 @@ describe("job readiness and paused describing rules", () => {
     const paused = buildPausedJobModel("describe", tools);
     expect(paused?.defaultSelection).toBeNull();
     expect(paused?.options[1]?.reason).toBe("perUse");
+  });
+});
+
+describe("tool line rules", () => {
+  it("reports subscription only when Tools.jobs confirms a verified signed-in subscription", () => {
+    const tools: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+      ],
+      describe: { tool: "claude", model: "haiku" },
+      plan: { tool: "claude", model: "opus" },
+      pictures: null,
+      jobs: [
+        {
+          role: "describe",
+          preference: "automatic",
+          selected: "claude",
+          options: [baseOption],
+          lastFailure: null,
+        },
+        {
+          role: "plan",
+          preference: "automatic",
+          selected: "claude",
+          options: [{ ...baseOption, account: "unknown" }],
+          lastFailure: null,
+        },
+      ],
+    };
+
+    expect(getToolLineState("describe", tools, false)).toEqual({ status: "checking" });
+    expect(getToolLineState("describe", tools, true)).toEqual({
+      status: "ready",
+      toolId: "claude",
+      toolName: "Claude Code",
+      cost: "subscription",
+    });
+    expect(getToolLineState("plan", tools, true)).toEqual({
+      status: "ready",
+      toolId: "claude",
+      toolName: "Claude Code",
+      cost: "unknown",
+    });
+  });
+
+  it("never claims a subscription when Tools.jobs is missing, and reports blocked reasons", () => {
+    const withoutJobs: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+      ],
+      describe: { tool: "claude", model: "haiku" },
+      plan: null,
+      pictures: null,
+    };
+
+    expect(getToolLineState("describe", withoutJobs, true)).toEqual({
+      status: "ready",
+      toolId: "claude",
+      cost: "unknown",
+    });
+    expect(getToolLineState("plan", withoutJobs, true)).toEqual({
+      status: "blocked",
+      reason: { kind: "checkAccount", action: "settings" },
+    });
+  });
+
+  it("reports free local and per-use billing accurately from ToolOption.cost", () => {
+    const freeOption: ToolOption = {
+      ...baseOption,
+      account: "local",
+      cost: { _tag: "Free" },
+    };
+    const perUseOption: ToolOption = {
+      ...codexReady,
+      cost: { _tag: "PerUse" },
+    };
+    const tools: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+        { id: "codex", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: true },
+      ],
+      describe: { tool: "claude", model: "haiku" },
+      plan: { tool: "codex", model: "default" },
+      pictures: null,
+      jobs: [
+        {
+          role: "describe",
+          preference: "claude",
+          selected: "claude",
+          options: [freeOption],
+          lastFailure: null,
+        },
+        {
+          role: "plan",
+          preference: "codex",
+          selected: "codex",
+          options: [perUseOption],
+          lastFailure: null,
+        },
+      ],
+    };
+
+    expect(getToolLineState("describe", tools, true)).toEqual({
+      status: "ready",
+      toolId: "claude",
+      toolName: "Claude Code",
+      cost: "free",
+    });
+    expect(getToolLineState("plan", tools, true)).toEqual({
+      status: "ready",
+      toolId: "codex",
+      toolName: "Codex",
+      cost: "perUse",
+    });
   });
 });

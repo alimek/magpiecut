@@ -159,6 +159,28 @@ export const en: Messages = {
       failed: (_role, toolName) =>
         toolName ? `${toolName} stopped last time.` : "The AI tool stopped last time.",
     },
+    toolLine: {
+      checking: "Checking installed AI tools…",
+      describe: (count, renew, quality, toolName) => {
+        const pictures = quality === "high" ? "as larger pictures" : "as small pictures";
+        const newCount = Math.max(0, count - renew);
+        if (renew === 0) {
+          return `${count} new ${pluralEn(count, "file", "files")}, ${pictures}, to ${toolName}.`;
+        }
+        if (newCount === 0) {
+          return `${renew} ${pluralEn(renew, "file", "files")} again, ${pictures}, to ${toolName}.`;
+        }
+        return `${count} ${pluralEn(count, "file", "files")} (${renew} again), ${pictures}, to ${toolName}.`;
+      },
+      plan: (describedCount, toolName) =>
+        `${describedCount === 1 ? "Description of 1 file" : `Descriptions of ${describedCount} files`}, as text, to ${toolName}.`,
+      revise: (toolName) => `Goes to ${toolName} as text.`,
+      cost: {
+        subscription: "Uses your subscription.",
+        free: "Free on this Mac.",
+        perUse: "Paid per use.",
+      },
+    },
   },
   settings: {
     title: "Settings",
@@ -269,6 +291,14 @@ export const en: Messages = {
     diskRowNone: "Disk: no files added",
     diskRowSubtitle: "Originals stay in place until copied for a film",
     addFromDisk: "Add from disk",
+    chosenFilesHeading: (count) => `${count} chosen ${pluralEn(count, "file", "files")}`,
+    chosenFilesListLabel: "Chosen files",
+    removeAll: "Remove all",
+    removeFileAriaLabel: (filename) => `Remove ${filename} from film`,
+    removedFileStatus: (filename) => `Removed ${filename}.`,
+    removedAllStatus: (count) => `Removed ${count} ${pluralEn(count, "file", "files")}.`,
+    undo: "Undo",
+    originalsStay: "The originals stay where they are.",
     lengthLabel: "Length",
     lengthOptions: {
       auto: "Auto",
@@ -339,6 +369,7 @@ export const en: Messages = {
     qualityHigh: "High",
     qualityHint: "High quality sends larger frames again for items described from previews.",
     useSelected: (count) => `Use ${count} selected`,
+    removeFromFilm: "Remove from film",
     clearSelection: "Clear selection",
     emptyTitle: "No matching items",
     emptyDescription: "Choose another album or clear the active filter.",

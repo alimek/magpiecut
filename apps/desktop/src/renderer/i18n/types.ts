@@ -1,4 +1,5 @@
 import type {
+  DescriptionQuality,
   DesktopError,
   ExportFormat,
   FramingReason,
@@ -10,7 +11,7 @@ import type {
 import type { TimelineProps } from "@magpiecut/ui";
 import type { VoiceRejection } from "../hooks/use-own-voice.ts";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
-import type { JobBlockReasonKind, SettingsJobRole } from "../rules/tool-rules.ts";
+import type { JobBlockReasonKind, SettingsJobRole, ToolLineCost } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -113,6 +114,18 @@ export interface Messages {
       JobBlockReasonKind,
       (role: "describe" | "plan", toolName?: string) => string
     >;
+    readonly toolLine: {
+      readonly checking: string;
+      readonly describe: (
+        count: number,
+        renew: number,
+        quality: DescriptionQuality,
+        toolName: string,
+      ) => string;
+      readonly plan: (describedCount: number, toolName: string) => string;
+      readonly revise: (toolName: string) => string;
+      readonly cost: Record<Exclude<ToolLineCost, "unknown">, string>;
+    };
   };
   readonly settings: {
     readonly title: string;
@@ -188,6 +201,14 @@ export interface Messages {
     readonly diskRowNone: string;
     readonly diskRowSubtitle: string;
     readonly addFromDisk: string;
+    readonly chosenFilesHeading: (count: number) => string;
+    readonly chosenFilesListLabel: string;
+    readonly removeAll: string;
+    readonly removeFileAriaLabel: (filename: string) => string;
+    readonly removedFileStatus: (filename: string) => string;
+    readonly removedAllStatus: (count: number) => string;
+    readonly undo: string;
+    readonly originalsStay: string;
     readonly lengthLabel: string;
     readonly lengthOptions: {
       readonly auto: string;
@@ -251,6 +272,7 @@ export interface Messages {
     readonly qualityHigh: string;
     readonly qualityHint: string;
     readonly useSelected: (count: number) => string;
+    readonly removeFromFilm: string;
     readonly clearSelection: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;

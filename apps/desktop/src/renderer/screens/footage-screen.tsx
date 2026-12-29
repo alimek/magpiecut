@@ -25,6 +25,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { PausedDescribeDialog } from "../components/paused-describe-dialog.tsx";
+import { ToolLine } from "../components/tool-line.tsx";
 import { useLiveValue } from "../hooks/live-value.ts";
 import type { LiveValue } from "../hooks/live-value.ts";
 import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
@@ -147,10 +148,6 @@ export function FootageScreen({
 
   const describeBlock = useMemo(
     () => getJobBlockReason("describe", tools, toolsLoaded),
-    [tools, toolsLoaded],
-  );
-  const planBlock = useMemo(
-    () => getJobBlockReason("plan", tools, toolsLoaded),
     [tools, toolsLoaded],
   );
 
@@ -282,14 +279,6 @@ export function FootageScreen({
     }
     if (describedCount === 0) {
       return { reason: t.footage.buildNeedsDescriptions };
-    }
-    if (!canPlan && planBlock) {
-      const guideId = planBlock.action === "guide" ? planBlock.guideToolId : undefined;
-      return {
-        reason: t.tools.blockReasons[planBlock.kind]("plan", planBlock.toolName),
-        actionLabel: guideId ? t.tools.installGuide : t.common.openSettings,
-        onAction: guideId ? () => onOpenToolGuide(guideId) : onOpenSettings,
-      };
     }
     return null;
   })();
@@ -600,7 +589,16 @@ export function FootageScreen({
         <div className="flex flex-col gap-3 border-t border-border-subtle p-5">
           {planning ? (
             <>
-              <p className="m-0 text-xs text-muted">{t.footage.footerNote}</p>
+              <ToolLine
+                job={{ kind: "plan", describedCount }}
+                tools={tools}
+                toolsLoaded={toolsLoaded}
+                layout="stacked"
+                fullWidthAction
+                onOpenSettings={onOpenSettings}
+                onOpenToolGuide={onOpenToolGuide}
+                t={t}
+              />
               <div className="flex flex-col gap-2">
                 <Progress
                   value={null}
@@ -615,19 +613,32 @@ export function FootageScreen({
             </>
           ) : (
             <>
-              <p className="m-0 text-xs text-muted">
-                {buildFooterState ? buildFooterState.reason : t.footage.footerNote}
-              </p>
-              {buildFooterState?.onAction ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={buildFooterState.onAction}
-                  className="w-full"
-                >
-                  {buildFooterState.actionLabel}
-                </Button>
-              ) : null}
+              {buildFooterState ? (
+                <>
+                  <p className="m-0 text-xs text-muted">{buildFooterState.reason}</p>
+                  {buildFooterState.onAction ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={buildFooterState.onAction}
+                      className="w-full"
+                    >
+                      {buildFooterState.actionLabel}
+                    </Button>
+                  ) : null}
+                </>
+              ) : (
+                <ToolLine
+                  job={{ kind: "plan", describedCount }}
+                  tools={tools}
+                  toolsLoaded={toolsLoaded}
+                  layout="stacked"
+                  fullWidthAction
+                  onOpenSettings={onOpenSettings}
+                  onOpenToolGuide={onOpenToolGuide}
+                  t={t}
+                />
+              )}
               <Button
                 variant="primary"
                 disabled={!canPlan || describedCount === 0 || Boolean(busyReason)}

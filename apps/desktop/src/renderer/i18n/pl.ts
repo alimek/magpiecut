@@ -162,6 +162,28 @@ export const pl: Messages = {
           ? `Narzędzie ${toolName} przerwało ostatnią pracę.`
           : "Narzędzie AI przerwało ostatnią pracę.",
     },
+    toolLine: {
+      checking: "Sprawdzanie zainstalowanych narzędzi AI…",
+      describe: (count, renew, quality, toolName) => {
+        const pictures = quality === "high" ? "jako większe obrazy" : "jako małe obrazy";
+        const newCount = Math.max(0, count - renew);
+        if (renew === 0) {
+          return `${count} ${pluralPl(count, "nowy plik", "nowe pliki", "nowych plików")}, ${pictures}, do ${toolName}.`;
+        }
+        if (newCount === 0) {
+          return `${renew} ${pluralPl(renew, "plik", "pliki", "plików")} ponownie, ${pictures}, do ${toolName}.`;
+        }
+        return `${count} ${pluralPl(count, "plik", "pliki", "plików")} (${renew} ponownie), ${pictures}, do ${toolName}.`;
+      },
+      plan: (describedCount, toolName) =>
+        `${describedCount === 1 ? "Opis 1 pliku" : `Opisy ${describedCount} plików`}, jako tekst, do ${toolName}.`,
+      revise: (toolName) => `Trafia do ${toolName} jako tekst.`,
+      cost: {
+        subscription: "Z Twojej subskrypcji.",
+        free: "Darmowe na tym Macu.",
+        perUse: "Płatne za użycie.",
+      },
+    },
   },
   settings: {
     title: "Ustawienia",
@@ -272,6 +294,15 @@ export const pl: Messages = {
     diskRowNone: "Dysk: nie dodano plików",
     diskRowSubtitle: "Oryginały zostają na miejscu do czasu skopiowania do filmu",
     addFromDisk: "Dodaj z dysku",
+    chosenFilesHeading: (count) =>
+      `${count} ${pluralPl(count, "wybrany plik", "wybrane pliki", "wybranych plików")}`,
+    chosenFilesListLabel: "Wybrane pliki",
+    removeAll: "Usuń wszystkie",
+    removeFileAriaLabel: (filename) => `Usuń ${filename} z filmu`,
+    removedFileStatus: (filename) => `Usunięto ${filename}.`,
+    removedAllStatus: (count) => `Usunięto ${count} ${pluralPl(count, "plik", "pliki", "plików")}.`,
+    undo: "Cofnij",
+    originalsStay: "Oryginały zostają na miejscu.",
     lengthLabel: "Długość",
     lengthOptions: {
       auto: "Auto",
@@ -342,6 +373,7 @@ export const pl: Messages = {
     qualityHigh: "Wysoka",
     qualityHint: "Wysoka wysyła większe klatki ponownie dla opisów z podglądu.",
     useSelected: (count) => `Użyj ${count} wybranych`,
+    removeFromFilm: "Usuń z filmu",
     clearSelection: "Wyczyść wybór",
     emptyTitle: "Brak pasujących plików",
     emptyDescription: "Wybierz inny album lub wyczyść aktywny filtr.",

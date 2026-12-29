@@ -1,4 +1,4 @@
-import type { ToolBlock, ToolChoice, ToolId, ToolOption, Tools } from "@magpiecut/core";
+import type { Tool, ToolBlock, ToolChoice, ToolId, ToolOption, Tools } from "@magpiecut/core";
 
 export const SETTINGS_JOB_ROLES = ["describe", "plan", "pictures", "speech"] as const;
 export type SettingsJobRole = (typeof SETTINGS_JOB_ROLES)[number];
@@ -350,5 +350,63 @@ export function buildPausedJobModel(
     failureReason,
     options,
     defaultSelection,
+  };
+}
+
+export type ToolLineCost = "subscription" | "free" | "perUse" | "unknown";
+
+export type ToolLineState =
+  | { readonly status: "checking" }
+  | {
+      readonly status: "ready";
+      readonly toolId: Tool;
+      readonly toolName?: string;
+      readonly cost: ToolLineCost;
+    }
+  | {
+      readonly status: "blocked";
+      readonly reason: JobBlockReason;
+    };
+
+/**
+ * Resolves what `ToolLine` can truthfully say for a job: which tool will receive the request and
+ * who pays, or why no tool can run right now. Never claims a subscription unless `Tools.jobs`
+ * reports a verified signed-in subscription option.
+ */
+export function getToolLineState(
+  role: "describe" | "plan",
+  tools: Tools,
+  toolsLoaded: boolean,
+): ToolLineState {
+  if (!toolsLoaded) {
+    return { status: "checking" };
+  }
+
+  const assignment = tools[role];
+  if (assignment !== null) {
+    const job = tools.jobs?.find((entry) => entry.role === role);
+    const option = job?.options.find((entry) => entry.id === assignment.tool && entry.verified);
+    let cost: ToolLineCost = "unknown";
+    if (option) {
+      if (option.cost._tag === "Subscription" && option.account === "signedIn") {
+        cost = "subscription";
+      } else if (option.cost._tag === "Free" && option.account === "local") {
+        cost = "free";
+      } else if (option.cost._tag === "PerUse") {
+        cost = "perUse";
+      }
+    }
+    return {
+      status: "ready",
+      toolId: assignment.tool,
+      ...(option ? { toolName: option.name } : null),
+      cost,
+    };
+  }
+
+  const reason = getJobBlockReason(role, tools, toolsLoaded);
+  return {
+    status: "blocked",
+    reason: reason ?? { kind: "checkAccount", action: "settings" },
   };
 }

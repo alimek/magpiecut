@@ -56,6 +56,8 @@ export interface EditScreenProps {
   readonly preparingMedia: boolean;
   readonly recordingVoice: boolean;
   readonly busyReason: string | null;
+  readonly canRevise: boolean;
+  readonly revisionToolLine?: ReactNode;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly onManualEdit: (edit: CutEdit) => Promise<boolean>;
@@ -97,6 +99,8 @@ export function EditScreen({
   preparingMedia,
   recordingVoice,
   busyReason,
+  canRevise,
+  revisionToolLine,
   onSelectVersion,
   onRevise,
   onManualEdit,
@@ -303,6 +307,8 @@ export function EditScreen({
           revising={revising}
           revisingStartedAt={revisingStartedAt}
           busyReason={busyReason}
+          canRevise={canRevise}
+          toolLine={revisionToolLine}
           onSelectVersion={onSelectVersion}
           onRevise={onRevise}
           t={t}

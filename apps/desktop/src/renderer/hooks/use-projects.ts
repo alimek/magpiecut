@@ -10,6 +10,8 @@ import type {
 } from "@magpiecut/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Language, Messages } from "../i18n/index.ts";
+import { restoreRemovedAssets } from "../rules/footage-rules.ts";
+import type { RemovedFootageEntry } from "../rules/footage-rules.ts";
 
 function makeDefaultBrief(language: Language): Brief {
   return {
@@ -396,6 +398,32 @@ export function useProjects({
     [selectedAssetIds, saveFootage],
   );
 
+  const removeAllAssets = useCallback(async () => {
+    if (selectedAssetIds.length === 0) {
+      return;
+    }
+    setSelectedAssetIds([]);
+    setSelectedAssets([]);
+    await saveFootage([]);
+  }, [selectedAssetIds.length, saveFootage]);
+
+  const restoreAssets = useCallback(
+    async (entries: ReadonlyArray<RemovedFootageEntry>) => {
+      if (entries.length === 0) {
+        return;
+      }
+      const nextAssets = restoreRemovedAssets(selectedAssets, entries);
+      if (nextAssets === selectedAssets) {
+        return;
+      }
+      const nextIds = nextAssets.map((item) => item.id);
+      setSelectedAssets(nextAssets);
+      setSelectedAssetIds(nextIds);
+      await saveFootage(nextIds);
+    },
+    [selectedAssets, saveFootage],
+  );
+
   const mergeDescription = useCallback(
     (description: AssetDescription) => mergeDescriptions([description]),
     [mergeDescriptions],
@@ -431,6 +459,8 @@ export function useProjects({
     confirmPhotosSelection,
     addFromDisk,
     removeAsset,
+    removeAllAssets,
+    restoreAssets,
     mergeDescription,
     mergeDescriptions,
     appendCutToProject,
