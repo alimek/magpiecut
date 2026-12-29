@@ -33,7 +33,7 @@ Run in a fresh private directory. Examples use shell syntax for contributors. In
 
 ### Pictures
 
-**Film check, 29 December.** Both MagpieCut adapters edited the same synthetic transparent sailboat reference, one purple sail with Codex and one green sail with Antigravity. Both decoded to visible and fully clear pixels. A two-scene test plan used the two returned PNGs in the packaged composition. The 640 × 360 H.264 file had 60 frames at 25 fps. Frames 15 and 45 showed the respective colours over a blue background. No real footage, names or project details went to either service.
+**Film check, 29 December.** Both MagpieCut adapters edited the same synthetic transparent sailboat reference, one purple sail with Codex and one green sail with Antigravity. Both decoded to visible and fully clear pixels. A two-scene test plan used the two returned PNG files in the packaged composition. The 640 × 360 H.264 file had 60 frames at 25 fps. Frames 15 and 45 showed the respective colours over a blue background. No real footage, names or project details went to either service.
 
 One small square yellow toy sailboat with a red sail, then a request to change only the sail to purple. Both edits kept the boat and framing by visual inspection. Neither promises pixel accuracy or exact dimensions. FFmpeg decoded all four images and their alpha planes contained both 0 and 255. No visible logo in the previews. All contained C2PA markers, and Google's also contained a SynthID label. This was a byte inspection, not signature or invisible watermark verification. Keep the originals and [provenance](https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools).
 
