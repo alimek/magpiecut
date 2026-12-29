@@ -1,6 +1,8 @@
 import { pluralPl } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
+import { historyDates } from "./history.ts";
+
 const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short" });
 const joinPl = new Intl.ListFormat("pl");
 const regionsPl = new Intl.DisplayNames("pl", { type: "region" });
@@ -478,6 +480,33 @@ export const pl: Messages = {
         "Żadne narzędzie nie jest teraz gotowe. Zaloguj się, poczekaj na odnowienie limitu albo zainstaluj narzędzie i wróć do MagpieCut.",
     },
   },
+  history: {
+    ...historyDates("pl"),
+    count: (done, total) => done + " z " + total,
+    from: (n) => ", z wersji " + n,
+    sending: (name) => "Tekst trafi do " + name + " w ramach abonamentu.",
+    failureTitle: "Nie udało się wprowadzić poprawki",
+    unchangedFilm: "Film pozostaje bez zmian.",
+    stopped: (name) => "Narzędzie " + name + " nie odpowiedziało.",
+
+    title: "Wersje",
+    search: "Szukaj wersji",
+    empty: "Brak pasujących wersji",
+    edit: "Edytuj",
+    revising: "Poprawianie montażu",
+    pictures: "Tworzenie ilustracji",
+    failed: "Narzędzie AI przerwało pracę z powodu błędu.",
+    invalidCut: "Nie udało się przygotować wersji do odtworzenia.",
+    paused: "Poprawka wstrzymana",
+    skipped: "Film jest gotowy, ale bez jednej z ilustracji",
+    unchanged: (version) => "Wersja " + version + " pozostaje bez zmian.",
+    choose: "Wybierz, co dalej",
+    another: "Wybierz inne narzędzie",
+    planTitle: "Które narzędzie ma wprowadzić zmianę?",
+    pictureTitle: "Które narzędzie ma stworzyć ilustrację?",
+    safe: "Żadne inne narzędzie nie dostało danych.",
+    later: "Nie teraz",
+  },
   edit: {
     tabs: {
       script: "Scenariusz",
@@ -537,10 +566,13 @@ export const pl: Messages = {
     },
     timelineAriaLabel: "Oś czasu filmu",
     manualChanges: {
+      Insert: "Wstaw ujęcie",
+      ResizeScene: "Zmień długość sceny",
+      pictures: "Dodaj ilustrację",
       Move: "Przenieś ujęcie",
       Trim: "Przytnij ujęcie",
       Remove: "Usuń ujęcie",
-      Replace: "Zmień kadrowanie ujęcia",
+      Replace: "Zmień ujęcie lub kadr",
       voice: "Zmień lektora",
       music: "Zmień muzykę",
     },

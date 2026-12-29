@@ -9,6 +9,10 @@ const OPEN_POPUPS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role
 const isElement = (target: EventTarget | null): target is Element =>
   target !== null && "closest" in target;
 
+/** Space does nothing on the open tab, where focus goes after a button disappears. */
+const isIdle = (target: Element) =>
+  target === document.body || target.matches('[role="tab"][aria-selected="true"]');
+
 /** Space plays the film when focus is in the editor or nowhere, but not on a control. */
 export function useSpaceToPlay(editor: RefObject<HTMLElement | null>, toggle: () => void) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
@@ -21,8 +25,7 @@ export function useSpaceToPlay(editor: RefObject<HTMLElement | null>, toggle: ()
       event.ctrlKey ||
       event.altKey ||
       !isElement(target) ||
-      !(target === document.body || editor.current?.contains(target)) ||
-      target.closest(CONTROLS) !== null ||
+      !(isIdle(target) || (editor.current?.contains(target) && !target.closest(CONTROLS))) ||
       document.querySelector(OPEN_POPUPS) !== null
     ) {
       return;

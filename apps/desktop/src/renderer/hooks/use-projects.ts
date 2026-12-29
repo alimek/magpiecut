@@ -232,7 +232,9 @@ export function useProjects({
         onError("NewerFile");
       }
       if (selectFirstIfNone) {
-        const first = reply.value.projects[0];
+        const last = localStorage.getItem("magpiecut.lastFilm");
+        const first =
+          reply.value.projects.find((project) => project.id === last) ?? reply.value.projects[0];
         if (first) {
           await loadProjectDetails(first);
         }
@@ -432,7 +434,11 @@ export function useProjects({
   const appendCutToProject = useCallback(
     (projectId: ProjectId, nextCut: Project["cuts"][number]) => {
       setProjects((prev) =>
-        prev.map((p) => (p.id === projectId ? { ...p, cuts: [...p.cuts, nextCut] } : p)),
+        prev.map((p) =>
+          p.id === projectId && !p.cuts.some((c) => c.id === nextCut.id)
+            ? { ...p, changedAt: nextCut.createdAt, cuts: [...p.cuts, nextCut] }
+            : p,
+        ),
       );
     },
     [],

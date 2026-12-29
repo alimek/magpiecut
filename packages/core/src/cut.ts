@@ -102,6 +102,9 @@ export const Cut = Schema.Struct({
   createdAt: Schema.String,
   graphics: Schema.Array(GraphicClip),
   id: CutId,
+  /** Absent in older files. A fresh plan is a root, even if other versions exist. */
+  parentVersion: Schema.optionalKey(Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0)))),
+  manual: Schema.optionalKey(Schema.Boolean),
   /** What the user asked for to get this version. */
   instruction: Schema.String,
   music: Schema.Array(MusicClip),
@@ -115,6 +118,25 @@ export const Cut = Schema.Struct({
   voiceScript: Schema.optionalKey(Schema.Array(VoiceLine)),
 });
 export type Cut = typeof Cut.Type;
+
+/** Before parents were recorded a correction could already start at any version. */
+export function parentOf(cuts: ReadonlyArray<Cut>, cut: Cut) {
+  return cuts.find((candidate) => candidate.version === cut.parentVersion);
+}
+
+export function validHistory(cuts: ReadonlyArray<Cut>) {
+  const versions = new Set(cuts.map((cut) => cut.version));
+  return (
+    versions.size === cuts.length &&
+    new Set(cuts.map((cut) => cut.id)).size === cuts.length &&
+    cuts.every(
+      ({ parentVersion, version }) =>
+        parentVersion === undefined ||
+        parentVersion === null ||
+        (parentVersion < version && versions.has(parentVersion)),
+    )
+  );
+}
 
 export const Brief = Schema.Struct({
   aspectRatio: Schema.Literals(["16:9", "9:16", "1:1"]),
@@ -131,6 +153,7 @@ export const Project = Schema.Struct({
   assetIds: Schema.Array(AssetId),
   brief: Brief,
   cuts: Schema.Array(Cut),
+  changedAt: Schema.optionalKey(Schema.String),
   frameRate: FrameRate,
   height: Schema.Int.check(Schema.isGreaterThan(0)),
   id: ProjectId,

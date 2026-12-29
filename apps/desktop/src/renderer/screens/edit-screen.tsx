@@ -26,6 +26,7 @@ import {
 } from "../rules/edit-rules.ts";
 import { AudioPanel } from "./edit/audio-panel.tsx";
 import type { Narration } from "./edit/audio-panel.tsx";
+import type { Correction } from "../hooks/use-jobs.ts";
 import { ConversationPanel } from "./edit/conversation-panel.tsx";
 import { FootagePanel } from "./edit/footage-panel.tsx";
 import { PreviewPanel } from "./edit/preview-panel.tsx";
@@ -51,7 +52,11 @@ export interface EditScreenProps {
   readonly onlyBasicVoices: boolean;
   readonly selectedVoiceId: string;
   readonly onSelectVoiceId: (voiceId: string) => void;
-  readonly revising: boolean;
+  readonly notice?: ReactNode;
+  readonly correction: Correction | undefined;
+  readonly onCancel: () => void;
+  readonly onBack: () => void;
+  readonly onEditRequest: () => void;
   readonly revisingStartedAt: number | null;
   readonly preparingMedia: boolean;
   readonly recordingVoice: boolean;
@@ -94,7 +99,11 @@ export function EditScreen({
   onlyBasicVoices,
   selectedVoiceId,
   onSelectVoiceId,
-  revising,
+  notice,
+  correction,
+  onCancel,
+  onBack,
+  onEditRequest,
   revisingStartedAt,
   preparingMedia,
   recordingVoice,
@@ -277,6 +286,7 @@ export function EditScreen({
         </aside>
 
         <PreviewPanel
+          notice={notice}
           project={project}
           cut={cut}
           preview={preview}
@@ -304,7 +314,10 @@ export function EditScreen({
           fps={fps}
           changedIds={changedIds}
           changesByCutId={changesByCutId}
-          revising={revising}
+          correction={correction}
+          onCancel={onCancel}
+          onBack={onBack}
+          onEditRequest={onEditRequest}
           revisingStartedAt={revisingStartedAt}
           busyReason={busyReason}
           canRevise={canRevise}

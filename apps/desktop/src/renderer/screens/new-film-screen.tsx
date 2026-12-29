@@ -258,6 +258,7 @@ const SourceFiles = memo(function SourceFiles({
 export interface NewFilmScreenProps {
   readonly projects: ReadonlyArray<Project>;
   readonly activeProjectId: ProjectId | null;
+  readonly filmSessionKey: number;
   readonly damagedCount: number;
   readonly saveFailed: boolean;
   readonly filmName: string;
@@ -284,7 +285,6 @@ export interface NewFilmScreenProps {
   readonly toolGuides: ReadonlyArray<{ readonly id: Tool; readonly name: string }>;
   readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly onOpenSettings: () => void;
-  readonly onCancelJob: () => void;
   readonly updateNotice?: ReactNode;
   readonly mainRef?: RefObject<HTMLElement | null>;
   readonly onPrimaryAction: () => void;
@@ -296,6 +296,7 @@ export interface NewFilmScreenProps {
 export function NewFilmScreen({
   projects,
   activeProjectId,
+  filmSessionKey,
   damagedCount,
   saveFailed,
   filmName,
@@ -322,7 +323,6 @@ export function NewFilmScreen({
   toolGuides,
   onOpenToolGuide,
   onOpenSettings,
-  onCancelJob,
   updateNotice,
   mainRef,
   onPrimaryAction,
@@ -436,7 +436,13 @@ export function NewFilmScreen({
                   >
                     <SidebarRow
                       title={project.name}
-                      subtitle={subtitle}
+                      subtitle={
+                        latestCut &&
+                        project.changedAt &&
+                        Number.isFinite(Date.parse(project.changedAt))
+                          ? subtitle + ", " + t.history.changed(project.changedAt)
+                          : subtitle
+                      }
                       selected={project.id === activeProjectId}
                       onClick={() => onSelectProject(project.id)}
                       thumbnail={
@@ -658,7 +664,7 @@ export function NewFilmScreen({
             </div>
 
             <SourceFiles
-              key={activeProjectId ?? "__draft__"}
+              key={filmSessionKey}
               assets={selectedAssets}
               albumTitlesByAsset={albumTitlesByAsset}
               onRemoveAsset={onRemoveAsset}
@@ -752,12 +758,7 @@ export function NewFilmScreen({
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
             <div className="min-w-0 flex-1">
               {busyReason && !primaryBusy ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="m-0 text-xs text-secondary">{busyReason}</p>
-                  <Button size="sm" variant="secondary" onClick={onCancelJob}>
-                    {t.common.cancel}
-                  </Button>
-                </div>
+                <p className="m-0 text-xs text-secondary">{busyReason}</p>
               ) : selectedAssets.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="m-0 text-xs text-secondary">{t.newFilm.noFootageSummary}</p>

@@ -94,7 +94,16 @@ export const DesktopError = S.Literals([
 export type DesktopError = typeof DesktopError.Type;
 const job = {
   jobId: S.String,
-  kind: S.Literals(["describe", "plan", "revise", "export", "prepare", "voice", "music"]),
+  kind: S.Literals([
+    "describe",
+    "plan",
+    "revise",
+    "pictures",
+    "export",
+    "prepare",
+    "voice",
+    "music",
+  ]),
 };
 export type JobId = string;
 export const JobEvent = S.Union([
@@ -191,7 +200,7 @@ export const Preview = S.Struct({
 });
 export type Preview = typeof Preview.Type;
 
-export const MenuAction = S.Literals(["new-film", "settings", "export"]);
+export const MenuAction = S.Literals(["new-film", "settings", "export", "undo", "redo"]);
 export type MenuAction = typeof MenuAction.Type;
 
 export const ContextMenuItem = S.Struct({
@@ -299,7 +308,8 @@ export const desktopMethods = {
   getDescriptions: method([ids], S.Array(AssetDescription)),
   describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"]), ids], S.String),
   planCut: method([ProjectId], S.String),
-  reviseCut: method([ProjectId, version, S.NonEmptyString], S.String),
+  reviseCut: method([ProjectId, version, S.NonEmptyString, Tool], S.String),
+  retryPictures: method([ProjectId, version, Tool], S.String),
   getPreview: method([ProjectId, version], Preview),
   /**
    * How loud each music and voice file of a version is in every tenth of a second, from 0 to 100.
@@ -327,7 +337,15 @@ export const desktopMethods = {
   answerClose: method([S.Boolean], S.Void),
   getAppVersion: method([], S.String),
   setMenuState: method(
-    [S.Struct({ language: S.Literals(["en", "pl"]), canExport: S.Boolean })],
+    [
+      S.Struct({
+        language: S.Literals(["en", "pl"]),
+        canExport: S.Boolean,
+        textFocus: S.Boolean,
+        canUndo: S.Boolean,
+        canRedo: S.Boolean,
+      }),
+    ],
     S.Void,
   ),
   showContextMenu: method([S.Array(ContextMenuItem)], S.NullOr(S.String)),

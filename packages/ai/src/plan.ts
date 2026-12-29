@@ -44,7 +44,10 @@ export type PlanOptions = {
     readonly tool: AiTool;
     readonly allowed?: Effect.Effect<boolean>;
     readonly folder: string;
-    readonly onSkipped: (error: InvalidAnswer | ToolFailed | ToolTimedOut) => void;
+    readonly onSkipped: (
+      error: InvalidAnswer | ToolFailed | ToolTimedOut,
+      pending: PendingPictures,
+    ) => void;
   };
 };
 
@@ -218,12 +221,21 @@ const illustrate = Effect.fnUntraced(function* (cut: Cut, draft: Draft, options:
   if (!pictures) {
     return cut;
   }
+  return yield* addPictures(cut, requestedPictures(cut, draft, frameRate), brief, pictures);
+});
+
+export type PendingPictures = ReadonlyArray<ReturnType<typeof requestedPictures>[number]>;
+export const addPictures = Effect.fnUntraced(function* (
+  cut: Cut,
+  requests: PendingPictures,
+  brief: Brief,
+  pictures: NonNullable<PlanOptions["pictures"]>,
+) {
   const graphics: Array<GraphicClip> = [...cut.graphics];
-  const requests = requestedPictures(cut, draft, frameRate);
   if (requests.length && pictures.allowed && !(yield* pictures.allowed)) {
     return cut;
   }
-  for (const { transparent, ...clip } of requests) {
+  for (const [index, { transparent, ...clip }] of requests.entries()) {
     const result = yield* pictures.tool
       .makePicture({
         folder: pictures.folder,
@@ -233,7 +245,7 @@ const illustrate = Effect.fnUntraced(function* (cut: Cut, draft: Draft, options:
       })
       .pipe(Effect.result);
     if (result._tag === "Failure") {
-      pictures.onSkipped(result.failure);
+      pictures.onSkipped(result.failure, requests.slice(index));
       break;
     }
     graphics.push({

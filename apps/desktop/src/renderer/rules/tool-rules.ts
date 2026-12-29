@@ -5,6 +5,26 @@ export type SettingsJobRole = (typeof SETTINGS_JOB_ROLES)[number];
 
 export type ToolJob = NonNullable<Tools["jobs"]>[number];
 
+const isEditingTool = (option: ToolOption): option is ToolOption & { id: Tool } =>
+  option.verified &&
+  (option.id === "claude" || option.id === "codex" || option.id === "antigravity");
+
+/** A tool can sign out between showing the editor and asking for consent. */
+export function blockedCorrection(job: ToolJob | undefined, requested: Tool | null) {
+  if (!job || job.preference === null) {
+    return undefined;
+  }
+  const wanted = requested ?? job.lastFailure?.tool ?? job.preference;
+  const blocked = job.options
+    .filter(isEditingTool)
+    .find(
+      (item) =>
+        (wanted === "automatic" || item.id === wanted) &&
+        (item.blocked === "signedOut" || item.blocked === "limitReached"),
+    );
+  return blocked?.blocked ? { tool: blocked.id, reason: blocked.blocked } : undefined;
+}
+
 type ToolProblemKind =
   | "missingAll"
   | "missingChoice"
@@ -310,15 +330,18 @@ export interface PausedJobModel {
  * Never includes unverified tools and never switches companies automatically.
  */
 export function buildPausedJobModel(
-  role: "describe" | "plan",
+  role: "describe" | "plan" | "pictures",
   tools: Tools,
+  issue?: NonNullable<ToolJob["lastFailure"]>,
 ): PausedJobModel | null {
   const job = tools.jobs?.find((entry) => entry.role === role);
-  if (!job?.lastFailure) {
+  // A skipped picture belongs to one cut, even after another job has succeeded.
+  const failure = issue ?? job?.lastFailure;
+  if (!job || !failure) {
     return null;
   }
 
-  const { tool: failedToolId, reason: failureReason } = job.lastFailure;
+  const { tool: failedToolId, reason: failureReason } = failure;
   const verifiedOptions = job.options.filter((option) => option.verified);
   const failedOption = verifiedOptions.find((option) => option.id === failedToolId);
 

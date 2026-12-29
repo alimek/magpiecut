@@ -48,17 +48,51 @@ function toneForReason(reason: PausedOptionReason): ToolOptionReasonTone {
 }
 
 export function PausedDescribeDialog({
+  describedCount,
+  remainingCount,
+  ...props
+}: PausedDescribeDialogProps) {
+  const { t, model } = props;
+  const text = t.footage.paused;
+  return (
+    <PausedJobDialog
+      {...props}
+      title={text.dialogTitle}
+      description={text.dialogDescription(
+        model.failedToolName,
+        text.reasons[model.failureReason],
+        describedCount,
+        remainingCount,
+      )}
+      groupLabel={text.toolsGroupLabel}
+      dismiss={text.keepWhatsDone}
+    />
+  );
+}
+
+type PausedJobDialogProps = Omit<PausedDescribeDialogProps, "describedCount" | "remainingCount"> & {
+  readonly title: string;
+  readonly description: string;
+  readonly groupLabel: string;
+  readonly dismiss: string;
+  readonly trigger?: React.ReactElement;
+};
+
+export function PausedJobDialog({
   open,
   onOpenChange,
   model,
-  describedCount,
-  remainingCount,
   busy,
   onContinueWithTool,
   onRetryTool,
   onOpenToolGuide,
+  title,
+  description,
+  groupLabel,
+  dismiss,
+  trigger,
   t,
-}: PausedDescribeDialogProps) {
+}: PausedJobDialogProps) {
   const [selectedId, setSelectedId] = useState<ToolId | null>(null);
 
   const effectiveSelectedId =
@@ -70,19 +104,14 @@ export function PausedDescribeDialog({
   const selectedChoice = model.options.find(
     (entry) => entry.option.id === effectiveSelectedId && entry.selectable,
   );
-  const failureReasonText = t.footage.paused.reasons[model.failureReason];
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t.footage.paused.dialogTitle}
-      description={t.footage.paused.dialogDescription(
-        model.failedToolName,
-        failureReasonText,
-        describedCount,
-        remainingCount,
-      )}
+      {...(trigger && { trigger })}
+      title={title}
+      description={description}
       closeLabel={t.common.close}
       size="md"
       footer={
@@ -91,7 +120,7 @@ export function PausedDescribeDialog({
             variant={selectedChoice ? "ghost" : "primary"}
             onClick={() => onOpenChange(false)}
           >
-            {t.footage.paused.keepWhatsDone}
+            {dismiss}
           </Button>
           {selectedChoice ? (
             <Button
@@ -114,7 +143,7 @@ export function PausedDescribeDialog({
       }
     >
       <ToolOptionList
-        ariaLabel={t.footage.paused.toolsGroupLabel}
+        ariaLabel={groupLabel}
         value={selectedChoice?.option.id ?? null}
         onValueChange={(value) => {
           const match = model.options.find(

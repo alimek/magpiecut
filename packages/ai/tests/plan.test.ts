@@ -249,6 +249,8 @@ describe("revising a cut", () => {
       const { changes, cut, requests } = yield* revise(first, [first, third], shorter);
 
       expect(cut.version).toBe(4);
+      expect(first.parentVersion).toBeNull();
+      expect(cut.parentVersion).toBe(first.version);
       expect(cut.id).not.toBe(first.id);
       expect(changes).toEqual(["Shorter opening."]);
       expect(first).toEqual(before);

@@ -1,3 +1,4 @@
+import { parentOf } from "@magpiecut/core";
 import type { Cut, CutEdit, DesktopApi, DesktopError, Preview, Project } from "@magpiecut/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -28,7 +29,12 @@ export function useEditSession({
   onCutCreated,
   onError,
 }: UseEditSessionOptions) {
-  const [activeCutVersion, setActiveCutVersion] = useState<number | null>(null);
+  const [activeCutVersion, showVersion] = useState<number | null>(null);
+  const [redoStack, setRedoStack] = useState<ReadonlyArray<number>>([]);
+  const setActiveCutVersion = useCallback((version: number | null) => {
+    showVersion(version);
+    setRedoStack([]);
+  }, []);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [soundLevels, setSoundLevels] = useState<SoundLevels>({});
   const [voices, setVoices] = useState<ReadonlyArray<VoiceOption>>([]);
@@ -54,13 +60,35 @@ export function useEditSession({
     if (!activeProject || !activeCut) {
       return undefined;
     }
-    const idx = activeProject.cuts.findIndex((c) => c.id === activeCut.id);
-    return idx > 0 ? activeProject.cuts[idx - 1] : undefined;
+    return parentOf(activeProject.cuts, activeCut);
   }, [activeProject, activeCut]);
+
+  const undo = () => {
+    if (activeCut && previousCut) {
+      setRedoStack((stack) => [...stack, activeCut.version]);
+      showVersion(previousCut.version);
+    }
+  };
+  const redo = () => {
+    const next = redoStack.at(-1);
+    if (next !== undefined) {
+      setRedoStack((stack) => stack.slice(0, -1));
+      showVersion(next);
+    }
+  };
 
   // A version never changes, so other changes to the film, such as its brief, need no new preview.
   const projectId = activeProject?.id;
   const version = activeCut?.version;
+  const cutId = activeCut?.id;
+  useEffect(() => {
+    if (projectId) {
+      localStorage.setItem("magpiecut.lastFilm", projectId);
+      if (cutId) {
+        localStorage.setItem("magpiecut.version." + projectId, cutId);
+      }
+    }
+  }, [projectId, cutId]);
   useEffect(() => {
     if (projectId === undefined || version === undefined) {
       return;
@@ -134,7 +162,7 @@ export function useEditSession({
       setActiveCutVersion(reply.value.version);
       return true;
     },
-    [activeProject, activeCut, onCutCreated, onError],
+    [activeProject, activeCut, onCutCreated, onError, setActiveCutVersion],
   );
 
   const applyManualEdit = useCallback(
@@ -147,6 +175,9 @@ export function useEditSession({
   }, []);
 
   return {
+    undo,
+    redo,
+    canRedo: redoStack.length > 0,
     activeCutVersion,
     setActiveCutVersion,
     activeCut,

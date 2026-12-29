@@ -1,6 +1,8 @@
 import { pluralEn } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
+import { historyDates } from "./history.ts";
+
 const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 const joinEn = new Intl.ListFormat("en");
 const regionsEn = new Intl.DisplayNames("en", { type: "region" });
@@ -476,6 +478,33 @@ export const en: Messages = {
         "No tool is ready right now. Sign in, wait for a reset or install a tool, then return to MagpieCut.",
     },
   },
+  history: {
+    ...historyDates("en"),
+    count: (done, total) => done + " of " + total,
+    from: (n) => ", from version " + n,
+    sending: (name) => "Goes to " + name + " as text. Uses your subscription.",
+    failureTitle: "The correction didn’t work",
+    unchangedFilm: "The film hasn’t changed.",
+    stopped: (name) => name + " stopped before it answered.",
+
+    title: "Versions",
+    search: "Search versions",
+    empty: "No matching versions",
+    edit: "Edit",
+    revising: "Revising cut",
+    pictures: "Making pictures",
+    failed: "The AI tool stopped with an error.",
+    invalidCut: "The tool couldn’t make a playable cut.",
+    paused: "Your correction is paused",
+    skipped: "Your film is ready, but a picture was skipped",
+    unchanged: (version) => "Version " + version + " stays as it is.",
+    choose: "Choose what’s next",
+    another: "Choose another tool",
+    planTitle: "What should make the change?",
+    pictureTitle: "What should make the picture?",
+    safe: "Nothing was sent to another tool.",
+    later: "Not now",
+  },
   edit: {
     tabs: {
       script: "Script",
@@ -534,10 +563,13 @@ export const en: Messages = {
     },
     timelineAriaLabel: "Film timeline",
     manualChanges: {
+      Insert: "Insert shot",
+      ResizeScene: "Change scene length",
+      pictures: "Add artwork",
       Move: "Move shot",
       Trim: "Trim shot",
       Remove: "Remove shot",
-      Replace: "Change the framing of a shot",
+      Replace: "Change shot or framing",
       voice: "Change the voice-over",
       music: "Change the music",
     },

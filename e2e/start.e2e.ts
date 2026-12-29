@@ -42,6 +42,7 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
       {
         name: "film",
         open: async () => {
+          await openTab(t.app.nav.film);
           await says(t.newFilm.diskRowTitle(3));
           await says(t.newFilm.chosenFilesHeading(3));
         },
@@ -51,7 +52,9 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         open: async () => {
           await openTab(t.app.nav.footage);
           await shows(t.footage.momentsHeading);
-          await says(t.tools.fullNames.claude);
+          await expect(
+            screen.getByText(t.tools.toolLine.plan(3, t.tools.fullNames.claude), { exact: false }),
+          ).toBeVisible();
         },
       },
       {
@@ -59,7 +62,9 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         open: async () => {
           await openTab(t.app.nav.edit);
           await shows(t.edit.conversationTitle);
-          await says(t.tools.fullNames.claude);
+          await expect(
+            screen.getByText(t.tools.toolLine.revise(t.tools.fullNames.claude), { exact: false }),
+          ).toBeVisible();
         },
       },
       {

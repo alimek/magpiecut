@@ -88,7 +88,7 @@ These states have no picture here:
 | Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
 | What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
-Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). Unless a row says otherwise, the app doesn't work this way yet:
+Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). The version list, corrections, job status and film list are in the app. Other rows note which parts are already available.
 
 | State                                  | Figma                                                                             | What it settles                                                                                                       |
 | -------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). 
 | Nothing selected in Photos             | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | The picker can still apply, which removes the source from the film. The app has this already                          |
 | No tool can describe the footage       | [84:24766](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24766) | The line beside the button says so and has a button that fixes it. The app has this already                           |
 | Before building the film               | [84:24822](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24822) | One line says which tool gets what and who pays. The app has this already                                             |
-| Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this already                                                       |
+| Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this, in a smaller dialog                                          |
 | Picking from Photos, limited access    | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already                                  |
 | Export, a film to share                | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126) | The film comes first. Resolution follows the footage and the codec is H.264, which plays everywhere                   |
 | Export, more options and a project     | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time                      |
@@ -184,6 +184,10 @@ From the design system:
 | ToolGuideCard          | [55:2651](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2651)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)               |
 | ToolGuideRow           | [55:2570](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2570)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)               |
 | ToolJobRow             | [57:3005](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-3005)   | [`tool-job-row.tsx`](../../packages/ui/src/components/tool-job-row.tsx)           |
+| VersionRow             | [82:2712](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2712)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)       |
+| VersionList            | [82:2808](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2808)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)       |
+| CorrectionStatus       | [82:2852](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2852)   | [`correction-status.tsx`](../../packages/ui/src/components/correction-status.tsx) |
+| JobStatus              | [82:2859](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2859)   | [`job-status.tsx`](../../packages/ui/src/components/job-status.tsx)               |
 | ToolOption             | [67:16835](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-16835) | [`tool-option.tsx`](../../packages/ui/src/components/tool-option.tsx)             |
 | Tooltip                | [23:480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-480)     | [`tooltip.tsx`](../../packages/ui/src/components/tooltip.tsx)                     |
 | UpdateNotice           | [55:2508](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2508)   | [`update-notice.tsx`](../../packages/ui/src/components/update-notice.tsx)         |
@@ -241,15 +245,11 @@ From the app's screens:
 
 Drawn first, not in the code yet:
 
-| Component        | Figma                                                                           | For                                                                    | Data or place in code                                                                           |
-| ---------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| LevelMeter       | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user                                 | `packages/ui`, to add                                                                           |
-| VersionRow       | [82:2712](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2712) | One version: number, what changed, length, when, and what it came from | [`conversation-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/conversation-panel.tsx) |
-| VersionList      | [82:2808](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2808) | The versions, under the current-version button                         | [`conversation-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/conversation-panel.tsx) |
-| CorrectionStatus | [82:2852](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2852) | A correction in progress or failed                                     | [`conversation-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/conversation-panel.tsx) |
-| JobStatus        | [82:2859](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2859) | The running job, in the top bar                                        | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                         |
-| Disclosure       | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875) | Shows or hides more options                                            | `packages/ui`, to add                                                                           |
-| FolderRow        | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882) | Where the export goes, with Change…                                    | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)                |
+| Component  | Figma                                                                           | For                                    | Data or place in code                                                            |
+| ---------- | ------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| LevelMeter | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user | `packages/ui`, to add                                                            |
+| Disclosure | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875) | Shows or hides more options            | `packages/ui`, to add                                                            |
+| FolderRow  | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882) | Where the export goes, with Change…    | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx) |
 
 Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.
 
@@ -257,5 +257,5 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. It also has a paused correction and a notice about a skipped picture. TimelineClip has a look for being dragged, and TopBar has room for the new part from the interface review. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. TimelineClip has a look for being dragged. The app doesn't do these yet.
 - **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.
