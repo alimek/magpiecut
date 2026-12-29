@@ -166,3 +166,84 @@ it("distinguishes content edits from shifts, additions and removals by track and
   );
   expect(diffCuts(cut, structuredClone(cut)).changes).toEqual([]);
 });
+
+const line = (startFrame: number, durationFrames: number) => ({
+  id: ClipId.make(`line-${startFrame}`),
+  path: "line.wav",
+  text: "A sentence.",
+  startFrame,
+  durationFrames,
+});
+const caption = (startFrame: number) => ({
+  id: ClipId.make(`caption-${startFrame}`),
+  style: "subtitle" as const,
+  text: "Caption",
+  startFrame,
+  durationFrames: 10,
+});
+
+it("queues narration after a trim, moving matching titles but leaving graphics alone", () => {
+  const next = Result.getOrThrow(
+    editCut(
+      { ...cut, voice: [line(0, 22), line(30, 10)] },
+      { _tag: "Trim", id: first, sourceInMs: 0, durationFrames: 10 },
+      context,
+    ),
+  );
+  expect(next.voice.map((v) => v.startFrame)).toEqual([0, 22]);
+  expect(next.titles[0]?.startFrame).toBe(22);
+  expect(next.graphics[0]?.startFrame).toBe(15);
+});
+it("resolves existing overlaps in time order and propagates delays through the queue", () => {
+  const next = Result.getOrThrow(
+    editCut(
+      {
+        ...cut,
+        voice: [line(20, 5), line(5, 15), line(10, 8)],
+        titles: [caption(10), caption(20), caption(21)],
+      },
+      { _tag: "Move", id: first, index: 0 },
+      context,
+    ),
+  );
+  expect(next.voice.map((v) => v.startFrame)).toEqual([5, 20, 28]);
+  expect(next.titles.map((t) => [t.id, t.startFrame])).toEqual([
+    ["caption-10", 20],
+    ["caption-21", 21],
+    ["caption-20", 28],
+  ]);
+});
+it("cuts a delayed line short at film end and drops a line and title with no time left", () => {
+  const next = Result.getOrThrow(
+    editCut(
+      {
+        ...cut,
+        voice: [line(0, 46), line(50, 10), line(60, 5)],
+        titles: [caption(50), caption(60)],
+      },
+      { _tag: "Remove", id: second },
+      context,
+    ),
+  );
+  expect(next.voice).toEqual([line(0, 46), { ...line(50, 10), startFrame: 46, durationFrames: 4 }]);
+  expect(next.titles).toEqual([{ ...caption(50), startFrame: 46, durationFrames: 4 }]);
+});
+it("keeps input order for simultaneous lines and pairs their titles with the first", () => {
+  const next = Result.getOrThrow(
+    editCut(
+      {
+        ...cut,
+        voice: [line(0, 15), line(10, 6), { ...line(10, 9), id: ClipId.make("other") }],
+        titles: [caption(10)],
+      },
+      { _tag: "Move", id: first, index: 0 },
+      context,
+    ),
+  );
+  expect(next.voice.map((v) => [v.id, v.startFrame])).toEqual([
+    ["line-0", 0],
+    ["line-10", 15],
+    ["other", 21],
+  ]);
+  expect(next.titles[0]?.startFrame).toBe(15);
+});

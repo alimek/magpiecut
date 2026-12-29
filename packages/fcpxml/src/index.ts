@@ -97,12 +97,11 @@ export function exportFcpxml(
       frameDuration: time(1),
     }),
   ];
-  if (cut.voice.length || cut.music.length) {
-    resources.push(tag("format", { id: "audio", name: "FFFrameRateUndefined" }));
-  }
   if (cut.titles.length) {
     resources.push(tag("effect", { id: "basic", name: "Basic Title", uid: basicTitle }));
   }
+  const movieRate = (source?: ResolvedMedia) =>
+    source?.frameRate ?? (source?.durationMs ? film : undefined);
   const refs = new Map<string, string>();
   function asset(path: string, audio: boolean, source?: ResolvedMedia) {
     const cached = refs.get(path);
@@ -111,13 +110,16 @@ export function exportFcpxml(
     }
     const id = `r${resources.length}`;
     refs.set(path, id);
-    const format = audio ? "audio" : `f${id}`;
+    const format = audio ? undefined : `f${id}`;
     const ms = source?.durationMs;
-    const rate = source?.frameRate ?? (ms === undefined ? undefined : film);
+    const rate = movieRate(source);
+    const still = !audio && !rate;
+    const duration = ms === undefined ? undefined : sourceTime(ms, rate ?? film);
     if (!audio) {
       resources.push(
         tag("format", {
           id: format,
+          name: rate ? undefined : "FFVideoFormatRateUndefined",
           width: source?.width ?? project.width,
           height: source?.height ?? project.height,
           frameDuration: rate ? frameTime(1, rate) : undefined,
@@ -132,8 +134,9 @@ export function exportFcpxml(
           name: basename(path),
           format,
           start: "0s",
-          duration: ms === undefined ? undefined : sourceTime(ms, rate ?? film),
-          hasVideo: audio ? 0 : 1,
+          duration: still ? "0s" : duration,
+          hasVideo: audio ? undefined : 1,
+          videoSources: audio ? undefined : 1,
           hasAudio: audio || source?.hasAudio ? 1 : 0,
         },
         tag("media-rep", { kind: "original-media", src: pathToFileURL(path).href }),
@@ -159,9 +162,11 @@ export function exportFcpxml(
       return Result.fail({ _tag: "InvalidPath", path: source.path });
     }
     const ref = asset(resolve(projectFolder, source.path), false, source);
-    const rate = source.frameRate ?? film;
+    const rate = movieRate(source);
     const local = (frame: number) =>
-      sourceTime(clip.sourceInMs, rate, frame - clip.startFrame, film);
+      rate
+        ? sourceTime(clip.sourceInMs, rate, frame - clip.startFrame, film)
+        : time(frame - clip.startFrame);
     const children: Array<string> = [];
     const markers: Array<string> = [];
     while (cursor < pending.length) {
@@ -206,7 +211,7 @@ export function exportFcpxml(
       const volume = music ? tag("adjust-volume", { amount: `${item.gainDb}dB` }) : "";
       children.push(
         tag(
-          "asset-clip",
+          graphic ? "video" : "asset-clip",
           {
             ...placement,
             ref: asset(path, !graphic),
@@ -220,7 +225,7 @@ export function exportFcpxml(
     }
     spine.push(
       tag(
-        "asset-clip",
+        rate ? "asset-clip" : "video",
         {
           ref,
           name: clip.label,

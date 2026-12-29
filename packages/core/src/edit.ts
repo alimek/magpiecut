@@ -165,6 +165,26 @@ export function editCut(
     return moved && offset < moved.durationFrames ? fit(item, moved.startFrame + offset) : [];
   }
 
+  // Match titles before delaying any lines. A delay can land exactly on
+  // another line's original start. For ties, pair titles with the first line.
+  const narrationStarts = new Map<number, number>();
+  let available = 0;
+  const voice = cut.voice
+    .flatMap(follow)
+    .toSorted(byStart)
+    .flatMap((line) => {
+      const start = Math.max(available, line.startFrame);
+      if (!narrationStarts.has(line.startFrame)) {
+        narrationStarts.set(line.startFrame, start);
+      }
+      available = start + line.durationFrames;
+      return fit(line, start);
+    });
+  const titles = cut.titles
+    .flatMap(follow)
+    .flatMap((title) => fit(title, narrationStarts.get(title.startFrame) ?? title.startFrame))
+    .toSorted(byStart);
+
   const last = original.at(-1);
   const oldLength = last ? end(last) : 0;
   const delta = length - oldLength;
@@ -192,8 +212,8 @@ export function editCut(
     instruction: context.instruction,
     version: cut.version + 1,
     video,
-    titles: cut.titles.flatMap(follow).toSorted(byStart),
-    voice: cut.voice.flatMap(follow).toSorted(byStart),
+    titles,
+    voice,
     graphics: cut.graphics.flatMap(follow).toSorted(byStart),
     music: cut.music.flatMap((item) => fit(item, item.startFrame)),
     scenes: cut.scenes.flatMap((scene) => {
