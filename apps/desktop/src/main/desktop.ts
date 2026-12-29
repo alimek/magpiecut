@@ -2,6 +2,8 @@ import { AudioProvider, recordVoiceOver, addMusic, MUSIC_EXTENSIONS } from "@mag
 import {
   desktopMethods,
   JobEvent,
+  Tools,
+  UpdateState,
   ProjectId,
   editCut,
   placeMusic,
@@ -20,13 +22,14 @@ import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
 import { app, dialog, ipcMain, protocol, shell } from "electron";
 import type { WebContents } from "electron";
+import { updates } from "./updates";
 import { editing } from "./ai";
 import { films, prepareCut } from "./film";
 import { failure, jobs } from "./jobs";
 import { media, visible } from "./media";
 import { io, publicCut, publicProject, storage, usedIds } from "./storage";
 
-type Calls = Omit<DesktopApi, "onJobEvent">;
+type Calls = Pick<DesktopApi, keyof typeof desktopMethods>;
 type Handlers = {
   [K in keyof Calls]: (
     ...args: (typeof desktopMethods)[K]["args"]["Type"]
@@ -74,12 +77,19 @@ export async function desktop(
       ? join(resources, "magpie-audio")
       : join(resources, "../../native/audio-helper/.build/release/magpie-audio"),
   });
-  const job = jobs((event) => {
+  const send = (channel: string, value: unknown) => {
     const target = current();
     if (target && !target.isDestroyed() && target.getURL() === page) {
-      target.send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
+      target.send(channel, value);
     }
-  });
+  };
+  const updater = updates((state) =>
+    send("magpie:update", Schema.decodeUnknownSync(UpdateState)(state)),
+  );
+  const job = jobs(
+    (event) => send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event)),
+    updater,
+  );
   const lock = Semaphore.makeUnsafe(1);
   const assets = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>, refresh = false) {
     const found = yield* source.get(ids, refresh);
@@ -260,6 +270,30 @@ export async function desktop(
         const project = yield* store.get(id);
         return yield* store.write({ ...project, assetIds: [...new Set(ids)] });
       }).pipe(Semaphore.withPermit(lock)),
+    getUpdateState: () => Effect.sync(updater.state),
+    checkForUpdates: () => Effect.sync(updater.check),
+    installUpdate: () => updater.install,
+    getToolGuides: () =>
+      Effect.succeed([
+        {
+          id: "codex",
+          name: "Codex",
+          command: "codex",
+          installUrl: "https://developers.openai.com/codex/cli/",
+        },
+        {
+          id: "claude",
+          name: "Claude Code",
+          command: "claude",
+          installUrl: "https://code.claude.com/docs/en/setup",
+        },
+        {
+          id: "antigravity",
+          name: "Antigravity",
+          command: "agy",
+          installUrl: "https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli",
+        },
+      ]),
     getTools: () => ai.getTools,
     getDescriptions: (ids) =>
       store.descriptions(ids).pipe(Effect.map((found) => [...found.values()])),
@@ -334,10 +368,34 @@ export async function desktop(
       }
     });
   }
+  // Runs beside a long plan or recording, so it takes no lock and never queues up.
+  let lookingForTools = false;
+  const refreshTools = () => {
+    if (lookingForTools) {
+      return;
+    }
+    lookingForTools = true;
+    const refresh = ai.getTools.pipe(
+      Effect.tap((tools) =>
+        Effect.sync(() => send("magpie:tools", Schema.decodeUnknownSync(Tools)(tools))),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          lookingForTools = false;
+        }),
+      ),
+    );
+    void track(Effect.runPromiseExit(refresh, { signal: controller.signal }));
+  };
   Struct.keys(desktopMethods).forEach(register);
   return {
-    busy: job.busy,
+    start: () => {
+      app.on("browser-window-focus", refreshTools);
+      updater.start();
+    },
     stop: async () => {
+      app.off("browser-window-focus", refreshTools);
+      updater.stop();
       controller.abort();
       await Promise.allSettled(pending);
       await Effect.runPromise(job.stop());

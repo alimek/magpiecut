@@ -35,6 +35,32 @@ export const Tools = S.Struct({
 });
 export type Tools = typeof Tools.Type;
 
+const installed = { installedVersion: S.String };
+export const UpdateFailure = S.Literals([
+  "Offline",
+  "ReadOnly",
+  "DamagedDownload",
+  "NoRelease",
+  "Unavailable",
+]);
+export type UpdateFailure = typeof UpdateFailure.Type;
+export const UpdateState = S.Union([
+  S.TaggedStruct("Idle", installed),
+  S.TaggedStruct("Deferred", installed),
+  S.TaggedStruct("Checking", installed),
+  S.TaggedStruct("Current", installed),
+  S.TaggedStruct("Downloading", {
+    ...installed,
+    version: S.String,
+    percent: S.Int.check(S.isBetween({ minimum: 0, maximum: 100 })),
+  }),
+  S.TaggedStruct("Ready", { ...installed, version: S.String, notes: S.String }),
+  S.TaggedStruct("Installing", installed),
+  S.TaggedStruct("Failed", { ...installed, reason: UpdateFailure }),
+]);
+export type UpdateState = typeof UpdateState.Type;
+const ToolGuide = S.Struct({ id: Tool, name: S.String, command: S.String, installUrl: S.String });
+
 export const DesktopError = S.Literals([
   "InvalidRequest",
   "InvalidEdit",
@@ -196,6 +222,11 @@ export const desktopMethods = {
   ),
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),
+  getToolGuides: method([], S.Array(ToolGuide)),
+  getUpdateState: method([], UpdateState),
+  checkForUpdates: method([], UpdateState),
+  /** Always asks for confirmation in the native application. */
+  installUpdate: method([], UpdateState),
   getTools: method([], Tools),
   photosAccess: method([], PhotosAccess),
   requestPhotosAccess: method([], PhotosAccess),
@@ -225,7 +256,11 @@ export type DesktopApi = {
   readonly [K in keyof Methods]: (
     ...args: Methods[K]["args"]["Type"]
   ) => Promise<Methods[K]["reply"]["Type"]>;
-} & { readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void };
+} & {
+  readonly onUpdateState: (listener: (event: UpdateState) => void) => () => void;
+  readonly onToolsChanged: (listener: (tools: Tools) => void) => () => void;
+  readonly onJobEvent: (listener: (event: JobEvent) => void) => () => void;
+};
 
 export const thumbnailUrl = (assetId: AssetId): string =>
   `magpie-media://thumbnail/${encodeURIComponent(assetId)}`;

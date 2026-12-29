@@ -13,14 +13,17 @@ export type Report = (stage: Progress["stage"], done: number, total: number) => 
 type DataEvent = Extract<JobEvent, { _tag: "CutReady" | "Described" | "Exported" }>;
 type Payload<T> = T extends DataEvent ? Omit<T, "jobId" | "kind"> : never;
 export type Publish = (event: Payload<DataEvent>) => void;
-export function jobs(send: (event: JobEvent) => void) {
+export function jobs(
+  send: (event: JobEvent) => void,
+  updates: { installing: () => boolean; setBusy: (busy: boolean) => void },
+) {
   const active = new Map<string, Fiber.Fiber<void, unknown>>();
   const start = (
     kind: JobEvent["kind"],
     work: (report: Report, publish: Publish) => Effect.Effect<void, unknown>,
   ) =>
     Effect.gen(function* () {
-      if (active.size) {
+      if (active.size || updates.installing()) {
         return yield* Effect.fail("Busy" as const);
       }
       const jobId = randomUUID();
@@ -35,8 +38,10 @@ export function jobs(send: (event: JobEvent) => void) {
         Effect.yieldNow.pipe(Effect.andThen(() => work(report, publish))),
       );
       active.set(jobId, fiber);
+      updates.setBusy(true);
       fiber.addObserver((exit) => {
         active.delete(jobId);
+        updates.setBusy(false);
         if (Exit.isSuccess(exit)) {
           send({ _tag: "Completed", jobId, kind });
         } else if (Cause.hasInterrupts(exit.cause)) {
@@ -78,7 +83,6 @@ export function jobs(send: (event: JobEvent) => void) {
     });
   return {
     start,
-    busy: () => active.size > 0,
     cancel: (id: string) =>
       Effect.suspend(() => {
         const job = active.get(id);
