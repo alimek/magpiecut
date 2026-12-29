@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Schema as S } from "effect";
-import type { Tool } from "@magpiecut/core";
+import type { CliTool } from "@magpiecut/core";
 import { ToolFailed } from "../errors.ts";
 import { runProcess } from "../process.ts";
 import { temporaryFolder } from "../tools/shared.ts";
@@ -37,7 +37,7 @@ const event = S.decodeUnknownOption(
 type Relay = { command: string; args: Array<string> };
 const names = definitions.map((tool) => tool.name);
 async function invocation(
-  tool: Tool,
+  tool: CliTool,
   folder: string,
   server: Relay,
   { system, prompt, model }: Session,
@@ -191,7 +191,7 @@ ${system}
   }
 }
 
-export const cliChat = (tool: Tool, command: string): ChatDriver =>
+export const cliChat = (tool: CliTool, command: string): ChatDriver =>
   Effect.fnUntraced(function* (session) {
     const folder = yield* temporaryFolder(tool);
     const server = yield* mcpServer(tool, session);

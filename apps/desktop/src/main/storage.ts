@@ -3,6 +3,9 @@ import { stat, mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/p
 
 import { join } from "node:path";
 import {
+  ModelCheck,
+  ModelName,
+  ModelServer,
   validHistory,
   Tool,
   ToolChoice,
@@ -113,11 +116,23 @@ export const projectReferences = (project: Project) => [
 ];
 
 const Consent = S.Struct({
-  role: S.Literals(["describe", "plan", "pictures", "chat"]),
+  role: S.Literals(["describe", "plan", "pictures", "chat", "models"]),
   tool: Tool,
+  destination: S.optionalKey(S.String),
 });
 export type Consent = typeof Consent.Type;
+const PickedModel = S.Struct({ tool: Tool, model: ModelName });
 const Preferences = S.Struct({
+  describeModel: S.optionalKey(PickedModel),
+  planModel: S.optionalKey(PickedModel),
+  own: S.optionalKey(
+    S.Struct({
+      server: ModelServer,
+      keyId: S.optionalKey(S.String.check(S.isUUID())),
+      models: S.Array(ModelName),
+      checked: S.Array(ModelCheck),
+    }),
+  ),
   consents: S.optionalKey(S.Array(Consent)),
   describe: S.optionalKey(ToolChoice),
   plan: S.optionalKey(ToolChoice),

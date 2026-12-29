@@ -44,6 +44,7 @@ export type Answer = { text: string; images?: ReadonlyArray<string>; isError?: b
 export type Session = {
   system: string;
   prompt: string;
+  recentPrompt: (maxBytes: number) => string;
   model?: string;
   call: (name: string, args: unknown) => Effect.Effect<Answer>;
   text: (chunk: string) => void;
@@ -242,9 +243,23 @@ export const chat = Effect.fnUntraced(function* (
       answers: asked?.answers.map((a) => a.label),
       version,
     }));
+  function recentPrompt(maxBytes: number) {
+    for (let i = 0; ; i++) {
+      const json = JSON.stringify({
+        brief,
+        history: history.slice(i),
+        currentVersion: from?.version ?? null,
+        request,
+      });
+      if (i === history.length || Buffer.byteLength(json) <= maxBytes) {
+        return json;
+      }
+    }
+  }
   yield* driver({
     system,
-    prompt: JSON.stringify({ brief, history, currentVersion: from?.version ?? null, request }),
+    recentPrompt,
+    prompt: recentPrompt(64_000),
     ...(model && { model }),
     call: (name, args) =>
       handle(name, args).pipe(

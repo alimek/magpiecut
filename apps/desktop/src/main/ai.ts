@@ -1,4 +1,13 @@
-import { filmFrameRate, findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
+import {
+  modelAddress,
+  filmFrameRate,
+  findVoiceProblems,
+  Tool,
+  ToolRole,
+  selectTool,
+} from "@magpiecut/core";
+import { serverOption } from "./models";
+import type { modelServers } from "./models";
 import { descriptionFrames } from "./description-frames";
 import {
   setToolTemporaryRoot,
@@ -59,7 +68,7 @@ export function assignments(
   const jobs = ToolRole.literals.map((role) => {
     const preference = preferences[role] === undefined ? "automatic" : preferences[role];
     const failure = failures.get(role);
-    const options = toolOptions(role, installed);
+    const options = [...toolOptions(role, installed), ...serverOption(role, preferences.own)];
     // After a failure, automatic stays with the same tool. The user can try again, but nothing
     // goes to another service until they choose it.
     const wanted = preference === "automatic" && failure ? failure.tool : preference;
@@ -74,9 +83,17 @@ export function assignments(
   const selected = (role: ToolRole) => jobs.find((job) => job.role === role)?.selected;
   const choose = (role: "describe" | "plan") => {
     const match = installed.find((item) => item.id === selected(role));
-    return match && Schema.is(Tool)(match.id)
-      ? { tool: match.id, model: model(match, role) }
-      : null;
+    if (!match || !Schema.is(Tool)(match.id)) {
+      return null;
+    }
+    const picked = role === "describe" ? preferences.describeModel : preferences.planModel;
+    const models = jobs
+      .find((j) => j.role === role)
+      ?.options.find((o) => o.id === match.id)?.models;
+    const chosen =
+      picked?.tool === match.id && models?.includes(picked.model) ? picked.model : undefined;
+    const name = chosen ?? (match.id === "own" ? models?.[0] : model(match, role));
+    return name ? { tool: match.id, model: name } : null;
   };
   const pictures = selected("pictures");
   return {
@@ -96,8 +113,22 @@ function consentFor(choices: Tools, role: ToolRole): Consent | undefined {
   const tool = role === "pictures" ? choices.pictures : choices[role]?.tool;
   return tool ? { role, tool } : undefined;
 }
+function destination(preferences: Preferences) {
+  return preferences.own && modelAddress(preferences.own.server.address);
+}
 export function hasConsent(preferences: Preferences, { role, tool }: Consent) {
-  return preferences.consents?.some((entry) => entry.role === role && entry.tool === tool) ?? false;
+  const endpoint = destination(preferences);
+  if (tool === "own" && endpoint?.local) {
+    return true;
+  }
+  return (
+    preferences.consents?.some(
+      (entry) =>
+        entry.role === role &&
+        entry.tool === tool &&
+        (tool !== "own" || (!!endpoint && entry.destination === endpoint.address)),
+    ) ?? false
+  );
 }
 const keyFor = (project: Project, cut: Cut) => JSON.stringify([project.id, cut.id]);
 export function editing(
@@ -105,6 +136,7 @@ export function editing(
   library: MediaLibrary["Service"],
   scratch: string,
   audioHelper: string,
+  servers: ReturnType<typeof modelServers>,
   ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
   setToolTemporaryRoot(scratch);
@@ -121,8 +153,9 @@ export function editing(
   // looks again, so a click or a job uses what that found.
   const known = Effect.suspend(() => (found ? Effect.succeed(found) : discover));
   const withChoices = Effect.fnUntraced(function* (search: typeof discover) {
-    const tools = yield* search;
+    const installed = yield* search;
     const preferences = yield* store.preferences;
+    const tools = [...installed, ...servers.tools(preferences.own)];
     const choices = assignments(
       tools.map((t) => t.info),
       preferences,
@@ -146,12 +179,18 @@ export function editing(
     if (hasConsent(preferences, consent)) {
       return true;
     }
-    if (!(yield* ask(consent))) {
+    const endpoint = destination(preferences);
+    if (consent.tool === "own" && !endpoint) {
+      return false;
+    }
+    const grant =
+      consent.tool === "own" && endpoint ? { ...consent, destination: endpoint.address } : consent;
+    if (!(yield* ask(grant))) {
       return false;
     }
     yield* store.savePreferences({
       ...preferences,
-      consents: [...(preferences.consents ?? []), consent],
+      consents: [...(preferences.consents ?? []), grant],
     });
     return true;
   });
@@ -162,16 +201,31 @@ export function editing(
     }
     return yield* approve(preferences, { role, tool });
   });
-  const chooseTool = Effect.fnUntraced(function* (role: ToolRole, id: ToolChoice) {
-    const tools = yield* known;
+  const chooseTool = Effect.fnUntraced(function* (
+    role: ToolRole,
+    id: ToolChoice,
+    explicit?: string | null,
+  ) {
+    const { tools, preferences: current } = yield* withChoices(known);
     const installed = tools.map((t) => t.info);
+    const options = [...toolOptions(role, installed), ...serverOption(role, current.own)];
     if (id && id !== "automatic") {
-      if (selectTool(toolOptions(role, installed), id) !== id) {
+      if (
+        selectTool(options, id) !== id ||
+        (explicit && !options.find((o) => o.id === id)?.models?.includes(explicit))
+      ) {
         return yield* Effect.fail("InvalidRequest" as const);
       }
     }
-    const current = yield* store.preferences;
     const next = { ...current, [role]: id };
+    if (explicit !== undefined && Schema.is(Tool)(id)) {
+      const key = role === "describe" ? "describeModel" : "planModel";
+      if (explicit === null) {
+        delete next[key];
+      } else {
+        next[key] = { tool: id, model: explicit };
+      }
+    }
     const pending = new Map(failures);
     pending.delete(role);
     const proposed = assignments(installed, next, pending);
@@ -195,7 +249,12 @@ export function editing(
     if (assignment && !hasConsent(preferences, { role, tool: assignment.tool })) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
-    if (!assignment || !tool || shown?.[role]?.tool !== assignment.tool) {
+    if (
+      !assignment ||
+      !tool ||
+      shown?.[role]?.tool !== assignment.tool ||
+      shown[role]?.model !== assignment.model
+    ) {
       return yield* Effect.fail("ToolMissing" as const);
     }
     const pictureTool =
@@ -207,7 +266,12 @@ export function editing(
   const editor = Effect.fnUntraced(function* (expected: Tool) {
     const { tools, choices, preferences } = yield* withChoices(known);
     const tool = tools.find((item) => item.info.id === expected);
-    if (!tool?.chat || shown?.plan?.tool !== expected || choices.plan?.tool !== expected) {
+    if (
+      !tool?.chat ||
+      shown?.plan?.tool !== expected ||
+      choices.plan?.tool !== expected ||
+      shown.plan.model !== choices.plan.model
+    ) {
       return yield* Effect.fail("ToolMissing" as const);
     }
     if (!(yield* approve(preferences, { role: "chat", tool: expected }))) {
@@ -271,7 +335,7 @@ export function editing(
         partial.set(id, fraction);
         progress();
       },
-      ...(model !== "default" && { model }),
+      ...((model !== "default" || tool.info.id === "own") && { model }),
       quality,
       language,
     }).pipe(
@@ -389,7 +453,7 @@ export function editing(
       ...project,
       assets,
       descriptions,
-      ...(model !== "default" && { model }),
+      ...((model !== "default" || tool.info.id === "own") && { model }),
       ...(pictureTool && {
         pictures: {
           tool: pictureTool,

@@ -216,7 +216,7 @@ export const describeFootage = <E, R>(
         return (yield* describeBatch(batch)).map((result) => result.description);
       }
       const parts = [];
-      for (const part of videoParts(asset.durationMs, quality)) {
+      for (const part of videoParts(asset.durationMs, quality, tool.contextTokens)) {
         const [result] = yield* describeBatch(batch, part);
         if (!result) {
           return [];
@@ -235,6 +235,7 @@ export const describeFootage = <E, R>(
     for (const asset of waiting) {
       const batch = batches.at(-1);
       if (
+        !tool.contextTokens &&
         quality !== "high" &&
         asset.kind !== "video" &&
         batch &&

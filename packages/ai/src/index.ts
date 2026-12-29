@@ -19,3 +19,5 @@ export type { PendingPictures, PlanOptions, Revision, ReviseOptions } from "./pl
 export type { AiTool, PictureRequest, ToolInfo } from "./tool.ts";
 export { chat } from "./chat/turn.ts";
 export type { ChatOptions } from "./chat/turn.ts";
+export { checkModel, modelAsk, modelChat } from "./api/model.ts";
+export { listModels } from "./api/stream.ts";

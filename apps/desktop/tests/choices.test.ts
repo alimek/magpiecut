@@ -173,3 +173,43 @@ describe("permission to use a tool", () => {
     );
   });
 });
+
+it("keeps model choices separate for describing and editing", () => {
+  const tool = {
+    id: "codex",
+    name: "Codex",
+    version: "1",
+    account: "signedIn",
+    cost: { _tag: "Subscription" },
+    blocked: null,
+    canLookAtPictures: true,
+    canAnswerAsJson: true,
+    canMakePictures: false,
+    models: ["small", "large"],
+  } as const;
+  const choices = assignments([tool], {
+    describeModel: { tool: "codex", model: "small" },
+    planModel: { tool: "codex", model: "large" },
+  });
+  expect(choices.describe?.model).toBe("small");
+  expect(choices.plan?.model).toBe("large");
+});
+it("binds a remote model permission to the exact server and job", () => {
+  const own = {
+    server: { address: "https://example.org/v1", api: "openai", contextTokens: 4096 },
+    models: [],
+    checked: [],
+  } as const;
+  const consents = [{ tool: "own", role: "describe", destination: own.server.address }] as const;
+  expect(hasConsent({ own, consents }, { role: "describe", tool: "own" })).toBe(true);
+  expect(hasConsent({ own, consents }, { role: "chat", tool: "own" })).toBe(false);
+  expect(
+    hasConsent(
+      {
+        own: { ...own, server: { ...own.server, address: "https://example.org/other" } },
+        consents,
+      },
+      { role: "describe", tool: "own" },
+    ),
+  ).toBe(false);
+});

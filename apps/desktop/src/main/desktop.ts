@@ -47,6 +47,9 @@ import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect"
 import { app, clipboard, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
+import { modelServers } from "./models";
+import { modelKeys } from "./model-key";
+import type { Consent } from "./storage";
 import { filmChat } from "./chat";
 import { editing } from "./ai";
 import { approvedDownloads, films, prepareCut, safeName } from "./film";
@@ -120,7 +123,7 @@ export async function desktop(
   const audioHelper = app.isPackaged
     ? join(resources, "magpie-audio")
     : join(resources, "../../native/audio-helper/.build/release/magpie-audio");
-  const ai = editing(store, library, scratch, audioHelper, (consent) =>
+  const ask = (consent: Consent) =>
     io(async () => {
       const window = currentWindow();
       return (
@@ -128,8 +131,9 @@ export async function desktop(
         !window.isDestroyed() &&
         showNativeConfirm(window, aiConsentOptions(menuLanguage, consent), true)
       );
-    }),
-  );
+    });
+  const servers = modelServers(store, modelKeys, ask);
+  const ai = editing(store, library, scratch, audioHelper, servers, ask);
   const folder = exportFolder(home, app.getPath("videos"));
   const film = films(
     library,
@@ -271,6 +275,13 @@ export async function desktop(
   // Only the exact set counted for this cut can be downloaded by the export dialog.
   let exportOffer: ExportOffer | undefined;
   const handlers: Handlers = {
+    getModelServer: () => servers.get,
+    configureModelServer: (server, key) =>
+      servers.configure(server, key).pipe(Semaphore.withPermit(lock)),
+    listModels: () => servers.list.pipe(Semaphore.withPermit(lock)),
+    checkModel: (model) => servers.check(model).pipe(Semaphore.withPermit(lock)),
+    chooseModel: (role, tool, model) =>
+      ai.chooseTool(role, tool, model).pipe(Semaphore.withPermit(lock)),
     requestAiConsent: (role, tool) =>
       ai.requestConsent(role, tool).pipe(Semaphore.withPermit(lock)),
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),

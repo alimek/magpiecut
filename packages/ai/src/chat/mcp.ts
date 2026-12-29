@@ -4,7 +4,7 @@ import type { Socket } from "node:net";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
-import type { Tool } from "@magpiecut/core";
+import type { CliTool } from "@magpiecut/core";
 import { ToolFailed } from "../errors.ts";
 import { definitions } from "./turn.ts";
 import type { Session } from "./turn.ts";
@@ -100,7 +100,7 @@ async function serve(socket: Socket, session: Session, signal: AbortSignal) {
 
 // The CLI starts the system's stdio relay. No TCP port, shell, runtime installation or
 // second copy of the film. Accept one connection in a private directory, then stop listening.
-export const mcpServer = Effect.fnUntraced(function* (tool: Tool, session: Session) {
+export const mcpServer = Effect.fnUntraced(function* (tool: CliTool, session: Session) {
   const failed = () => new ToolFailed({ tool, message: "Could not connect the editor tools." });
   // Darwin's sockaddr_un can be too short for the app's cache path.
   const folder = yield* Effect.acquireRelease(

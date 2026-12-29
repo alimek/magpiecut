@@ -9,6 +9,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Footage](footage.md)           | Working | Finds photos, videos and Live Photos and detects replaced files on disk              |
 | [Descriptions](descriptions.md) | Working | Finds timed scenes, events, spoken phrases and sounds in selected footage            |
 | [AI tools](tools.md)            | Working | Shows progress and asks before continuing a paused job with another tool             |
+| [Your model](tools.md)          | Built   | Checks a compatible server and selects a model for each editing job                  |
 | [Film chat](corrections.md)     | Built   | Searches footage, edits a film and keeps its conversation through the desktop API    |
 | [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film                                  |
 | [Corrections](corrections.md)   | Working | Keeps drafts and version history, with Undo, Redo and search                         |

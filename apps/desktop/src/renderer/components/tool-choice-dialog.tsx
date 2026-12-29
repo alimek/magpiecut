@@ -30,7 +30,10 @@ export function ToolChoiceDialog({
   const [open, setOpen] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const start = async (tool: ToolId) => {
-    if (waiting || (tool !== "codex" && tool !== "claude" && tool !== "antigravity")) {
+    if (
+      waiting ||
+      (tool !== "own" && tool !== "codex" && tool !== "claude" && tool !== "antigravity")
+    ) {
       return;
     }
     setWaiting(true);

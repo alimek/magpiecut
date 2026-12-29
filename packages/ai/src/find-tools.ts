@@ -1,4 +1,4 @@
-import { Tool } from "@magpiecut/core";
+import { CliTool } from "@magpiecut/core";
 import { cliChat } from "./chat/cli.ts";
 import { readFile } from "node:fs/promises";
 import { homedir, release } from "node:os";
@@ -113,30 +113,19 @@ const inspect = Effect.fnUntraced(
                 ? null
                 : "checkAccount";
     const models =
-      known.id === "codex"
-        ? yield* codexModels
-        : known.id === "antigravity" && works
-          ? modelList
-              .split("\n")
-              .flatMap((line) => line.match(/^gemini-[a-z0-9.-]+(?=\s)/u)?.[0] ?? [])
-          : [];
+      known.id === "claude"
+        ? ["haiku", "sonnet", "opus"]
+        : known.id === "codex"
+          ? yield* codexModels
+          : known.id === "antigravity" && works
+            ? modelList
+                .split("\n")
+                .flatMap((line) => line.match(/^gemini-[a-z0-9.-]+(?=\s)/u)?.[0] ?? [])
+            : [];
     const ask = known.ask?.(command);
     const tool: AiTool = {
-      ...(!blocked && Schema.is(Tool)(known.id) && { chat: cliChat(known.id, command) }),
-      ask:
-        !blocked && ask
-          ? (request) =>
-              ask(request).pipe(
-                Effect.catchTag("ToolFailed", (error) =>
-                  request.model &&
-                  /(?:model.*(?:not found|not available|unsupported|does not exist|not supported|retired)|(?:invalid|unknown|unsupported) model)/iu.test(
-                    error.message,
-                  )
-                    ? ask({ ...request, model: undefined })
-                    : Effect.fail(error),
-                ),
-              )
-          : unavailable,
+      ...(!blocked && Schema.is(CliTool)(known.id) && { chat: cliChat(known.id, command) }),
+      ask: !blocked && ask ? ask : unavailable,
       ...(!blocked && known.speech && { speech: known.speech(command) }),
       info: {
         ...(known.use && { use: known.use }),

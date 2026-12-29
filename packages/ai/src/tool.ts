@@ -50,6 +50,7 @@ export type PictureRequest = {
 /** An AI command-line tool on this computer. What it returns is untrusted until decoded. */
 export type AiTool = {
   readonly chat?: ChatDriver;
+  readonly contextTokens?: number;
   readonly ask: (
     request: AskRequest,
   ) => Effect.Effect<

@@ -1,4 +1,5 @@
 import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
+import { ModelName, ModelServer, ModelCheck, ServerStatus } from "./model.ts";
 import { ChatEvent } from "./chat.ts";
 import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
@@ -260,6 +261,12 @@ export type ExportFolder = typeof ExportFolder.Type;
  */
 export const desktopMethods = {
   requestAiConsent: method([S.Literals(["describe", "plan"]), Tool], S.Boolean),
+  getModelServer: method([], S.NullOr(ServerStatus)),
+  /** A true second argument opens a native password prompt. Keys never cross this bridge. */
+  configureModelServer: method([S.NullOr(ModelServer), S.Boolean], S.NullOr(ServerStatus)),
+  listModels: method([], S.Array(ModelName)),
+  checkModel: method([ModelName], ModelCheck),
+  chooseModel: method([S.Literals(["describe", "plan"]), Tool, S.NullOr(ModelName)], Tools),
   chooseTool: method([ToolRole, ToolChoice], Tools),
   editCut: method([ProjectId, version, CutEdit], Cut),
   prepareMedia: method([ProjectId, version], S.String),

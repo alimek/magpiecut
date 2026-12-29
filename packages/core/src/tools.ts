@@ -2,7 +2,9 @@ import { Schema as S } from "effect";
 import { UseTerms, VoiceCost, Voice } from "./voice.ts";
 
 /** Keep the three original assignments narrow for the film and consent screens. */
-export const Tool = S.Literals(["codex", "claude", "antigravity"]);
+export const CliTool = S.Literals(["codex", "claude", "antigravity"]);
+export type CliTool = typeof CliTool.Type;
+export const Tool = S.Literals([...CliTool.literals, "own"]);
 export type Tool = typeof Tool.Type;
 export const ToolId = S.Literals([
   ...Tool.literals,
@@ -43,6 +45,7 @@ export type ToolBlock = typeof ToolBlock.Type;
 const Option = S.Struct({
   id: ToolId,
   name: S.String,
+  models: S.optionalKey(S.Array(S.String)),
   version: S.NullOr(S.String),
   command: S.String,
   installUrl: S.String,
@@ -96,8 +99,10 @@ export function selectTool(options: ReadonlyArray<ToolOption>, preference: ToolC
     (option) =>
       option.verified &&
       !option.blocked &&
-      ((option.account === "signedIn" && option.cost._tag === "Subscription") ||
-        (option.account === "local" && option.cost._tag === "Free")) &&
+      ((option.id === "own" && preference === "own") ||
+        (option.id !== "own" &&
+          ((option.account === "signedIn" && option.cost._tag === "Subscription") ||
+            (option.account === "local" && option.cost._tag === "Free")))) &&
       (preference === "automatic" || preference === option.id),
   );
   return match?.id ?? null;

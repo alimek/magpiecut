@@ -109,7 +109,7 @@ export const filmChat = Effect.fnUntraced(function* ({
     request,
     frameRate,
     ...(from && { from }),
-    ...(model !== "default" && { model }),
+    ...((model !== "default" || tool === "own") && { model }),
     ...index(assets, descriptions),
     frames,
     emit: (event) => publish({ _tag: "Chat", event }),
