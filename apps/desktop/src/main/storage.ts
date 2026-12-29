@@ -146,29 +146,27 @@ export function storage(root: string) {
     );
     return publicProject(project);
   });
-  const descriptions = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>) {
-    const found = new Map<AssetId, AssetDescription>();
-    for (const id of new Set(ids)) {
-      yield* original(id);
-      const path = join(root, "descriptions", opaque(id) + ".json");
-      const file = yield* read(path, Description).pipe(
-        Effect.flatMap((item) =>
-          item && item.description.assetId !== id
-            ? Effect.fail("DamagedFile" as const)
-            : Effect.succeed(item),
-        ),
-        Effect.catch((error) =>
-          error === "DamagedFile"
-            ? io(() => rename(path, path + "." + randomUUID() + ".damaged"))
-            : Effect.fail(error),
-        ),
-      );
-      if (file) {
-        found.set(id, file.description);
-      }
-    }
-    return found;
+  const description = Effect.fnUntraced(function* (id: AssetId) {
+    yield* original(id);
+    const path = join(root, "descriptions", opaque(id) + ".json");
+    const file = yield* read(path, Description).pipe(
+      Effect.flatMap((item) =>
+        item && item.description.assetId !== id
+          ? Effect.fail("DamagedFile" as const)
+          : Effect.succeed(item),
+      ),
+      Effect.catch((error) =>
+        error === "DamagedFile"
+          ? io(() => rename(path, path + "." + randomUUID() + ".damaged"))
+          : Effect.fail(error),
+      ),
+    );
+    return file ? [[id, file.description] as const] : [];
   });
+  const descriptions = (ids: ReadonlyArray<AssetId>) =>
+    Effect.forEach(new Set(ids), description, { concurrency: 16 }).pipe(
+      Effect.map((found) => new Map(found.flat())),
+    );
   return {
     preferences: read(join(root, "tools.json"), Preferences).pipe(
       Effect.map((value) => value ?? Preferences.make({})),

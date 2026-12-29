@@ -443,7 +443,9 @@ export async function desktop(
     pending.add(promise);
     return promise.finally(() => pending.delete(promise));
   }
-  protocol.handle("magpie-media", (request) => track(source.handle(request, controller.signal)));
+  protocol.handle("magpie-media", (request) =>
+    track(source.handle(request, controller.signal, track)),
+  );
   function register<K extends keyof Calls>(name: K) {
     const method = desktopMethods[name];
     const decode = Schema.decodeUnknownSync(method.reply);

@@ -17,6 +17,7 @@ import {
   computeCutDurationFrames,
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
+  frameRateToFps,
   isStillMedia,
 } from "../rules.ts";
 import type { FilmCompositionInput } from "../types.ts";
@@ -150,6 +151,8 @@ export const FilmComposition: React.FC<FilmCompositionInput> = (film) => {
     return shot && source ? titlePlacement(pictureLayout(source, film, shot)) : "bottom";
   };
   const filmDurationFrames = useMemo(() => computeCutDurationFrames(cut), [cut]);
+  // The player opens a shot this long before it starts, or a cut to a video shows an empty frame.
+  const premountFrames = Math.ceil(frameRateToFps(frameRate));
 
   const clampDuration = (startFrame: number, durationFrames: number): number =>
     Math.min(durationFrames, filmDurationFrames - startFrame);
@@ -169,6 +172,7 @@ export const FilmComposition: React.FC<FilmCompositionInput> = (film) => {
             from={clip.startFrame}
             key={clip.id}
             name={clip.label}
+            premountFor={premountFrames}
           >
             <Picture clip={clip} media={resolved} src={src} film={film} />
           </Sequence>
