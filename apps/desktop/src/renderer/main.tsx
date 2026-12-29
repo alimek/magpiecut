@@ -1,7 +1,7 @@
+import "@magpiecut/ui/theme.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
-import "./styles.css";
 
 const root = document.querySelector("#root");
 if (!root) {

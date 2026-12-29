@@ -2,7 +2,13 @@ import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  fmt: { ignorePatterns: ["CHANGELOG.md", ".release-please-manifest.json", "pnpm-lock.yaml"] },
+  fmt: {
+    ignorePatterns: ["CHANGELOG.md", ".release-please-manifest.json", "pnpm-lock.yaml"],
+    sortTailwindcss: {
+      functions: ["cx"],
+      stylesheet: "packages/ui/src/theme.css",
+    },
+  },
   lint: {
     env: cloudflare.env,
     extends: [cloudflare],

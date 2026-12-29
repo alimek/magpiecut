@@ -4,13 +4,13 @@
   "workspaces": {
     "apps/desktop": {
       "entry": ["src/renderer/main.tsx"],
-      "ignoreDependencies": ["@magpiecut/core", "@magpiecut/ui"]
+      "ignoreDependencies": ["@magpiecut/core"]
     },
     "packages/render": {
       "entry": ["src/composition/entry.ts"]
     },
     "packages/ui": {
-      "ignoreDependencies": [".+"]
+      "entry": ["gallery/main.tsx"]
     }
   },
   "ignoreBinaries": ["sips", "swift"]
