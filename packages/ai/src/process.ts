@@ -2,7 +2,7 @@ import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { Effect } from "effect";
 import { ToolFailed, ToolTimedOut } from "./errors.ts";
@@ -78,8 +78,11 @@ export const runProcess = ({
       // Do not accidentally use a shell API key instead of the subscription we checked.
       env: {
         HOME: home ?? homedir(),
+        // Claude Code looks up its sign-in in the macOS Keychain by this name.
+        USER: userInfo().username,
         TMPDIR: process.env["TMPDIR"],
         CODEX_HOME: home ? join(home, ".codex") : process.env["CODEX_HOME"],
+        CLAUDE_CONFIG_DIR: process.env["CLAUDE_CONFIG_DIR"],
         PATH: [dirname(command), ...searchPath()].join(delimiter),
       },
       stdio: ["pipe", "pipe", "pipe"],
