@@ -56,25 +56,9 @@ export default {
     ...(distribution
       ? {
           type: "distribution",
-          binaries: [
-            ...Object.keys(helperEntitlements).map((name) => "Contents/Resources/" + name),
-            ...[
-              "ffmpeg",
-              "ffprobe",
-              "remotion",
-              "libavcodec.dylib",
-              "libavdevice.dylib",
-              "libavfilter.dylib",
-              "libavformat.dylib",
-              "libavutil.dylib",
-              "libswresample.dylib",
-              "libswscale.dylib",
-            ].map(
-              (file) =>
-                "Contents/Resources/app.asar.unpacked/node_modules/@remotion/compositor-darwin-arm64/" +
-                file,
-            ),
-          ],
+          // Data files have no signature of their own: the app's signature covers them. Signing each
+          // one takes a third of a second and a question to Apple's clock.
+          signIgnore: [String.raw`\.(?:asar|bin|dat|icns|ico|nib|pak)$`],
           sign: (options) =>
             sign({
               ...options,
