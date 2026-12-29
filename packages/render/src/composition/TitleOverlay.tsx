@@ -93,7 +93,6 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ placement, clip }) =
     return null;
   }
   const { opacity, scale } = titleMotion(clip, frame, fps);
-  const settle = scale !== 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const shadow = unit / 432;
   return (
     <AbsoluteFill
@@ -122,7 +121,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ placement, clip }) =
           textShadow: `0 ${shadow}px ${3 * shadow}px #0000008c, 0 0 ${18 * shadow}px #00000073`,
           whiteSpace: "pre-line",
           textWrap: "balance",
-          transform: settle ? `scale(${scale})` : undefined,
+          transform: scale === 1 ? undefined : `scale(${scale})`,
         }}
       >
         {words}

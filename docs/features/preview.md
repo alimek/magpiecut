@@ -8,7 +8,7 @@ Plays a cut without rendering it. The preview and the MP4 use the same compositi
 - **Fit** shows the whole picture over a soft, blurred copy. The app chooses this for important text or when filling would remove more than a quarter of the picture.
 - **Fill** crops around the subject, or the centre if no subject is known. A filled photo zooms slowly around that point. Fitted photos and photos marked as containing important text stay still.
 - Opening titles sit in the lower third. Closing titles are smaller, and captions sit closer to the edge. The words move up when the subject is low or into spare space beside a tall picture. They stay put across a cut.
-- White letters and a soft shade from the nearest edge fade in and out together. An opening title also settles gently into place unless Reduce Motion is on. Even a very short title stays fully visible for at least half its frames.
+- White letters and a soft shade from the nearest edge fade in and out together. An opening title also settles gently into place. Even a very short title stays fully visible for at least half its frames.
 - Titles and captions fit in two balanced lines at most. Long words and titles shrink to fit. Portrait films leave more room at the top and bottom for phone controls.
 - HEIC, TIFF and RAW photos are converted to a temporary copy, because the player can't open them.
 
