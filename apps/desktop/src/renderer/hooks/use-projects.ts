@@ -14,7 +14,6 @@ import type { Language, Messages } from "../i18n/index.ts";
 function makeDefaultBrief(language: Language): Brief {
   return {
     prompt: "",
-    lengthSeconds: 90,
     aspectRatio: "16:9",
     pace: "calm",
     voiceLanguage: language,

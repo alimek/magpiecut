@@ -20,6 +20,8 @@ export interface Messages {
     readonly bridgeUnavailableDescription: string;
   };
   readonly common: {
+    /** A moment in the user's own time zone. */
+    readonly dateTime: (iso: string) => string;
     readonly cancel: string;
     readonly close: string;
     readonly retry: string;
@@ -131,6 +133,7 @@ export interface Messages {
     readonly addFromDisk: string;
     readonly lengthLabel: string;
     readonly lengthOptions: {
+      readonly auto: string;
       readonly s30: string;
       readonly s60: string;
       readonly s90: string;

@@ -8,5 +8,5 @@ This time the film exists already, as "currentCut". Change it as "instruction" a
 - The instruction comes before the original brief, also about length.
 - Keep the id of a scene that stays, even if its contents change. Give a new scene a new id.
 - changes: what you changed, for the user to read: 1 to 6 short sentences in the language of the instruction. List only real differences.`,
-  version: 1,
+  version: 2,
 } as const;

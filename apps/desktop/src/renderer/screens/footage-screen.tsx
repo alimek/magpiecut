@@ -347,7 +347,7 @@ export function FootageScreen({
                   <div className="flex justify-between gap-2">
                     <dt className="text-muted">{t.footage.meta.recorded}</dt>
                     <dd className="m-0 text-right text-secondary">
-                      {selectedAsset.capturedAt.slice(0, 16).replace("T", " ")}
+                      {t.common.dateTime(selectedAsset.capturedAt)}
                     </dd>
                   </div>
                 ) : null}

@@ -700,8 +700,15 @@ export function EditScreen({
             />
           ) : null}
 
-          <div className="flex min-h-0 w-full max-w-3xl flex-1 items-center justify-center">
-            <div className="w-full overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-md">
+          <div className="@container-size flex min-h-0 w-full flex-1 items-center justify-center">
+            <div
+              className="overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-md"
+              // The largest frame of the film's shape that fits between the banners and the controls.
+              style={{
+                aspectRatio: `${project.width} / ${project.height}`,
+                width: `min(100cqw, 100cqh * ${project.width / project.height})`,
+              }}
+            >
               {preview ? (
                 <CutPreview
                   ref={previewRef}
@@ -717,7 +724,7 @@ export function EditScreen({
                   onPlayStateChange={setIsPlaying}
                 />
               ) : (
-                <div className="flex aspect-video items-center justify-center text-sm text-muted">
+                <div className="flex size-full items-center justify-center text-sm text-muted">
                   {t.common.working}
                 </div>
               )}
