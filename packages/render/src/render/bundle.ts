@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { bundle } from "@remotion/bundler";
+
 import { Effect } from "effect";
 import { RenderFailedError } from "../types.ts";
 
@@ -18,6 +18,9 @@ export const getCompositionServeUrl = (
     return Effect.succeed(serveUrlOverride);
   }
 
+  if (process.env["MAGPIECUT_PREBUNDLED"]) {
+    return Effect.fail(new RenderFailedError({ message: "Missing packaged composition" }));
+  }
   return Effect.tryPromise({
     catch: (cause) => {
       cachedBundlePromise = undefined;
@@ -27,22 +30,25 @@ export const getCompositionServeUrl = (
       });
     },
     try: () => {
-      cachedBundlePromise ??= bundle({
-        enableCaching: true,
-        entryPoint: entryPointPath(),
-        webpackOverride: (config) => ({
-          ...config,
-          resolve: {
-            ...config.resolve,
-            extensionAlias: {
-              ...config.resolve?.extensionAlias,
-              ".js": [".ts", ".tsx", ".js"],
-              ".ts": [".ts", ".tsx", ".js"],
-              ".tsx": [".tsx", ".ts", ".js"],
+      cachedBundlePromise ??= import("@remotion/bundler").then(({ bundle }) =>
+        bundle({
+          enableCaching: true,
+          entryPoint: entryPointPath(),
+          webpackOverride: (config) => ({
+            ...config,
+            devtool: false,
+            resolve: {
+              ...config.resolve,
+              extensionAlias: {
+                ...config.resolve?.extensionAlias,
+                ".js": [".ts", ".tsx", ".js"],
+                ".ts": [".ts", ".tsx", ".js"],
+                ".tsx": [".tsx", ".ts", ".js"],
+              },
             },
-          },
+          }),
         }),
-      });
+      );
       return cachedBundlePromise;
     },
   });

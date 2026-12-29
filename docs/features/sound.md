@@ -10,6 +10,7 @@ A film has its own sound, a voice-over and music.
 
 - Everything happens on the Mac. Nothing is sent anywhere and nothing is played while recording.
 - Each change of sound makes a new version. Older versions keep their recordings.
+- When a manual edit changes the film length, the app trims or repeats the music so it still ends with the film.
 - The app says when the end of the film cuts a line off.
 
 ## Limits

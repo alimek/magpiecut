@@ -7,15 +7,19 @@ export default defineConfig({
   build: { emptyOutDir: true, outDir: "../../dist/renderer" },
   pack: [
     {
-      deps: { alwaysBundle: [/^@magpiecut\//, "effect"], neverBundle: ["electron"] },
+      deps: {
+        alwaysBundle: [/^@magpiecut\//, /^@effect\//, /^effect(?:\/|$)/],
+        neverBundle: ["electron", "@remotion/renderer", "@remotion/bundler"],
+      },
       dts: false,
+      define: { "process.env.MAGPIECUT_PREBUNDLED": "true" },
       entry: { index: "src/main/index.ts" },
       format: "esm",
       outDir: "dist/main",
     },
     {
       // A sandboxed preload script has to be CommonJS.
-      deps: { neverBundle: ["electron"] },
+      deps: { alwaysBundle: ["effect", "@magpiecut/core"], neverBundle: ["electron"] },
       dts: false,
       entry: { index: "src/preload/index.ts" },
       format: "cjs",
@@ -24,4 +28,5 @@ export default defineConfig({
   ],
   plugins: [tailwindcss(), react()],
   root: "src/renderer",
+  test: { root: import.meta.dirname, include: ["tests/**/*.test.ts"] },
 });

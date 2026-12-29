@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { Effect, Option, Schema, Stream } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { ChildProcess } from "effect/process";
@@ -45,8 +46,8 @@ const processError =
       ? new HelperMissing({ helper, message: `${helper} is not installed where expected` })
       : new HelperFailed({ message: error.message });
 
-const command = (path: string, args: ReadonlyArray<string>) =>
-  ChildProcess.make(path, args, { forceKillAfter: "2 seconds", stdin: "ignore" });
+const command = (path: string, args: ReadonlyArray<string>, cwd?: string) =>
+  ChildProcess.make(path, args, { cwd, forceKillAfter: "2 seconds", stdin: "ignore" });
 
 type Spawner = ChildProcessSpawner.ChildProcessSpawner["Service"];
 
@@ -114,7 +115,7 @@ export const makeVideoProbe = (spawner: Spawner, ffprobePath: string) =>
       `file:${path}`,
     ];
     const output = yield* spawner
-      .string(command(ffprobePath, args))
+      .string(command(ffprobePath, args, dirname(ffprobePath)))
       .pipe(Effect.mapError(processError("ffprobe")));
     const decoded = yield* Schema.decodeEffect(ProbeOutput)(output).pipe(Effect.option);
     return Option.getOrUndefined(decoded.pipe(Option.map(videoFacts)));

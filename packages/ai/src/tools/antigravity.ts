@@ -59,6 +59,13 @@ const Event = Schema.Union([
     init: Schema.Struct({ model: Schema.String }),
   }),
   Schema.Struct({
+    event: Schema.Literal("step_update"),
+    step_update: Schema.Struct({
+      state: Schema.Literal("ERROR"),
+      tool_info: Schema.Struct({ error: Schema.Struct({ message: Schema.String }) }),
+    }),
+  }),
+  Schema.Struct({
     event: Schema.Literal("result"),
     result: Schema.Struct({
       conversation_id: Schema.String,
@@ -110,8 +117,12 @@ const run = Effect.fnUntraced(function* (options: {
   });
   const events = decodeLines(Event, result.stdout);
   const answer = events.findLast((event) => event.event === "result")?.result;
-  if (answer?.status !== "SUCCESS") {
-    return yield* failure(tool, result, answer?.error);
+  // A failed tool step can still end the conversation with SUCCESS.
+  // A later successful retry with a structured answer takes precedence.
+  const failed = events.findLast((event) => event.event === "step_update");
+  const reason = answer?.error || failed?.step_update.tool_info.error.message;
+  if (answer?.status !== "SUCCESS" || (answer.structured_output === undefined && reason)) {
+    return yield* failure(tool, result, reason);
   }
   return { ...answer, model: events.find((event) => event.event === "init")?.init.model };
 });
@@ -120,7 +131,7 @@ export const askAntigravity = (command: string): AiTool["ask"] =>
   Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, timeoutMs }) {
     const folder = yield* temporaryFolder(tool);
     const copies = yield* copyPictures(tool, pictures, folder);
-    // It takes no attached pictures, so it opens them itself.
+    // read_file requires absolute paths. Only expose neutral copies in the temporary workspace.
     const list = copies.map(({ path }, index) => `${index + 1}. ${path}`).join("\n");
     const answer = yield* run({
       args: [

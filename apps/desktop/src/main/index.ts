@@ -1,9 +1,24 @@
-import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, shell } from "electron";
+import { join } from "node:path";
+import { desktop } from "./desktop";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { app, BrowserWindow, shell, protocol } from "electron";
 import { startUpdates } from "./updates";
 
 const fromDist = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "magpie-media",
+    privileges: {
+      standard: true,
+      secure: true,
+      stream: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
+let current: BrowserWindow | undefined;
 const openWindow = async () => {
   const window = new BrowserWindow({
     backgroundColor: "#0f0f0f",
@@ -21,6 +36,10 @@ const openWindow = async () => {
     width: 1440,
   });
 
+  current = window;
+  window.on("closed", () => {
+    current = undefined;
+  });
   // The window only ever shows our own page. Links open in the browser.
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -46,7 +65,39 @@ app.on("activate", () => {
 });
 
 // Electron needs module evaluation to finish before it can emit ready.
-void app.whenReady().then(async () => {
-  await openWindow();
-  startUpdates();
-});
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  void app.whenReady().then(async () => {
+    const resources = app.isPackaged ? process.resourcesPath : app.getAppPath();
+    const helper = app.isPackaged
+      ? join(resources, "magpie-photos")
+      : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
+    const { stop, busy } = await desktop(
+      resources,
+      helper,
+      pathToFileURL(fromDist("renderer/index.html")).href,
+      () => current?.webContents,
+    );
+    let stopped = false;
+    let stopping = false;
+    app.on("before-quit", (event) => {
+      if (stopped) {
+        return;
+      }
+      event.preventDefault();
+      if (stopping) {
+        return;
+      }
+      stopping = true;
+      void stop()
+        .catch(() => undefined)
+        .finally(() => {
+          stopped = true;
+          app.quit();
+        });
+    });
+    await openWindow();
+    startUpdates(busy);
+  });
+}

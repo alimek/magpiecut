@@ -9,6 +9,7 @@ export type ToolInfo = {
   readonly canMakePictures: boolean;
   readonly id: ToolId;
   readonly name: string;
+  readonly models?: ReadonlyArray<string>;
   /** All abilities are off when the installed version lacks an option we rely on for safety. */
   readonly version: string;
 };

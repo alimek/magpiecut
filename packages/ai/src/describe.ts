@@ -31,6 +31,7 @@ export type DescribeOptions<E, R> = {
     asset: MediaAsset,
     quality: InputQuality,
   ) => Effect.Effect<ReadonlyArray<Frame>, E, R>;
+  readonly language?: "en" | "pl";
   readonly model?: string;
   readonly quality: DescriptionQuality;
 };
@@ -88,7 +89,7 @@ type Result = {
   readonly sure: boolean;
 };
 
-const buildPrompt = (items: ReadonlyArray<Item>): string => {
+const buildPrompt = (items: ReadonlyArray<Item>, language = "en"): string => {
   const data = {
     items: items.map(({ asset }, index) => ({
       item: `a${index + 1}`,
@@ -99,7 +100,7 @@ const buildPrompt = (items: ReadonlyArray<Item>): string => {
       frames.map(({ atMs }) => ({ item: `a${index + 1}`, ...(atMs !== undefined && { atMs }) })),
     ),
   };
-  return `${describeFootagePrompt.text}\n\nData:\n${JSON.stringify(data)}`;
+  return `${describeFootagePrompt.text}\nWrite summaries and details in ${language === "pl" ? "Polish" : "English"}.\n\nData:\n${JSON.stringify(data)}`;
 };
 
 /** An item without pictures is reported at the end. The rest is still worth describing. */
@@ -120,7 +121,7 @@ const load = <E, R>(
  */
 export const describeFootage = <E, R>(
   tool: AiTool,
-  { assets, existing, loadFrames, model, quality }: DescribeOptions<E, R>,
+  { assets, existing, loadFrames, language, model, quality }: DescribeOptions<E, R>,
 ): Stream.Stream<AssetDescription, FootageNotDescribed | ToolFailed | ToolTimedOut, R> =>
   Stream.suspend(() => {
     const failed: Array<{ readonly assetId: AssetId; readonly reason: string }> = [];
@@ -132,7 +133,7 @@ export const describeFootage = <E, R>(
       const answer = yield* askTool(tool, Answer, {
         model,
         pictures: items.flatMap(({ frames }) => frames.map(({ path }) => path)),
-        prompt: buildPrompt(items),
+        prompt: buildPrompt(items, language),
         timeoutMs: TIMEOUT_MS,
       }).pipe(Effect.catchTag("InvalidAnswer", () => Effect.succeed(undefined)));
       const describedAt = DateTime.formatIso(yield* DateTime.now);

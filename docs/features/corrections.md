@@ -8,7 +8,7 @@ The user asks for a change in plain words ("a shorter beginning and calmer music
 - AI changes only what the instruction needs and says what it changed.
 - Changes are found by comparing versions, so the app can mark exactly what is new.
 - Titles, pictures and spoken lines follow the shot they start on. Removing the shot removes them.
-- A recording stays as long as its text stays. After an AI correction music stays as long as its brief stays, placed to end with the film. After a change by hand it keeps its place.
+- A recording stays as long as its text stays. After an AI correction music stays as long as its brief stays, placed to end with the film. When a change by hand alters the length of the film, the app places the music again so both end together.
 
 ## Code
 

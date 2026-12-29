@@ -58,6 +58,21 @@ const revise = (from: Cut, cuts: ReadonlyArray<Cut>, draft: Draft) => {
 };
 
 describe("planning a cut", () => {
+  it.effect("chooses each Live Photo part independently", () =>
+    Effect.gen(function* () {
+      const draft = film(
+        scene("s1", [shot("a1", 100, 3000), shot("a2", 0, 2000), shot("a1-video", 250, 1000)]),
+      );
+      const { tool } = scriptedTool([draft]);
+      const cut = yield* planCut(tool, {
+        ...options,
+        assets: [{ ...asset("road", 1500), kind: "livePhoto" }, asset("cabin")],
+      });
+      expect(cut.video[0]).toMatchObject({ livePart: "photo", sourceInMs: 0 });
+      expect(cut.video[2]).toMatchObject({ livePart: "video", sourceInMs: 250 });
+    }),
+  );
+
   it.effect("places shots one after another on whole frames", () =>
     Effect.gen(function* () {
       const { cut } = yield* plan(good);

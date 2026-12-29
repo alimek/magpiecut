@@ -7,29 +7,34 @@
   "type": "module",
   "main": "dist/main/index.mjs",
   "scripts": {
-    "build": "vp build && vp pack",
+    "build": "vp build && vp pack && node ../../packages/render/build.ts",
     "build:package": "pnpm build && swift build --package-path ../../native/photos-helper -c release && swift build --package-path ../../native/audio-helper -c release",
     "package": "pnpm build:package && MAGPIECUT_DISTRIBUTION=false electron-builder --config electron-builder.mjs --mac --arm64 --publish never",
     "test": "vp test --run --passWithNoTests"
   },
   "dependencies": {
-    "@magpiecut/core": "workspace:*",
-    "@magpiecut/render": "workspace:*",
-    "@magpiecut/ui": "workspace:*",
-    "effect": "catalog:",
-    "electron-updater": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@remotion/renderer": "catalog:",
+    "electron-updater": "catalog:"
   },
   "devDependencies": {
     "@electron/osx-sign": "catalog:",
+    "@magpiecut/ai": "workspace:*",
+    "@magpiecut/audio": "workspace:*",
+    "@magpiecut/core": "workspace:*",
+    "@magpiecut/fcpxml": "workspace:*",
+    "@magpiecut/photos": "workspace:*",
+    "@magpiecut/render": "workspace:*",
+    "@magpiecut/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "effect": "catalog:",
     "electron": "catalog:",
     "electron-builder": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "vite-plus": "catalog:"
   },
   "productName": "MagpieCut"

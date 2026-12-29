@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "PhotosHelper",
-  platforms: [.macOS(.v14)],
+  platforms: [.macOS(.v15)],
   products: [.executable(name: "magpie-photos", targets: ["PhotosHelper"])],
   targets: [
     .executableTarget(

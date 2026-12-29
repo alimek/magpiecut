@@ -56,3 +56,5 @@ release/
 *.provisionprofile
 *.keychain-db
 .DS_Store
+
+/apps/desktop/composition/

@@ -41,3 +41,33 @@ export {
   resolveGeneratedMediaPath,
 } from "./render/index.ts";
 export type { FilmRendererOptions, FilmRendererShape } from "./render/index.ts";
+
+import { RenderInternals, ensureBrowser } from "@remotion/renderer";
+import { Effect } from "effect";
+
+export const ffprobePath = (binariesDirectory: string | null = null) =>
+  RenderInternals.getExecutablePath({
+    type: "ffprobe",
+    indent: false,
+    logLevel: "error",
+    binariesDirectory,
+  });
+
+export const prepareBrowser = (report: (done: number, total: number) => void) =>
+  Effect.tryPromise({
+    try: async () => {
+      const status = await ensureBrowser({
+        logLevel: "error",
+        onBrowserDownload: () => ({
+          version: null,
+          onProgress: ({ downloadedBytes, totalSizeInBytes }) =>
+            report(downloadedBytes, totalSizeInBytes),
+        }),
+      });
+      if (!("path" in status)) {
+        throw new Error("Browser unavailable");
+      }
+      return status.path;
+    },
+    catch: () => "BrowserFailed" as const,
+  });
