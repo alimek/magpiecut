@@ -137,6 +137,8 @@ jobs:
         working-directory: apps/desktop
         env:
           MAGPIECUT_DISTRIBUTION: "false"
+          # Nobody downloads these files.
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "1"
         run: pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never ${{ github.event_name != 'push' && '--dir' || '' }}
 
   repository:

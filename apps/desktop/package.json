@@ -8,7 +8,9 @@
   "main": "dist/main/index.mjs",
   "scripts": {
     "build": "vp build && vp pack && node ../../packages/render/build.ts",
-    "build:package": "pnpm build && swift build --package-path ../../native/photos-helper -c release && swift build --package-path ../../native/audio-helper -c release",
+    "build:audio": "swift build --package-path ../../native/audio-helper -c release",
+    "build:package": "pnpm run \"/^build(:audio|:photos)?$/\"",
+    "build:photos": "swift build --package-path ../../native/photos-helper -c release",
     "package": "pnpm build:package && MAGPIECUT_DISTRIBUTION=false electron-builder --config electron-builder.mjs --mac --arm64 --publish never",
     "test": "vp test --run --passWithNoTests"
   },
