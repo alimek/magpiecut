@@ -1,6 +1,7 @@
 import type { ChatDriver } from "./chat/turn.ts";
 import type {
   Brief,
+  Thinking,
   ToolOption,
   VoiceCost,
   ToolBlock,
@@ -22,7 +23,7 @@ export type ToolInfo = {
   readonly canMakePictures: boolean;
   readonly id: ToolId;
   readonly name: string;
-  readonly models?: ReadonlyArray<string>;
+  readonly models?: ToolOption["models"];
   /** All abilities are off when the installed version lacks an option we rely on for safety. */
   readonly version: string;
 };
@@ -32,7 +33,7 @@ export type AskRequest = {
   /** One of the tool's own model names. The tool decides when it is missing. */
   readonly model?: string | undefined;
   /** How long to think first. The tool decides when it is missing. */
-  readonly thinking?: "low";
+  readonly thinking?: Thinking;
   /** Absolute paths of JPEG, PNG or WebP files, in the order the prompt talks about them. */
   readonly pictures: ReadonlyArray<string>;
   readonly prompt: string;

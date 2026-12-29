@@ -8,6 +8,7 @@ import type {
   JobEvent,
   Tool,
   ToolBlock,
+  Thinking,
   UpdateFailure,
 } from "@magpiecut/core";
 import type { TimelineProps } from "@magpiecut/ui";
@@ -136,6 +137,9 @@ export interface Messages {
     readonly planRole: string;
     readonly picturesRole: string;
     readonly speechRole: string;
+    readonly tool: string;
+    readonly thinking: string;
+    readonly levels: Readonly<Record<Thinking, string>>;
     readonly automaticOption: string;
     readonly offOption: string;
     readonly chosenAutomatic: (toolName: string) => string;

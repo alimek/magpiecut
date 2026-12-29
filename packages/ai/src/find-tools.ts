@@ -1,4 +1,4 @@
-import { CliTool } from "@magpiecut/core";
+import { CliTool, Thinking } from "@magpiecut/core";
 import { cliChat } from "./chat/cli.ts";
 import { readFile } from "node:fs/promises";
 import { homedir, release } from "node:os";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Schema, Effect } from "effect";
 import { ToolFailed } from "./errors.ts";
 import { findExecutable, runProcess } from "./process.ts";
-import type { ToolRole } from "@magpiecut/core";
+import type { ToolRole, ToolModel } from "@magpiecut/core";
 import type { AiTool } from "./tool.ts";
 import { knownTools } from "./catalog.ts";
 import type { KnownTool } from "./catalog.ts";
@@ -23,26 +23,64 @@ const catalog = Schema.fromJsonString(
     models: Schema.Array(
       Schema.Struct({
         slug: Schema.String,
+        display_name: Schema.optionalKey(Schema.String),
+        supported_reasoning_levels: Schema.optionalKey(
+          Schema.Array(Schema.Struct({ effort: Schema.String })),
+        ),
         visibility: Schema.String,
         input_modalities: Schema.Array(Schema.String),
       }),
     ),
   }),
 );
-const codexModels = Effect.tryPromise(() =>
+export function codexModels(json: string): ReadonlyArray<ToolModel> {
+  const parsed = Schema.decodeUnknownOption(catalog)(json);
+  if (parsed._tag === "None") {
+    return [];
+  }
+  return parsed.value.models
+    .filter((m) => m.visibility === "list" && m.input_modalities.includes("image"))
+    .map((m) => ({
+      id: m.slug,
+      name: (m.display_name || m.slug).replace(/^GPT-([\d.]+)[- ](.+)$/u, "$2 $1"),
+      thinking: Thinking.literals.filter((level) =>
+        m.supported_reasoning_levels?.some(({ effort }) => effort === level),
+      ),
+    }));
+}
+
+const cachedModels = Effect.tryPromise(() =>
   readFile(
     join(process.env["CODEX_HOME"] ?? join(homedir(), ".codex"), "models_cache.json"),
     "utf8",
   ),
 ).pipe(
-  Effect.flatMap(Schema.decodeEffect(catalog)),
-  Effect.map(({ models }) =>
-    models
-      .filter((m) => m.visibility === "list" && m.input_modalities.includes("image"))
-      .map((m) => m.slug),
-  ),
+  Effect.map(codexModels),
   Effect.orElseSucceed(() => []),
 );
+
+export function antigravityModels(output: string): ReadonlyArray<ToolModel> {
+  const families = new Map<string, ToolModel>();
+  for (const line of output.split(/\r?\n/u)) {
+    const [, slug, label] = /^(gemini-[a-z0-9.-]+)\t(.+)$/u.exec(line) ?? [];
+    if (!slug || !label || slug.includes("orchestrator")) {
+      continue;
+    }
+    const level = Thinking.literals.find((value) => slug.endsWith("-" + value));
+    const id = level ? slug.slice(0, -level.length - 1) : slug;
+    const name = level ? label.replace(/ \([^)]+\)$/u, "") : label;
+    const previous = families.get(id);
+    families.set(id, {
+      id,
+      name,
+      thinking: Thinking.literals.filter(
+        (value) => value === level || previous?.thinking.includes(value),
+      ),
+    });
+  }
+  return [...families.values()];
+}
+
 const inspect = Effect.fnUntraced(
   function* (known: KnownTool, helper?: string) {
     const command = known.id === "macos" ? helper : yield* findExecutable(known.command);
@@ -114,13 +152,15 @@ const inspect = Effect.fnUntraced(
                 : "checkAccount";
     const models =
       known.id === "claude"
-        ? ["haiku", "sonnet", "opus"]
+        ? ["Haiku", "Sonnet", "Opus"].map((name) => ({
+            id: name.toLowerCase(),
+            name,
+            thinking: Thinking.literals,
+          }))
         : known.id === "codex"
-          ? yield* codexModels
+          ? yield* cachedModels
           : known.id === "antigravity" && works
-            ? modelList
-                .split("\n")
-                .flatMap((line) => line.match(/^gemini-[a-z0-9.-]+(?=\s)/u)?.[0] ?? [])
+            ? antigravityModels(modelList)
             : [];
     const ask = known.ask?.(command);
     const tool: AiTool = {

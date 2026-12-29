@@ -1,3 +1,4 @@
+import { modelSteps } from "../src/renderer/rules/model-steps.ts";
 import { toolGuideUrl } from "@magpiecut/ai";
 import type { ToolOption, Tools } from "@magpiecut/core";
 import { describe, expect, it } from "vite-plus/test";
@@ -43,6 +44,44 @@ const unverifiedOption: ToolOption = {
   cost: { _tag: "PerUse" },
   blocked: "unverified",
 };
+
+describe("choosing a model", () => {
+  const options: Array<ToolOption> = [
+    baseOption,
+    {
+      ...codexReady,
+      models: [
+        { id: "one", name: "One", thinking: ["low", "high"] },
+        { id: "two", name: "Two", thinking: ["high"] },
+        { id: "three", name: "Three", thinking: ["low"] },
+      ],
+    },
+    { ...baseOption, id: "own", models: [{ id: "local", name: "Local", thinking: [] }] },
+    { ...baseOption, id: "antigravity", blocked: "missing" },
+  ];
+  const steps = modelSteps(options, { tool: "codex", model: "one", thinking: "high" });
+  it("requests a fresh suggestion on tool change and limits the next lists to that tool and model", () => {
+    expect(steps.choose("tool", "claude")).toEqual({ tool: "claude", model: null, thinking: null });
+    expect(steps.choose("tool", "antigravity")).toBeUndefined();
+    expect(steps.choose("model", "local")).toBeUndefined();
+    expect(steps.levels).toEqual(["low", "high"]);
+    expect(steps.choose("thinking", "max")).toBeUndefined();
+    expect(steps.choose("thinking", "automatic")).toEqual({
+      tool: "codex",
+      model: "one",
+      thinking: null,
+    });
+    expect(modelSteps(options, { tool: "own", model: "local" }).levels).toEqual([]);
+  });
+  it("keeps a supported level and otherwise goes back to automatic", () => {
+    expect(steps.choose("model", "two")).toEqual({ tool: "codex", model: "two", thinking: "high" });
+    expect(steps.choose("model", "three")).toEqual({
+      tool: "codex",
+      model: "three",
+      thinking: null,
+    });
+  });
+});
 
 describe("tool guide allow-list", () => {
   it("only returns official HTTPS URLs for verified tools", () => {

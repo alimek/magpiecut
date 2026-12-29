@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer, ToolFailed } from "../errors.ts";
+import { modelArgs } from "../model-args.ts";
 import { runProcess } from "../process.ts";
 import type { AiTool } from "../tool.ts";
 import { copyPictures, decodeLines, failure, temporaryFolder } from "./shared.ts";
@@ -78,8 +79,7 @@ export const askClaude = (command: string): AiTool["ask"] =>
         JSON.stringify(jsonSchema),
         "--system-prompt",
         "You answer one request from a film editing app.",
-        ...(model === undefined ? [] : ["--model", model]),
-        ...(thinking === undefined ? [] : ["--effort", thinking]),
+        ...modelArgs(tool, model, thinking),
       ],
       command,
       cwd: folder,

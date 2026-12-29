@@ -60,7 +60,7 @@ export const filmChat = Effect.fnUntraced(function* ({
     return yield* Effect.fail("CutMissing" as const);
   }
   const { sourceId } = project;
-  const { driver, model } = yield* editor(tool);
+  const { driver, model, thinking } = yield* editor(tool);
   // Legacy selections can have migrated descriptions without a matching item row.
   if (sourceId === undefined) {
     for (let offset = 0; offset < project.assetIds.length; offset += 100) {
@@ -117,6 +117,7 @@ export const filmChat = Effect.fnUntraced(function* ({
     request,
     resolve,
     ...(from && { from }),
+    ...(thinking && { thinking }),
     ...((model !== "default" || tool === "own") && { model }),
     search: (query) => store.search(project, query),
     read: Effect.fnUntraced(function* (ids) {

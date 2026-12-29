@@ -88,6 +88,7 @@ export {
   type ToolGuideRowProps,
 } from "./components/tool-guide.tsx";
 export {
+  SettingRow,
   SettingSelectRow,
   type SettingSelectRowProps,
   type SettingStatus,
@@ -109,6 +110,7 @@ export {
 } from "./components/update-notice.tsx";
 export * from "./icons.tsx";
 export { computeCheckedState, type CheckedState } from "./rules/selection.ts";
+export { ChoicePopover } from "./components/choice-popover.tsx";
 export { HistoryPicker } from "./components/history-picker.tsx";
 export { JobStatus } from "./components/job-status.tsx";
 export { ChatStep, ChatSteps, type ChatStepProps } from "./components/chat-step.tsx";

@@ -1,6 +1,6 @@
 # Making a film
 
-Open **Film** and choose **New film**. Write one message or choose an example to put it in the field. Ask for the length, pace, voice language and shape you want. Choose the model and either the whole library or one source. The count below the message shows how many files are ready. If none are ready, open **Library** to add and describe footage.
+Open **Film** and choose **New film**. Write one message or choose an example to put it in the field. Ask for the length, pace, voice language and shape you want. Open the model button to choose the tool, model and optional thinking level. This choice also applies to chat. Choose either the whole library or one source. The count below the message shows how many files are ready. If none are ready, open **Library** to add and describe footage.
 
 Sending opens the film with the conversation on the left. Searches show the number of matching moments and files. The editor can read descriptions, inspect frames, show shots or ask a question. Pick an answer, choose **You decide** or write back. The preview and timeline appear with the first saved version. A question or a change to the name alone leaves them empty.
 

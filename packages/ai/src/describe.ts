@@ -1,11 +1,12 @@
-import { Subject, needsDescription } from "@magpiecut/core";
 import type {
+  Thinking,
   AssetDescription,
   AssetId,
   DescriptionQuality,
   MediaAsset,
   Moment,
 } from "@magpiecut/core";
+import { Subject, needsDescription } from "@magpiecut/core";
 import { DateTime, Effect, Schema, Semaphore, Stream } from "effect";
 import type { Scope } from "effect";
 import { joinParts, videoParts } from "./moments.ts";
@@ -55,6 +56,7 @@ export type DescribeOptions<E, R> = {
   readonly onProgress?: (id: AssetId, fraction: number) => void;
   readonly language?: "en" | "pl";
   readonly model?: string;
+  readonly thinking?: Thinking;
   readonly quality: DescriptionQuality;
 };
 
@@ -134,13 +136,27 @@ const isLarger = (better: Item, item: Item) => {
  */
 export const describeFootage = <E, R>(
   tool: AiTool,
-  { assets, existing, loadFrames, language, model, quality, onProgress }: DescribeOptions<E, R>,
+  {
+    assets,
+    existing,
+    loadFrames,
+    language,
+    model,
+    thinking,
+    quality,
+    onProgress,
+  }: DescribeOptions<E, R>,
 ): Stream.Stream<
   AssetDescription,
   FootageNotDescribed | ToolFailed | ToolTimedOut,
   Exclude<R, Scope.Scope>
 > =>
   Stream.suspend(() => {
+    const levels = tool.info.models?.find((item) => item.id === model)?.thinking;
+    // Keep descriptions fast, without inventing a level for a model that has none.
+    const effort =
+      thinking ??
+      (tool.info.id !== "own" && (!levels || levels.includes("low")) ? "low" : undefined);
     const failed: Array<{ readonly assetId: AssetId; readonly reason: string }> = [];
 
     const ask = Effect.fnUntraced(function* (
@@ -151,8 +167,7 @@ export const describeFootage = <E, R>(
         model,
         pictures: items.flatMap(({ frames }) => frames.map(({ path }) => path)),
         prompt: buildPrompt(items, language),
-        // Describing needs eyes more than thought, and a library has hundreds of items.
-        thinking: "low",
+        ...(effort && { thinking: effort }),
         timeoutMs: TIMEOUT_MS,
       }).pipe(Effect.catchTag("InvalidAnswer", () => Effect.succeed(undefined)));
       const describedAt = DateTime.formatIso(yield* DateTime.now);

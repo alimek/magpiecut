@@ -1,4 +1,5 @@
-import type { DesktopApi, DesktopError, Tool, Tools } from "@magpiecut/core";
+import type { DesktopApi, DesktopError, Tools } from "@magpiecut/core";
+import type { ModelChoice } from "../rules/model-steps.ts";
 import { useCallback, useRef, useState } from "react";
 
 const NO_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
@@ -27,9 +28,9 @@ export function useTools(api: DesktopApi, onError: (error: DesktopError) => void
 
   /** A message sent before this ends would go to the previous model. */
   const chooseEditor = useCallback(
-    async (tool: Tool, model: string | null) => {
+    async ({ tool, model, thinking }: ModelChoice) => {
       setChoosingModel(true);
-      const reply = await api.chooseModel("plan", tool, model);
+      const reply = await api.chooseModel("plan", tool, model, thinking);
       if (reply._tag === "Ok") {
         changeTools(reply.value);
       } else {

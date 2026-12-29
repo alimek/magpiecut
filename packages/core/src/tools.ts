@@ -42,10 +42,15 @@ export const ToolBlock = S.Literals([
 ]);
 export type ToolBlock = typeof ToolBlock.Type;
 
+export const Thinking = S.Literals(["low", "medium", "high", "xhigh", "max"]);
+export type Thinking = typeof Thinking.Type;
+const ToolModel = S.Struct({ id: S.String, name: S.String, thinking: S.Array(Thinking) });
+export type ToolModel = typeof ToolModel.Type;
+
 const Option = S.Struct({
   id: ToolId,
   name: S.String,
-  models: S.optionalKey(S.Array(S.String)),
+  models: S.optionalKey(S.Array(ToolModel)),
   version: S.NullOr(S.String),
   command: S.String,
   installUrl: S.String,
@@ -73,7 +78,9 @@ const Job = S.Struct({
   /** What went wrong last time, until the job works again or the user chooses a tool. */
   lastFailure: S.NullOr(S.Struct({ tool: ToolId, reason: ToolBlock })),
 });
-const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
+const Assignment = S.NullOr(
+  S.Struct({ tool: Tool, model: S.String, thinking: S.optionalKey(Thinking) }),
+);
 export const Tools = S.Struct({
   installed: S.Array(
     S.Struct({

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertCircleIcon, AlertTriangleIcon, ExternalLinkIcon, InfoIcon } from "../icons.tsx";
 import { cx } from "../internal/cx.ts";
 import { Button } from "./button.tsx";
@@ -53,21 +54,51 @@ export function SettingSelectRow({
   className,
 }: SettingSelectRowProps) {
   return (
-    <div className={cx("flex flex-col gap-2 px-4 py-3", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <SettingRow title={title} hint={hint} status={status ?? null} className={className} inline>
+      <Select
+        embedded
+        ariaLabel={title}
+        options={options}
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        className="w-60 shrink-0"
+      />
+    </SettingRow>
+  );
+}
+
+export function SettingRow({
+  title,
+  hint,
+  children,
+  status,
+  className,
+  inline,
+}: {
+  title: string;
+  hint: string;
+  children: ReactNode;
+  status: SettingStatus | null;
+  className?: string | undefined;
+  inline?: boolean;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className={cx("flex flex-col gap-2 px-4 py-2.5", className)}
+    >
+      <div
+        className={
+          inline ? "flex flex-wrap items-center justify-between gap-3" : "flex flex-col gap-2"
+        }
+      >
         <div className="min-w-0 flex-1">
           <div className="text-md font-medium text-ink">{title}</div>
           <div className="mt-0.5 text-xs text-muted">{hint}</div>
         </div>
-        <Select
-          embedded
-          ariaLabel={title}
-          options={options}
-          value={value}
-          onValueChange={onValueChange}
-          disabled={disabled}
-          className="w-60 shrink-0"
-        />
+        {children}
       </div>
 
       {status ? (

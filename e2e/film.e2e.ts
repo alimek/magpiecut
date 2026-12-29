@@ -74,7 +74,23 @@ test("a film can be worked on after an AI tool fails", async ({ madeUp, screen }
   await expect(screen.getByText(en.film.limit)).toBeVisible();
   await expect(screen.getByRole("textbox", en.edit.promptAriaLabel)).toHaveValue("Make it shorter");
   await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
-  await screen.getByRole("combobox", en.film.model).selectOption({ label: "Codex" });
+  await screen.getByRole("button", /Model, Claude Code/u).click();
+  await screen.getByRole("combobox", en.settings.tool).selectOption({ label: "Codex" });
+  await expect(screen.getByRole("combobox", en.film.model)).toHaveValue("gpt-6.3-astra");
+  await screen.getByRole("combobox", en.film.model).selectOption({ label: "Luna 6.3" });
+  const thinking = screen.getByRole("combobox", en.settings.thinking);
+  await thinking.selectOption({ label: en.settings.levels.high });
+  const editor = screen.getByRole("button", /Codex · Luna 6.3 · High/u);
+  await expect(editor).toBeVisible();
+  await thinking.press("Escape");
+  await expect
+    .poll(() => screen.evaluate(() => document.activeElement?.getAttribute("aria-expanded")))
+    .toBe("false");
   await screen.getByRole("button", en.edit.sendLabel).click();
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();
+  await expect(
+    screen.getByText('Each shot now lasts one second. gpt-6.3-luna model_reasoning_effort="high"', {
+      exact: true,
+    }),
+  ).toBeVisible();
 });

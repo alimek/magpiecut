@@ -180,8 +180,13 @@ if (args[0] === "auth") {
       }
       write({ type: "result", is_error: false, result: reply });
     } else {
+      const model = args.includes("--model") ? args[args.indexOf("--model") + 1] : undefined;
+      const thinking = args.find((arg) => arg.startsWith("model_reasoning_effort="));
       write(
-        { item: { type: "agent_message", text: reply }, type: "item.completed" },
+        {
+          item: { type: "agent_message", text: [reply, model, thinking].filter(Boolean).join(" ") },
+          type: "item.completed",
+        },
         { type: "turn.completed" },
       );
     }
@@ -211,5 +216,5 @@ if (args[0] === "auth") {
   process.exitCode = broken ? 1 : 0;
 } else {
   // The app asks for the version and for the help before it trusts a tool.
-  process.stdout.write(`1.0.0\n${readFileSync(optionsFile, "utf8")}\n`);
+  process.stdout.write(`1.0.0\n--model ${readFileSync(optionsFile, "utf8")}\n`);
 }

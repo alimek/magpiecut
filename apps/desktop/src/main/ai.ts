@@ -5,6 +5,7 @@ import {
   findVoiceProblems,
   Tool,
   ToolRole,
+  Thinking,
   selectTool,
 } from "@magpiecut/core";
 import { serverOption } from "./models";
@@ -26,6 +27,7 @@ import type {
   Project,
   Tools,
   ToolChoice,
+  ToolModel,
   ToolBlock,
   ToolId,
 } from "@magpiecut/core";
@@ -35,7 +37,7 @@ import type { Publish, Report } from "./jobs";
 import { publicCut } from "./storage";
 import type { Store, Preferences, Consent } from "./storage";
 
-function model(info: ToolInfo, role: "describe" | "plan") {
+function suggestedModel(info: ToolInfo, role: "describe" | "plan") {
   const cheap = role === "describe";
   if (info.id === "claude") {
     return cheap ? "haiku" : "opus";
@@ -46,15 +48,52 @@ function model(info: ToolInfo, role: "describe" | "plan") {
         ? [/-luna$/u, /-mini$/u, /-sol$/u]
         : [/-astra$/u]
       : cheap
-        ? [/hydrogen-low$/u, /flash/u, /carbon-low$/u]
-        : [/neon-high$/u, /neon/u];
+        ? [/hydrogen$/u, /flash/u, /carbon$/u]
+        : [/neon$/u];
   for (const family of families) {
-    const found = info.models?.find((name) => family.test(name));
+    const found = info.models?.find(({ id }) => family.test(id));
     if (found) {
-      return found;
+      return found.id;
     }
   }
-  return "default";
+  return info.models?.[0]?.id ?? "default";
+}
+
+// Older versions saved the entire Antigravity CLI id. A server model can have
+// the same suffix, so only split known Antigravity variants.
+function savedModel(
+  tool: Tool,
+  models: ReadonlyArray<ToolModel>,
+  picked: Preferences["planModel"],
+) {
+  if (!picked || picked.tool !== tool) {
+    return undefined;
+  }
+  let { model, thinking } = picked;
+  if (tool === "antigravity" && !models.some((m) => m.id === model)) {
+    const suffix = Thinking.literals.find((level) => model.endsWith("-" + level));
+    if (suffix) {
+      model = model.slice(0, -suffix.length - 1);
+      thinking = suffix;
+    }
+  }
+  const found = models.find((m) => m.id === model);
+  return (
+    found && { tool, model, ...(thinking && found.thinking.includes(thinking) && { thinking }) }
+  );
+}
+
+function effectiveThinking(
+  assignment: NonNullable<Tools["plan"]>,
+  role: "describe" | "plan",
+  info: ToolInfo,
+) {
+  if (assignment.tool !== "antigravity" || assignment.thinking) {
+    return assignment.thinking;
+  }
+  const levels = info.models?.find((m) => m.id === assignment.model)?.thinking;
+  const preferred = role === "describe" ? "low" : "high";
+  return levels?.includes(preferred) ? preferred : levels?.[0];
 }
 type Failure = { readonly tool: ToolId; readonly reason: ToolBlock };
 export function assignments(
@@ -93,10 +132,9 @@ export function assignments(
     const models = jobs
       .find((j) => j.role === role)
       ?.options.find((o) => o.id === match.id)?.models;
-    const chosen =
-      picked?.tool === match.id && models?.includes(picked.model) ? picked.model : undefined;
-    const name = chosen ?? (match.id === "own" ? models?.[0] : model(match, role));
-    return name ? { tool: match.id, model: name } : null;
+    const chosen = savedModel(match.id, models ?? [], picked);
+    const name = match.id === "own" ? models?.[0]?.id : suggestedModel(match, role);
+    return chosen ?? (name ? { tool: match.id, model: name } : null);
   };
   const pictures = selected("pictures");
   return {
@@ -220,25 +258,28 @@ export function editing(
     role: ToolRole,
     id: ToolChoice,
     explicit?: string | null,
+    thinking?: Thinking | null,
   ) {
     const { tools, preferences: current } = yield* withChoices(known);
     const installed = tools.map((t) => t.info);
     const options = [...toolOptions(role, installed), ...serverOption(role, current.own)];
     if (id && id !== "automatic") {
+      const model = options.find((o) => o.id === id)?.models?.find((m) => m.id === explicit);
       if (
         selectTool(options, id) !== id ||
-        (explicit && !options.find((o) => o.id === id)?.models?.includes(explicit))
+        (typeof explicit === "string" && !model) ||
+        (thinking && !model?.thinking.includes(thinking))
       ) {
         return yield* Effect.fail("InvalidRequest" as const);
       }
     }
     const next = { ...current, [role]: id };
-    if (explicit !== undefined && Schema.is(Tool)(id)) {
+    if (role === "describe" || role === "plan") {
       const key = role === "describe" ? "describeModel" : "planModel";
-      if (explicit === null) {
+      if (!Schema.is(Tool)(id) || typeof explicit !== "string") {
         delete next[key];
       } else {
-        next[key] = { tool: id, model: explicit };
+        next[key] = { tool: id, model: explicit, ...(thinking && { thinking }) };
       }
     }
     const pending = new Map(failures);
@@ -269,7 +310,11 @@ export function editing(
     if (!hasConsent(preferences, { role, tool: assignment.tool })) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
-    return { tool, model: assignment.model };
+    return {
+      tool,
+      model: assignment.model,
+      thinking: effectiveThinking(assignment, role, tool.info),
+    };
   });
   const editor = Effect.fnUntraced(function* (expected: Tool) {
     const { tools, choices, preferences } = yield* withChoices(known);
@@ -278,7 +323,8 @@ export function editing(
       !tool?.chat ||
       shown?.plan?.tool !== expected ||
       choices.plan?.tool !== expected ||
-      shown.plan.model !== choices.plan.model
+      shown.plan.model !== choices.plan.model ||
+      shown.plan.thinking !== choices.plan.thinking
     ) {
       return yield* Effect.fail("ToolMissing" as const);
     }
@@ -292,7 +338,11 @@ export function editing(
         Effect.tapErrorTag("ToolFailed", remember("plan")),
         Effect.tapErrorTag("ToolTimedOut", remember("plan")),
       );
-    return { driver, model: choices.plan.model };
+    return {
+      driver,
+      model: choices.plan.model,
+      thinking: effectiveThinking(choices.plan, "plan", tool.info),
+    };
   });
   const remember =
     (role: ToolRole) => (error: { readonly tool: ToolId; readonly message: string }) =>
@@ -322,7 +372,7 @@ export function editing(
     confirmed: Tool,
     onPart: (id: AssetId, fraction: number) => void,
   ) {
-    const { tool, model } = yield* select(confirmed);
+    const { tool, model, thinking } = yield* select(confirmed);
     const saved = yield* store.descriptions(assets.map((asset) => asset.id));
     // An explicit refresh keeps the old note searchable until the replacement succeeds.
     const existing = new Map(saved);
@@ -342,6 +392,7 @@ export function editing(
           loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
         onProgress: onPart,
         ...((model !== "default" || tool.info.id === "own") && { model }),
+        ...(thinking && { thinking }),
         quality,
         language,
       },

@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer, ToolFailed } from "../errors.ts";
+import { modelArgs } from "../model-args.ts";
 import { runProcess } from "../process.ts";
 import type { AiTool } from "../tool.ts";
 import {
@@ -133,17 +134,13 @@ const run = Effect.fnUntraced(function* (options: {
 });
 
 export const askAntigravity = (command: string): AiTool["ask"] =>
-  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, timeoutMs }) {
+  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, thinking, timeoutMs }) {
     const folder = yield* temporaryFolder(tool);
     const copies = yield* copyPictures(tool, pictures, folder);
     // read_file requires absolute paths. Only expose neutral copies in the temporary workspace.
     const list = copies.map(({ path }, index) => `${index + 1}. ${path}`).join("\n");
     const answer = yield* run({
-      args: [
-        "--json-schema",
-        JSON.stringify(jsonSchema),
-        ...(model === undefined ? [] : ["--model", model]),
-      ],
+      args: ["--json-schema", JSON.stringify(jsonSchema), ...modelArgs(tool, model, thinking)],
       command,
       folder,
       prompt:

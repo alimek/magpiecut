@@ -6,7 +6,7 @@ Videos also get a list of moments. Each has a start, an end, a description and a
 
 ## What the AI sees
 
-- Automatic and High sample about once a second. On this Mac, MagpieCut compares small pictures every quarter second and adds frames around up to ten of the strongest changes per minute. High uses larger pictures. Automatic tries larger pictures if the model is unsure and this Mac has larger ones. Claude Code and Codex describe with low thinking to save time.
+- Automatic and High sample about once a second. On this Mac, MagpieCut compares small pictures every quarter second and adds frames around up to ten of the strongest changes per minute. High uses larger pictures. Automatic tries larger pictures if the model is unsure and this Mac has larger ones. Under **Model that watches**, choose the tool, model and thinking level separately from sampling quality. Automatic thinking uses low to save time.
 - Quick takes a frame about every five seconds for a first pass. Automatic and High can replace a Quick video description later.
 - The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go up to a minute at a time, with up to three parts together. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
 - MagpieCut moves estimated boundaries to the closest detected picture change or phrase edge within half a second. Times are stored in milliseconds from the start of the video.
@@ -37,7 +37,7 @@ Films now share one local SQLite database. On the first run the app imports exis
 
 In **Library**, choose **Quick** or **Every second**. Every second uses Automatic sampling. The button counts only files that need a description at that quality. The line beside it names the destination and explains what stays on the Mac.
 
-- **Pause** keeps completed descriptions. **Continue** resumes work. A pause explains what to fix. Use Settings to choose a different model. **Try again** retries failed files.
+- **Pause** keeps completed descriptions. **Continue** resumes work. A pause explains what to fix. Use Settings to change the tool, model or thinking level. **Try again** retries failed files.
 - When files need a download, confirm the displayed count or continue with local files only. The approval covers only the items in that offer, even if a source changes while the dialog is open.
 - Search for a word or the beginning of a word. Results include times, speech and sounds. Selecting a result opens the matching moment. Click a timed row to play a local video from that point. The strip shows the relative lengths and ratings of scenes. **Describe again** keeps the old note searchable until the replacement succeeds.
 - **Use in a film** opens the current film or New film and puts the file name in the message. Edit it before sending.
