@@ -41,10 +41,24 @@ export const test = base.extend<{ madeUp: MadeUp }>({
     const folder = await mkdtemp(join(tmpdir(), "magpiecut-e2e-"));
     const home = join(folder, "home");
     const tools = join(folder, "tools");
+    const codex = join(home, ".codex");
     const photosHelper = join(tools, "magpie-photos");
     const options = join(tools, "options.txt");
     const brokenFile = (tool: string) => join(tools, `${tool}-is-broken`);
     await Promise.all([home, tools].map((path) => mkdir(path)));
+    await mkdir(codex);
+    await writeFile(
+      join(codex, "models_cache.json"),
+      JSON.stringify({
+        models: ["Astra", "Luna"].map((family) => ({
+          slug: "gpt-6.3-" + family.toLowerCase(),
+          display_name: "GPT-6.3-" + family,
+          input_modalities: ["image", "text"],
+          visibility: "list",
+          supported_reasoning_levels: ["low", "medium", "high"].map((effort) => ({ effort })),
+        })),
+      }),
+    );
     // Making an MP4 needs Remotion's browser. The app keeps it with its data, which is new in every
     // test, so all of them share one copy.
     const browsers = resolve("node_modules/.remotion");
@@ -69,6 +83,7 @@ export const test = base.extend<{ madeUp: MadeUp }>({
           // macOS looks for the home folder here, and other systems in HOME.
           CFFIXED_USER_HOME: home,
           HOME: home,
+          CODEX_HOME: codex,
           MAGPIECUT_PHOTOS_HELPER: photosHelper,
           PATH: [tools, process.env["PATH"]].join(delimiter),
         },

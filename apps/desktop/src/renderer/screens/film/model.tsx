@@ -1,66 +1,52 @@
-import type { DesktopApi, DesktopError, Tool, Tools } from "@magpiecut/core";
-import { Select } from "@magpiecut/ui";
+import type { DesktopApi, DesktopError, Tools } from "@magpiecut/core";
+import { ChoicePopover } from "@magpiecut/ui";
 import type { Messages } from "../../i18n/index.ts";
-import { isEditingTool, isToolOptionSelectable } from "../../rules/tool-rules.ts";
+import { ModelSelects } from "../../components/model-selects.tsx";
+import { modelSteps } from "../../rules/model-steps.ts";
+import type { ModelChoice } from "../../rules/model-steps.ts";
+
 export interface ModelProps {
   api: DesktopApi;
   t: Messages;
   tools: Tools;
   toolsLoaded: boolean;
   choosingModel: boolean;
-  onModel: (tool: Tool, model: string | null) => Promise<void>;
+  onModel: (choice: ModelChoice) => Promise<void>;
   onError: (error: DesktopError) => void;
   onSettings: () => void;
 }
 export function Model({ t, tools, toolsLoaded, onModel, onSettings }: ModelProps) {
   const job = tools.jobs?.find((item) => item.role === "plan");
-  const entries =
-    job?.options
-      .filter(isEditingTool)
-      .filter(isToolOptionSelectable)
-      .flatMap((option) => {
-        const models = option.models?.length ? [...new Set(option.models)] : [null];
-        return models.map((model) => {
-          const name = option.id === "own" ? t.tools.names.own : option.name;
-          const label =
-            model && (model !== "default" || option.id === "own")
-              ? name +
-                ", " +
-                (option.id === "claude" ? model.charAt(0).toUpperCase() + model.slice(1) : model)
-              : name;
-          return { value: JSON.stringify([option.id, model]), label, tool: option.id, model };
-        });
-      }) ?? [];
-  const chosen = entries.find(
-    (entry) =>
-      entry.tool === tools.plan?.tool && (!entry.model || entry.model === tools.plan.model),
-  );
+  const { tool, model, levels } = modelSteps(job?.options ?? [], tools.plan);
+  const label = tool
+    ? [
+        t.tools.fullNames[tool.id],
+        model?.name,
+        levels.length
+          ? tools.plan?.thinking
+            ? t.settings.levels[tools.plan.thinking]
+            : t.settings.automaticOption
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : toolsLoaded
+      ? t.film.choose
+      : t.common.working;
   return (
-    <Select
-      embedded
-      className="w-44"
-      ariaLabel={t.film.model}
-      value={chosen?.value ?? ""}
-      options={[
-        ...(!chosen
-          ? [
-              {
-                value: "",
-                label: toolsLoaded ? (tools.plan?.model ?? t.film.choose) : t.common.working,
-                disabled: true,
-              },
-            ]
-          : []),
-        ...entries,
-        { value: "settings", label: t.common.openSettings },
-      ]}
-      onValueChange={(value) => {
-        const pick = entries.find((entry) => entry.value === value);
-        if (!pick) {
-          return onSettings();
-        }
-        void onModel(pick.tool, pick.model);
-      }}
-    />
+    <ChoicePopover
+      title={t.film.model}
+      label={label}
+      action={t.common.openSettings}
+      onAction={onSettings}
+    >
+      <ModelSelects
+        tools={tools}
+        role="plan"
+        stacked
+        t={t}
+        onModel={(choice) => void onModel(choice)}
+      />
+    </ChoicePopover>
   );
 }

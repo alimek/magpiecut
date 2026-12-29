@@ -46,22 +46,24 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
     rootOverscrollY: "none",
     scrollY: 0,
   });
+  await expect(screen.getByRole("combobox", pl.film.model)).toHaveValue("haiku");
   await keepPicture("start-pl");
   await madeUp.start("en");
   await shows(en.library.title);
+  await expect(screen.getByRole("combobox", en.film.model)).toHaveValue("haiku");
   await keepPicture("start-en");
   await madeUp.describe();
   await shows(en.film.title);
   await madeUp.start("pl");
   await screen.getByRole("tab", pl.app.nav.film).click();
   await shows(pl.film.title);
-  await expect(screen.getByRole("combobox", pl.film.model)).toHaveValue(/claude/u);
+  await expect(screen.getByRole("button", /Claude Code · Opus/u)).toBeVisible();
   await keepPicture("new-film-pl");
   await madeUp.start("en");
   await screen.getByRole("tab", en.app.nav.film).click();
   await screen.getByRole("button", en.film.examples[0] ?? "").click();
   await expect(screen.getByRole("textbox", en.film.prompt)).toHaveValue(en.film.examples[0] ?? "");
-  await expect(screen.getByRole("combobox", en.film.model)).toHaveValue(/claude/u);
+  await expect(screen.getByRole("button", /Claude Code · Opus/u)).toBeVisible();
   await keepPicture("new-film-en");
   await screen.getByRole("textbox", en.film.prompt).fill("Help me choose");
   await screen.getByRole("button", en.edit.sendLabel).click();
@@ -117,8 +119,16 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         },
       },
       {
+        name: "model",
+        open: async () => {
+          await screen.getByRole("button", /Claude Code · Opus/u).press("Enter");
+          await expect(screen.getByRole("combobox", t.settings.tool)).toHaveValue("claude");
+        },
+      },
+      {
         name: "shot",
         open: async () => {
+          await screen.getByRole("combobox", t.settings.tool).press("Escape");
           await screen.getByRole("button", t.film.looks.sunset).click();
           await shows(t.film.shot);
         },
@@ -144,8 +154,14 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         name: "settings",
         open: async () => {
           await screen.getByRole("button", t.common.cancel).click();
-          await screen.getByRole("button", t.app.settingsLabel).click();
+          await screen.getByRole("button", /Claude Code · Opus/u).click();
+          await screen.getByRole("button", t.common.openSettings).click();
           await shows(t.settings.title);
+          for (const role of [t.settings.describeRole, t.settings.planRole]) {
+            const row = screen.getByRole("group", role);
+            await row.getByRole("combobox", t.settings.tool).selectOption({ label: "Claude Code" });
+            await expect(row.getByRole("combobox", t.settings.thinking)).toBeVisible();
+          }
         },
       },
     ];

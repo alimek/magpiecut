@@ -15,11 +15,17 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Interface
 
-Settings puts the language beside Models. Choose a tool and model together for describing the library and making and editing films. Pictures and voice-over have their own tool choices. **Automatic** shows the current choice when available. Choose **Off** to disable a job. A disabled option says why it cannot run. A blocked job explains what to do and offers **Install guide** or **Voice guide** where one helps. Unverified tools are not offered.
+Settings puts the language beside Models. For describing the library and making or editing films, choose a tool, then one of its models, then how hard it thinks. Each job remembers its own choice. Changing tools starts with the suggested model and automatic thinking. Changing models keeps a supported level and otherwise returns to **Automatic**. Models without levels, including your own server, skip the last choice. Pictures and voice-over have their own tool choices.
+
+In the tool list, **Automatic** shows the current tool when available. Choose **Off** to disable a job. Both hide the remaining choices in Settings.
+
+For thinking, **Automatic** uses low for descriptions and the tool’s default for editing, or high for editing with Antigravity. Antigravity lists each family once. A choice saved with a level in the model name keeps that level if available.
+
+A disabled option says why it cannot run. A blocked job explains what to do and offers **Install guide** or **Voice guide** where one helps. Unverified tools are not offered.
 
 Beside **Describe**, the tool line explains what leaves the Mac and who pays. A paused queue keeps finished descriptions. Change the tool in Settings to resume with a different one.
 
-The chat field shows the current model. A failed or stopped turn restores the message. The user can edit it, switch models and send it again. The top bar shows progress and Cancel for other film jobs.
+The model button in a new film and in chat shows the current choices. Open it to change them or open Settings. Escape closes it and returns focus to the button. A failed or stopped turn restores the message. The user can edit it, switch models and send it again. The top bar shows progress and Cancel for other film jobs.
 
 When a picture fails, the desktop keeps that request for the version until the app quits. Retrying creates a version only when a picture is added. The [tool choices](../design/README.md#screens) show cost and why an option is unavailable. The native permission check still applies.
 
@@ -59,5 +65,5 @@ Other destinations are named before the model list or compatibility checks and a
 
 - `configureModelServer` saves the address, protocol and context size. **Test** submits one key action. Keep the saved key by leaving the password field empty, type a replacement, or choose **Remove**. A new key crosses the bridge once and the field clears. Electron safeStorage encrypts it and macOS Keychain holds the encrypted value. The window gets only `hasKey`. A different API or address cannot reuse the old key. Pass null to disconnect through the API.
 - `listModels` asks the server for names. **Test** uses the first name if the field is empty. Choose another from the menu or type a name, including when a server has no list. `checkModel` tries a sample picture and a tool call. **Test again** refreshes that model’s results. **Cancel** or closing Settings interrupts a pending list or check. The saved connection stays in place. `getModelServer` returns the setup and results without contacting the server.
-- `chooseModel` selects from the models in each tool option for descriptions or planning, which also leads chat. Passing null as the model restores the suggested choice. A model needs pictures to describe and tools to edit. A text-only editor can still read descriptions.
+- `chooseModel` selects from the models in each tool option for descriptions or planning, which also leads chat. Passing null as the model restores the suggested choice. The fourth argument is a supported thinking level or null for automatic thinking. A model needs pictures to describe and tools to edit. A text-only editor can still read descriptions.
 - The app runs the same seven tools itself for API chats. The server sees only their definitions and the results it requests. The app streams replies and stops after five minutes without data. Below 8,192 tokens it describes edit fields compactly and still checks each change against the complete schema. For small contexts it shortens the history and tool results, keeps calls with their answers and reserves space for the reply. The size estimate depends on the model’s tokenizer.

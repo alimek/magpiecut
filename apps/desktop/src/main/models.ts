@@ -30,7 +30,9 @@ export function serverOption(role: ToolRole, own: Preferences["own"]): Array<Too
     return [];
   }
   const models = own.checked.flatMap((check) =>
-    (role === "describe" ? check.pictures : check.tools) ? [check.model] : [],
+    (role === "describe" ? check.pictures : check.tools)
+      ? [{ id: check.model, name: check.model, thinking: [] }]
+      : [],
   );
   return [
     {
@@ -181,7 +183,6 @@ export function modelServers(
           id: "own",
           version: own.server.api,
           name: endpoint.destination,
-          models: own.models,
           account: endpoint.local ? "local" : "unknown",
           cost: endpoint.local ? { _tag: "Free" } : { _tag: "PerUse" },
           blocked: null,

@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { chatTools, CutId, filmFrameRate, filmLengthFrames, framesToMs } from "@magpiecut/core";
 import type {
+  Thinking,
   AssetDescription,
   AssetId,
   ChatEvent,
@@ -14,6 +13,8 @@ import type {
   Brief,
   FrameRate,
 } from "@magpiecut/core";
+import { randomUUID } from "node:crypto";
+import { chatTools, CutId, filmFrameRate, filmLengthFrames, framesToMs } from "@magpiecut/core";
 import { Effect, Schema } from "effect";
 import type { EditContext } from "./edit.ts";
 import { nextVersion } from "../draft.ts";
@@ -40,6 +41,7 @@ export type ChatOptions = {
   readonly cuts: ReadonlyArray<Cut>;
   readonly frameRate: FrameRate;
   readonly model?: string;
+  readonly thinking?: Thinking;
   readonly name?: string;
   readonly automaticName?: boolean;
   readonly conversation?: Conversation;
@@ -70,6 +72,7 @@ export type Session = {
   prompt: string;
   recentPrompt: (maxBytes: number) => string;
   model?: string;
+  thinking?: Thinking;
   call: (name: string, args: unknown) => Effect.Effect<Answer>;
   text: (chunk: string) => void;
 };
@@ -108,7 +111,7 @@ export const chat = Effect.fnUntraced(function* (
   options: ChatOptions,
 ) {
   const started = Date.now();
-  const { request, from, assets, conversation = [], model } = options;
+  const { request, from, assets, conversation = [], model, thinking } = options;
   const steps: Array<ChatStep> = [];
   function emit(event: ChatEvent) {
     if (event._tag !== "Text" && event._tag !== "Question") {
@@ -455,6 +458,7 @@ export const chat = Effect.fnUntraced(function* (
     recentPrompt,
     prompt: recentPrompt(64_000),
     ...(model && { model }),
+    ...(thinking && { thinking }),
     call: (name, args) =>
       handle(name, args).pipe(
         Effect.orElseSucceed(() => invalid("Footage unavailable. Try another item.")),

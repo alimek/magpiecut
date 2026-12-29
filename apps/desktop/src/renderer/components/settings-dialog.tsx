@@ -1,16 +1,25 @@
+import { selectTool } from "@magpiecut/core";
 import type { DesktopApi, DesktopError, ToolId, ToolOption, Tools } from "@magpiecut/core";
-import { Button, Dialog, LogoMark, SegmentedControl, SettingSelectRow } from "@magpiecut/ui";
+import {
+  Button,
+  Dialog,
+  LogoMark,
+  SegmentedControl,
+  SettingRow,
+  SettingSelectRow,
+} from "@magpiecut/ui";
 import type { SelectOption, SettingStatus } from "@magpiecut/ui";
 import type { useUpdates } from "../hooks/use-updates.ts";
 import type { Language, Messages } from "../i18n/index.ts";
 import {
   SETTINGS_JOB_ROLES,
   buildToolJobRowModel,
-  isEditingTool,
   isToolOptionSelectable,
   parseToolChoiceValue,
 } from "../rules/tool-rules.ts";
 import type { SettingsJobRole, ToolJobProblem } from "../rules/tool-rules.ts";
+import { ModelSelects } from "./model-selects.tsx";
+import type { ModelChoice } from "../rules/model-steps.ts";
 import { ModelServerCard } from "./model-server-card.tsx";
 
 export interface SettingsDialogProps {
@@ -148,14 +157,8 @@ function buildStatus(
   }
 }
 
-function optionLabel(option: ToolOption, model: string | null, t: Messages) {
-  const name = option.id === "own" ? t.tools.names.own : option.name;
-  if (!model || (model === "default" && option.id !== "own")) {
-    return name;
-  }
-  return (
-    name + ", " + (option.id === "claude" ? model.charAt(0).toUpperCase() + model.slice(1) : model)
-  );
+function optionLabel(option: ToolOption, t: Messages) {
+  return option.id === "own" ? t.tools.names.own : option.name;
 }
 
 function JobRow({
@@ -172,33 +175,26 @@ function JobRow({
     return null;
   }
   const row = buildToolJobRowModel(role, job);
-  const assignment = role === "describe" || role === "plan" ? tools[role] : null;
-  const automatic =
-    row.selectValue === "automatic" && row.selectedOption
-      ? t.settings.chosenAutomatic(optionLabel(row.selectedOption, assignment?.model ?? null, t))
-      : t.settings.automaticOption;
-  const entries = row.verifiedOptions.flatMap((option) => {
-    const disabled = !isToolOptionSelectable(option);
-    const models = !disabled && option.models?.length ? [...new Set(option.models)] : [null];
-    return models.map((model) => ({
-      option,
-      model,
-      value: model ? JSON.stringify([option.id, model]) : option.id,
-      label:
-        optionLabel(option, model, t) +
-        (disabled ? " (" + disabledOptionReason(option, t) + ")" : ""),
-      disabled,
-    }));
-  });
-  const selected = entries.find(
-    (item) => item.option.id === row.selectValue && item.model === assignment?.model,
-  );
+  const suggested =
+    row.selectValue === "automatic" ? job.selected : selectTool(row.verifiedOptions, "automatic");
+  const automaticTool = row.verifiedOptions.find((option) => option.id === suggested);
+  const automatic = automaticTool
+    ? t.settings.chosenAutomatic(optionLabel(automaticTool, t))
+    : t.settings.automaticOption;
   const options: Array<SelectOption> = [
     { value: "automatic", label: automatic },
-    ...entries,
+    ...row.verifiedOptions.map((option) => {
+      const disabled = !isToolOptionSelectable(option);
+      return {
+        value: option.id,
+        label:
+          optionLabel(option, t) + (disabled ? " (" + disabledOptionReason(option, t) + ")" : ""),
+        disabled,
+      };
+    }),
     { value: "off", label: t.settings.offOption },
   ];
-  const value = selected?.value ?? row.selectValue;
+  const value = row.selectValue;
   if (!options.some((item) => item.value === value)) {
     options.push({
       value,
@@ -206,16 +202,15 @@ function JobRow({
       disabled: true,
     });
   }
-  async function choose(next: string) {
-    const item = entries.find((entry) => entry.value === next);
-    const choice = parseToolChoiceValue(item?.option.id ?? next, row.verifiedOptions);
+  async function choose(next: string | ModelChoice) {
+    const choice =
+      typeof next === "string" ? parseToolChoiceValue(next, row.verifiedOptions) : next.tool;
     if (choice === undefined) {
       return;
     }
-    // Both choices use the native approval flow before replacing the previous preference.
     const reply =
-      (role === "describe" || role === "plan") && item && isEditingTool(item.option)
-        ? await api.chooseModel(role, item.option.id, item.model)
+      typeof next !== "string" && (role === "describe" || role === "plan")
+        ? await api.chooseModel(role, next.tool, next.model, next.thinking)
         : await api.chooseTool(role, choice);
     if (reply._tag === "Ok") {
       onToolsChange(reply.value);
@@ -223,14 +218,30 @@ function JobRow({
       showError(reply.error);
     }
   }
+  const props = {
+    title: roleLabel(role, t),
+    hint: t.settings.hints[role],
+    status: buildStatus(role, row.problem, onOpenToolGuide, t),
+  };
+  if (role === "describe" || role === "plan") {
+    return (
+      <SettingRow {...props}>
+        <ModelSelects
+          tools={tools}
+          role={role}
+          t={t}
+          onModel={(choice) => void choose(choice)}
+          settings={{ options, value, onChoice: (next) => void choose(next) }}
+        />
+      </SettingRow>
+    );
+  }
   return (
     <SettingSelectRow
-      title={roleLabel(role, t)}
-      hint={t.settings.hints[role]}
+      {...props}
       options={options}
       value={value}
       onValueChange={(next) => void choose(next)}
-      status={buildStatus(role, row.problem, onOpenToolGuide, t)}
     />
   );
 }

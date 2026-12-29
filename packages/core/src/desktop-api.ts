@@ -11,7 +11,7 @@ import {
   LibrarySource,
   PhotosSource,
 } from "./library.ts";
-import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
+import { Thinking, Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
 import {
   ModelServerError,
   ModelKeyAction,
@@ -290,7 +290,10 @@ export const desktopMethods = {
   listModels: method([], S.Array(ModelName)),
   cancelModelTest: method([], S.Void),
   checkModel: method([ModelName], ModelCheck),
-  chooseModel: method([S.Literals(["describe", "plan"]), Tool, S.NullOr(ModelName)], Tools),
+  chooseModel: method(
+    [S.Literals(["describe", "plan"]), Tool, S.NullOr(ModelName), S.NullOr(Thinking)],
+    Tools,
+  ),
   chooseTool: method([ToolRole, ToolChoice], Tools),
   editCut: method([ProjectId, version, CutEdit], Cut),
   prepareMedia: method([ProjectId, version], S.String),

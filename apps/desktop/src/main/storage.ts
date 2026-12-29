@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
   ModelCheck,
   ModelName,
+  Thinking,
   ModelServer,
   validHistory,
   Tool,
@@ -125,7 +126,7 @@ const Consent = S.Struct({
   destination: S.optionalKey(S.String),
 });
 export type Consent = typeof Consent.Type;
-const PickedModel = S.Struct({ tool: Tool, model: ModelName });
+const PickedModel = S.Struct({ tool: Tool, model: ModelName, thinking: S.optionalKey(Thinking) });
 const Preferences = S.Struct({
   describeModel: S.optionalKey(PickedModel),
   planModel: S.optionalKey(PickedModel),

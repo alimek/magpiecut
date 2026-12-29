@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer, ToolFailed } from "../errors.ts";
+import { modelArgs } from "../model-args.ts";
 import { runProcess } from "../process.ts";
 import type { AiTool } from "../tool.ts";
 import {
@@ -120,10 +121,7 @@ export const askCodex = (command: string): AiTool["ask"] =>
         "--output-schema",
         basename(schemaPath),
         ...copies.flatMap(({ path }) => ["--image", basename(path)]),
-        ...(model === undefined ? [] : ["--model", model]),
-        ...(thinking === undefined
-          ? []
-          : ["--config", `model_reasoning_effort=${JSON.stringify(thinking)}`]),
+        ...modelArgs(tool, model, thinking),
       ],
       command,
       cwd: folder,

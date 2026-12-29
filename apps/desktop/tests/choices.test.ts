@@ -81,7 +81,11 @@ it("honors role preferences while a compatible tool remains installed", () => {
     canMakePictures: false,
   };
   const claude = { ...capabilities, id: "claude" as const };
-  const codex = { ...capabilities, id: "codex" as const, models: ["gpt-7-astra", "gpt-7-luna"] };
+  const codex = {
+    ...capabilities,
+    id: "codex" as const,
+    models: ["gpt-7-astra", "gpt-7-luna"].map((id) => ({ id, name: id, thinking: [] })),
+  };
   const preference = { plan: "codex", describe: "codex" } as const;
   expect(assignments([claude, codex], preference)).toMatchObject({
     plan: { model: "gpt-7-astra" },
@@ -158,6 +162,26 @@ describe("permission to use a tool", () => {
     expect(tools.jobs.every((job) => job.selected === null)).toBe(true);
   });
 
+  it("restores old Antigravity ids and drops only levels no longer offered", () => {
+    const tool = {
+      ...google,
+      models: [
+        { id: "gemini-4-neon", name: "Gemini Neon", thinking: ["low", "high"] },
+        { id: "gemini-4-carbon", name: "Gemini Carbon", thinking: ["medium"] },
+      ],
+    } as const;
+    const picked = assignments([tool], {
+      describeModel: { tool: "antigravity", model: "gemini-4-neon-high" },
+      planModel: { tool: "antigravity", model: "gemini-4-carbon-high" },
+    });
+    expect(picked.describe).toEqual({
+      tool: "antigravity",
+      model: "gemini-4-neon",
+      thinking: "high",
+    });
+    expect(picked.plan).toEqual({ tool: "antigravity", model: "gemini-4-carbon" });
+  });
+
   it("blocks an expired session even if discovery still reports it as signed in", () => {
     const claude = { ...available, id: "claude" as const };
     const failed = new Map([["plan", { tool: "claude", reason: "signedOut" }]] as const);
@@ -195,7 +219,7 @@ it("keeps model choices separate for describing and editing", () => {
     canLookAtPictures: true,
     canAnswerAsJson: true,
     canMakePictures: false,
-    models: ["small", "large"],
+    models: ["small", "large"].map((id) => ({ id, name: id, thinking: [] })),
   } as const;
   const choices = assignments([tool], {
     describeModel: { tool: "codex", model: "small" },

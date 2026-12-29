@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Schema as S } from "effect";
 import type { CliTool } from "@magpiecut/core";
+import { modelArgs } from "../model-args.ts";
 import { ToolFailed } from "../errors.ts";
 import { runProcess } from "../process.ts";
 import { failure, temporaryFolder } from "../tools/shared.ts";
@@ -47,9 +48,9 @@ async function invocation(
   tool: CliTool,
   folder: string,
   server: Relay,
-  { system, prompt, model }: Session,
+  { system, prompt, model, thinking }: Session,
 ) {
-  const choice = model ? ["--model", model] : [];
+  const choice = modelArgs(tool, model, thinking);
   const home = join(folder, "home");
   const cwd = join(folder, "work");
   await mkdir(cwd);

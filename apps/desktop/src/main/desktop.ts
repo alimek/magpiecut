@@ -270,8 +270,8 @@ export async function desktop(
     listModels: () => servers.list.pipe(Semaphore.withPermit(lock)),
     cancelModelTest: () => servers.cancel,
     checkModel: (model) => servers.check(model).pipe(Semaphore.withPermit(lock)),
-    chooseModel: (role, tool, model) =>
-      ai.chooseTool(role, tool, model).pipe(Semaphore.withPermit(lock)),
+    chooseModel: (role, tool, model, thinking) =>
+      ai.chooseTool(role, tool, model, thinking).pipe(Semaphore.withPermit(lock)),
     listSources: () => shared.sources,
     addPhotosSource: (source) => shared.add([source]),
     pickDiskSources: () =>

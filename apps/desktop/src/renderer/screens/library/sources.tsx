@@ -5,7 +5,6 @@ import type {
   DescribingState,
   LibraryCounts,
   LibrarySource,
-  Tool,
 } from "@magpiecut/core";
 import {
   Banner,
@@ -14,13 +13,13 @@ import {
   PlusIcon,
   ScrollArea,
   SegmentedControl,
-  Select,
   ThumbnailImage,
   ToolGuideCard,
   ToolGuideRow,
 } from "@magpiecut/ui";
 import { useEffect, useState } from "react";
-import { isEditingTool, isToolOptionSelectable } from "../../rules/tool-rules.ts";
+import { ModelSelects } from "../../components/model-selects.tsx";
+import type { ModelChoice } from "../../rules/model-steps.ts";
 import { ToolLine } from "../../components/tool-line.tsx";
 import { libraryTotal } from "../../hooks/use-library.ts";
 import { PickPhotosDialog } from "../pick-photos-dialog.tsx";
@@ -201,27 +200,9 @@ export function Sources(props: Props) {
     );
   };
   const job = tools.jobs?.find((j) => j.role === "describe");
-  const choices =
-    job?.options.flatMap((option) => {
-      if (!isEditingTool(option) || !isToolOptionSelectable(option)) {
-        return [];
-      }
-      const tool = option.id;
-      const models = option.models?.length ? [...new Set(option.models)] : [null];
-      return models.map((model) => ({
-        tool,
-        model,
-        value: JSON.stringify([tool, model]),
-        label: model
-          ? option.name +
-            ", " +
-            (tool === "claude" ? model.charAt(0).toUpperCase() + model.slice(1) : model)
-          : option.name,
-      }));
-    }) ?? [];
-  const choose = (tool: Tool, model: string | null) =>
+  const choose = ({ tool, model, thinking }: ModelChoice) =>
     change(async () => {
-      const reply = await api.chooseModel("describe", tool, model);
+      const reply = await api.chooseModel("describe", tool, model, thinking);
       if (reply._tag === "Error") {
         onError(reply.error);
         return false;
@@ -229,9 +210,6 @@ export function Sources(props: Props) {
       props.onToolsChange(reply.value);
       return true;
     });
-  const current = choices.find(
-    (c) => c.tool === tools.describe?.tool && (!c.model || c.model === tools.describe.model),
-  );
   const local = job?.options.some((o) => o.id === tools.describe?.tool && o.copies === "local");
   const limited = photosAccess === "limited";
   return (
@@ -346,40 +324,32 @@ export function Sources(props: Props) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-4">
-                <Select
-                  label={l.model}
-                  value={current?.value ?? ""}
-                  disabled={busy || !choices.length}
-                  options={
-                    current
-                      ? choices
-                      : [{ value: "", label: l.settings, disabled: true }, ...choices]
-                  }
-                  onValueChange={(v) => {
-                    const c = choices.find((option) => option.value === v);
-                    if (c) {
-                      void choose(c.tool, c.model);
-                    }
-                  }}
+              <section className="flex flex-col gap-3">
+                <h3 className="text-md font-semibold text-ink">{l.model}</h3>
+                <ModelSelects
+                  tools={tools}
+                  role="describe"
+                  t={t}
+                  disabled={busy}
+                  onModel={(choice) => void choose(choice)}
                 />
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-secondary">{l.quality}</span>
-                  <SegmentedControl
-                    fill
-                    disabled={busy}
-                    ariaLabel={l.quality}
-                    value={quality}
-                    onValueChange={(v) => {
-                      setEstimate(null);
-                      setQuality(v === "quick" ? "quick" : "automatic");
-                    }}
-                    options={[
-                      { value: "quick", label: t.pickPhotos.qualityQuick },
-                      { value: "automatic", label: l.automaticQuality },
-                    ]}
-                  />
-                </div>
+              </section>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <span className="text-sm font-medium text-secondary">{l.quality}</span>
+                <SegmentedControl
+                  fill
+                  disabled={busy}
+                  ariaLabel={l.quality}
+                  value={quality}
+                  onValueChange={(v) => {
+                    setEstimate(null);
+                    setQuality(v === "quick" ? "quick" : "automatic");
+                  }}
+                  options={[
+                    { value: "quick", label: t.pickPhotos.qualityQuick },
+                    { value: "automatic", label: l.automaticQuality },
+                  ]}
+                />
               </div>
               <div className="flex items-center justify-between gap-6 border-t border-border-subtle pt-4">
                 <div className="min-w-0 text-xs text-secondary">

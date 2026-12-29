@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { libraryTotal } from "../../hooks/use-library.ts";
 import type { Messages } from "../../i18n/index.ts";
+import { modelSteps } from "../../rules/model-steps.ts";
 import { formatDurationMs } from "../../rules/edit-rules.ts";
 import { Inspector, label, range } from "./inspector.tsx";
 import type { LibraryProps } from "./library-screen.tsx";
@@ -71,14 +72,10 @@ function Queue({
   const expected = options?.tool;
   const tool = tools.describe;
   const different = tool && tool.tool !== expected;
+  const job = tools.jobs?.find((item) => item.role === "describe");
+  const { model } = modelSteps(job?.options ?? [], tool);
   const meta = expected
-    ? t.tools.fullNames[expected] +
-      (tool && !different && tool.model !== "default"
-        ? ", " +
-          (tool.tool === "claude"
-            ? tool.model.charAt(0).toUpperCase() + tool.model.slice(1)
-            : tool.model)
-        : "")
+    ? t.tools.fullNames[expected] + (model && !different ? ", " + model.name : "")
     : "";
   const resumeLabel = !tool
     ? t.common.openSettings
