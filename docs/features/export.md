@@ -5,6 +5,7 @@
 
 ## Rules
 
+- If an export fails, the reason is in the error log on this Mac. Help > Show Error Log in Finder opens it.
 - Each export gets its own folder, named after the film and its version. Exporting a version again makes another folder. The app builds everything in a private folder on the destination disk, removes it on failure or cancellation and publishes the finished folder in one rename.
 - Originals of the clips used are copied into the film's folder first. The dialog counts originals in iCloud. Only those specific items may download for this version. If another original leaves the Mac, reopen the dialog for a new count.
 - The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.

@@ -24,6 +24,7 @@ import {
   resolveGeneratedMediaPath,
 } from "@magpiecut/render";
 import { Effect, Option, Result, Stream } from "effect";
+import { recordError } from "./error-log";
 import type { Publish, Report } from "./jobs";
 import { io, opaque, publicCut } from "./storage";
 
@@ -342,7 +343,10 @@ export function films(
             projectDir: output,
             onProgress: (p) => report(p.stage, p.progress, 1),
           })
-          .pipe(Effect.mapError(() => "RenderFailed" as const));
+          .pipe(
+            Effect.tapError((error) => Effect.sync(() => recordError("render", error))),
+            Effect.mapError(() => "RenderFailed" as const),
+          );
       } else {
         report("timeline", 0, 1);
         // Timelines must point to the published paths, never the temporary folder.
@@ -352,6 +356,7 @@ export function films(
         }));
         const xml = exportFcpxml(project, cut, published, { target, projectFolder: finalFolder });
         if (Result.isFailure(xml)) {
+          recordError("timeline", xml.failure);
           return yield* Effect.fail("TimelineFailed" as const);
         }
         yield* io(() => writeFile(outputPath, xml.success, { flag: "wx" }));

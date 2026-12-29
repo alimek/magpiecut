@@ -459,7 +459,8 @@ export function EditScreen({
               { value: "footage", label: t.edit.tabs.footage },
               { value: "audio", label: t.edit.tabs.audio },
             ]}
-            className="mb-3 w-full justify-between"
+            fill
+            className="mb-3"
           />
 
           <ScrollArea ariaLabel={t.edit.tabs[leftTab]} className="min-h-0 flex-1">
