@@ -1,6 +1,6 @@
 {
   "name": "@magpiecut/desktop",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "description": "Edits a film from your photos and videos, directed by AI",
   "license": "MIT",

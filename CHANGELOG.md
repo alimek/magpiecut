@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.0](https://github.com/alimek/magpiecut/compare/v0.1.2...v0.2.0) (2026-12-29)
+
+
+### Features
+
+* a chat that edits the film ([#105](https://github.com/alimek/magpiecut/issues/105)) ([3aa5cab](https://github.com/alimek/magpiecut/commit/3aa5cabf26e2c4c33565ed2358babb87e5f89f37)), refs [#99](https://github.com/alimek/magpiecut/issues/99)
+* a library the AI can watch and search ([#115](https://github.com/alimek/magpiecut/issues/115)) ([e62097b](https://github.com/alimek/magpiecut/commit/e62097bec9ac4bf068c98d9ba7e997f8cd254ddb))
+* choose a model for each job in Settings ([#113](https://github.com/alimek/magpiecut/issues/113)) ([9442a7b](https://github.com/alimek/magpiecut/commit/9442a7ba1483f71e2d1d26f41789a3ea180974bd))
+* components for the chat and the library ([#108](https://github.com/alimek/magpiecut/issues/108)) ([17d27aa](https://github.com/alimek/magpiecut/commit/17d27aae45e33451eefab97a5316f196960497fb))
+* describe what happens in a video and exactly when ([#106](https://github.com/alimek/magpiecut/issues/106)) ([f63973d](https://github.com/alimek/magpiecut/commit/f63973d39744bda677563e7efad82c48f5d3e5b4)), refs [#98](https://github.com/alimek/magpiecut/issues/98)
+* let the AI pick from the whole library ([#114](https://github.com/alimek/magpiecut/issues/114)) ([e7f8535](https://github.com/alimek/magpiecut/commit/e7f85351770d4e613f709c922a9236423c5ae761))
+* make and edit a film by writing in the chat ([#116](https://github.com/alimek/magpiecut/issues/116)) ([09861c8](https://github.com/alimek/magpiecut/commit/09861c88d9fab76fd0a9639f80fdd2a6108f368b))
+* one described library for all films ([#107](https://github.com/alimek/magpiecut/issues/107)) ([d384457](https://github.com/alimek/magpiecut/commit/d3844576d9e866b1ca9082c4cbfae95494fa872e)), refs [#97](https://github.com/alimek/magpiecut/issues/97)
+* transitions, speed, colour and movement ([#111](https://github.com/alimek/magpiecut/issues/111)) ([f16f0a9](https://github.com/alimek/magpiecut/commit/f16f0a902a1f1289bcb521ecc5e3b07e4ea9ca25)), refs [#101](https://github.com/alimek/magpiecut/issues/101)
+* use your own model ([#109](https://github.com/alimek/magpiecut/issues/109)) ([1f35fec](https://github.com/alimek/magpiecut/commit/1f35fec2cecf95bcb36a7e2a9f2d7d2446d862e9)), refs [#100](https://github.com/alimek/magpiecut/issues/100)
+
+
+### Bug Fixes
+
+* speak Polish scripts with a Polish voice and polish the film chat ([#117](https://github.com/alimek/magpiecut/issues/117)) ([c5a2310](https://github.com/alimek/magpiecut/commit/c5a231027228b198a31d3fd9ad3755cb77b9d229))
+
 ## [0.1.2](https://github.com/alimek/magpiecut/compare/v0.1.1...v0.1.2) (2026-12-29)
 
 
