@@ -1,4 +1,4 @@
-import { toolGuides } from "@magpiecut/ai";
+import { toolGuideUrl, toolGuides } from "@magpiecut/ai";
 import {
   addMusic,
   addOwnVoice,
@@ -421,6 +421,14 @@ export async function desktop(
     checkForUpdates: () => Effect.sync(updater.check),
     installUpdate: () => updater.install,
     getToolGuides: () => Effect.succeed(toolGuides),
+    openToolGuide: (id) =>
+      Effect.gen(function* () {
+        const url = toolGuideUrl(id);
+        if (!url) {
+          return yield* Effect.fail("InvalidRequest" as const);
+        }
+        yield* io(() => shell.openExternal(url));
+      }),
     getTools: () => ai.getTools,
     getDescriptions: (ids) =>
       store.descriptions(ids).pipe(Effect.map((found) => [...found.values()])),

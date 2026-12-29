@@ -67,11 +67,38 @@ export const pl: Messages = {
     downloadAndDescribe: "Pobierz i opisz wszystkie",
     skipCloud: "Tylko pliki z tego Maca",
   },
+  updates: {
+    downloadingTitle: (version) => `Pobieranie MagpieCut ${version}`,
+    readyTitle: (version) => `MagpieCut ${version} jest gotowy`,
+    whatsNew: "Co nowego",
+    restartAndInstall: "Uruchom ponownie i zainstaluj",
+    later: "Później",
+    installingTitle: "Instalowanie uaktualnienia…",
+    failedTitle: "Nie udało się uaktualnić",
+    busyNote: "Restart będzie możliwy po zakończeniu bieżącego zadania.",
+    reasons: {
+      Offline: "Sprawdź połączenie z internetem i spróbuj ponownie.",
+      ReadOnly: "Przenieś MagpieCut do folderu Aplikacje i uruchom go stamtąd.",
+      DamagedDownload: "Nie udało się zweryfikować pobranego pliku. Pobierz go ponownie.",
+      NoRelease: "Nie ma jeszcze opublikowanej wersji. Spróbuj później.",
+      Unavailable: "Nie udało się sprawdzić ani zainstalować uaktualnienia. Spróbuj później.",
+    },
+  },
   tools: {
     names: {
       claude: "Claude",
       codex: "Codex",
       antigravity: "Antigravity",
+    },
+    fullNames: {
+      claude: "Claude Code",
+      codex: "Codex",
+      antigravity: "Antigravity",
+    },
+    guideDescriptions: {
+      claude: "Opisuje materiały i układa montaż",
+      codex: "Opisuje materiały, układa montaż i generuje obrazy",
+      antigravity: "Opisuje materiały, układa montaż i generuje obrazy",
     },
     roles: {
       scriptAndEdit: "Scenariusz i montaż",
@@ -83,11 +110,18 @@ export const pl: Messages = {
     macosVoice: "Głosy macOS",
     musicFile: "Plik audio",
     checking: "Sprawdzanie…",
-    noneInstalledTitle: "Brak zainstalowanego narzędzia AI",
+    noneInstalledTitle: "Nie znaleziono narzędzia AI na tym Macu",
     noneInstalledDescription:
-      "Zainstaluj Claude Code, Codex albo Antigravity, aby MagpieCut mógł opisywać materiały i układać montaż.",
-    oneToolNote: (toolName) =>
-      `${toolName} jest jedynym zainstalowanym narzędziem i obsługuje wszystkie kroki AI.`,
+      "Zainstaluj jedno z tych narzędzi i zaloguj się, aby MagpieCut mógł opisywać materiały i układać montaż.",
+    guideFooterNote: "Po instalacji wróć do okna MagpieCut. Narzędzia wykryją się same.",
+    installGuide: "Instrukcja instalacji",
+    oneToolReadyTitle: (toolName) => `${toolName} jest gotowy`,
+    oneToolReadyWithPictures: "Obsługuje opisy materiałów, montaż i generowanie obrazów.",
+    oneToolReadyNoPictures:
+      "Obsługuje opisy materiałów i montaż. Zainstaluj Codex lub Antigravity, aby generować także obrazy.",
+    needsAttentionTitle: "Narzędzie AI wymaga uwagi",
+    needsAttentionDescription:
+      "Zainstalowane narzędzie AI nie może teraz pracować. Otwórz Ustawienia, aby zobaczyć przyczynę.",
   },
   settings: {
     title: "Ustawienia",
@@ -97,9 +131,64 @@ export const pl: Messages = {
     languagePl: "Polski",
     toolsHeading: "Narzędzia AI",
     describeRole: "Opisywanie materiałów",
-    planRole: "Scenariusz i poprawki montażu",
+    planRole: "Planowanie i poprawki montażu",
     picturesRole: "Generowanie obrazów",
-    noToolsInstalled: "Nie znaleziono obsługiwanych narzędzi AI na tym Macu.",
+    speechRole: "Lektor",
+    automaticOption: "Automatycznie",
+    offOption: "Wył.",
+    chosenAutomatic: (toolName) => `Używa: ${toolName}`,
+    chosenOff: "Wył.",
+    chosenUnavailable: "Niedostępne",
+    optionDisabledReason: {
+      missing: "niezainstalowane",
+      incompatible: "wymaga aktualizacji",
+      signedOut: "wylogowane",
+      limitReached: "limit wyczerpany",
+      perUse: "płatne za użycie",
+      checkAccount: "sprawdź konto",
+      noVoices: "brak głosów",
+      failed: "błąd",
+    },
+    jobProblems: {
+      missingAll: (role) =>
+        role === "pictures"
+          ? "Brak narzędzia do obrazów. Zainstaluj Codex lub Antigravity albo wyłącz generowanie obrazów."
+          : role === "speech"
+            ? "Pomocnik głosów macOS jest niedostępny na tym Macu."
+            : "Brak zainstalowanego narzędzia AI. Zainstaluj Claude Code, Codex lub Antigravity.",
+      missingChoice: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} nie jest zainstalowane. Zainstaluj je lub wybierz inne.`
+          : `Narzędzie ${toolName} nie jest zainstalowane. Zainstaluj je, aby używać tego zadania.`,
+      incompatible: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} wymaga aktualizacji. Zaktualizuj je lub wybierz inne.`
+          : `Narzędzie ${toolName} wymaga aktualizacji, aby współpracować z MagpieCut.`,
+      signedOut: (toolName, command, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} jest wylogowane. Zaloguj się przez „${command}” lub wybierz inne.`
+          : `Narzędzie ${toolName} jest wylogowane. Zaloguj się przez „${command}” i wróć do MagpieCut.`,
+      limitReached: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} wyczerpało limit. Poczekaj na odnowienie lub wybierz inne.`
+          : `Narzędzie ${toolName} wyczerpało limit. Poczekaj na jego odnowienie.`,
+      perUse: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} jest rozliczane za użycie, więc tryb automatyczny je pomija. Zaloguj się na subskrypcję lub wybierz inne.`
+          : `Narzędzie ${toolName} jest rozliczane za użycie, więc tryb automatyczny go nie wybierze. Zaloguj się na subskrypcję.`,
+      checkAccount: (toolName, command, hasAlternative) =>
+        hasAlternative
+          ? `Nie udało się sprawdzić konta ${toolName}. Sprawdź „${command}” lub wybierz inne narzędzie.`
+          : `Nie udało się sprawdzić konta ${toolName}. Sprawdź logowanie w „${command}” i wróć do MagpieCut.`,
+      noVoices:
+        "Brak zainstalowanych głosów macOS. Pobierz głos w Ustawienia systemowe → Dostępność → Czytana zawartość.",
+      failed: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `Narzędzie ${toolName} zakończyło ostatnie zadanie błędem. Spróbuj ponownie lub wybierz inne.`
+          : `Narzędzie ${toolName} zakończyło ostatnie zadanie błędem. Spróbuj ponownie później.`,
+    },
+    installGuideAction: "Instrukcja",
+    voiceGuideAction: "Instrukcja głosów",
   },
   closeUnsaved: {
     title: "Zamknąć bez zapisania?",

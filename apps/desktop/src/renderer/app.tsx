@@ -9,11 +9,13 @@ import type {
   PhotosAccess,
   ProjectId,
   Tool,
+  ToolChoice,
+  ToolId,
   ToolRole,
   Tools,
   VideoClip,
 } from "@magpiecut/core";
-import { LogoMark, ToastViewport, createToastController } from "@magpiecut/ui";
+import { LogoMark, ToastViewport, UpdateNotice, createToastController } from "@magpiecut/ui";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
@@ -27,6 +29,7 @@ import type { LiveValue } from "./hooks/live-value.ts";
 import { useJobs } from "./hooks/use-jobs.ts";
 import type { JobProgress } from "./hooks/use-jobs.ts";
 import { useProjects } from "./hooks/use-projects.ts";
+import { useUpdates } from "./hooks/use-updates.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
 import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
@@ -107,6 +110,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   const [tools, setTools] = useState<Tools>(EMPTY_TOOLS);
   const [toolsLoaded, setToolsLoaded] = useState(false);
+  const [toolGuides, setToolGuides] = useState<
+    ReadonlyArray<{ readonly id: Tool; readonly name: string }>
+  >([]);
   const [photosAccess, setPhotosAccess] = useState<PhotosAccess>("notDetermined");
   const [appVersion, setAppVersion] = useState("");
 
@@ -121,6 +127,19 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     },
     [toaster, t],
   );
+
+  const reloadTools = useCallback(async () => {
+    const reply = await api.getTools();
+    if (reply._tag === "Ok") {
+      setTools(reply.value);
+    }
+    setToolsLoaded(true);
+  }, [api]);
+
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+    void reloadTools();
+  }, [reloadTools]);
 
   const showWarning = useCallback(
     (message: string) => {
@@ -184,6 +203,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     onCancelled: useCallback(() => {
       toaster.show(t.common.cancelled, { tone: "neutral" });
     }, [toaster, t]),
+    onError: useCallback(
+      (code: DesktopError) => {
+        showError(code);
+        if (code === "ToolFailed" || code === "ToolTimedOut" || code === "ToolMissing") {
+          void reloadTools();
+        }
+      },
+      [showError, reloadTools],
+    ),
+  });
+
+  const updates = useUpdates({
+    api,
+    busy: jobs.activeJob !== null,
     onError: showError,
   });
 
@@ -201,23 +234,29 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         setToolsLoaded(true);
       });
     });
-    void Promise.all([api.getTools(), api.photosAccess(), api.getAppVersion()]).then(
-      ([toolsReply, accessReply, versionReply]) => {
-        if (!active) {
-          return;
-        }
-        if (toolsReply._tag === "Ok") {
-          setTools(toolsReply.value);
-        }
-        setToolsLoaded(true);
-        if (accessReply._tag === "Ok") {
-          setPhotosAccess(accessReply.value);
-        }
-        if (versionReply._tag === "Ok") {
-          setAppVersion(versionReply.value);
-        }
-      },
-    );
+    void Promise.all([
+      api.getTools(),
+      api.getToolGuides(),
+      api.photosAccess(),
+      api.getAppVersion(),
+    ]).then(([toolsReply, guidesReply, accessReply, versionReply]) => {
+      if (!active) {
+        return;
+      }
+      if (toolsReply._tag === "Ok") {
+        setTools(toolsReply.value);
+      }
+      setToolsLoaded(true);
+      if (guidesReply._tag === "Ok") {
+        setToolGuides(guidesReply.value.map(({ id, name }) => ({ id, name })));
+      }
+      if (accessReply._tag === "Ok") {
+        setPhotosAccess(accessReply.value);
+      }
+      if (versionReply._tag === "Ok") {
+        setAppVersion(versionReply.value);
+      }
+    });
     void proj.reloadProjects(true);
     return () => {
       active = false;
@@ -272,7 +311,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
   const handleMenuAction = useEffectEvent((action: MenuAction) => {
     if (action === "settings") {
-      setSettingsOpen(true);
+      openSettings();
     } else if (action === "new-film") {
       void proj.startNewFilm().then((ok) => {
         if (ok) {
@@ -392,11 +431,21 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   );
 
   const handleChooseTool = useCallback(
-    async (role: ToolRole, toolId: Tool) => {
-      const reply = await api.chooseTool(role, toolId);
+    async (role: ToolRole, choice: ToolChoice) => {
+      const reply = await api.chooseTool(role, choice);
       if (reply._tag === "Ok") {
         setTools(reply.value);
       } else {
+        showError(reply.error);
+      }
+    },
+    [api, showError],
+  );
+
+  const handleOpenToolGuide = useCallback(
+    async (toolId: ToolId) => {
+      const reply = await api.openToolGuide(toolId);
+      if (reply._tag !== "Ok") {
         showError(reply.error);
       }
     },
@@ -434,6 +483,68 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   );
 
   const busyReason = jobs.activeJob ? t.common.busyReason(t.jobStages[jobs.activeJob.stage]) : null;
+
+  const updateNoticeNode = (() => {
+    if (!updates.visible) {
+      return null;
+    }
+    const { state } = updates;
+    if (state._tag === "Downloading") {
+      return (
+        <UpdateNotice
+          tone="downloading"
+          title={t.updates.downloadingTitle(state.version)}
+          progress={state.percent}
+        />
+      );
+    }
+    if (state._tag === "Ready") {
+      return (
+        <UpdateNotice
+          tone="ready"
+          title={t.updates.readyTitle(state.version)}
+          notesLabel={t.updates.whatsNew}
+          notes={state.notes}
+          {...(busyReason ? { busyNote: t.updates.busyNote } : null)}
+          primaryAction={{
+            label: t.updates.restartAndInstall,
+            onClick: () => void updates.installNow(),
+            disabled: !updates.canInstall,
+            ...(busyReason ? { title: busyReason } : null),
+          }}
+          secondaryAction={{
+            label: t.updates.later,
+            onClick: updates.dismiss,
+          }}
+        />
+      );
+    }
+    if (state._tag === "Installing") {
+      return <UpdateNotice tone="installing" title={t.updates.installingTitle} progress={null} />;
+    }
+    if (state._tag === "Failed") {
+      return (
+        <UpdateNotice
+          tone="failed"
+          title={t.updates.failedTitle}
+          description={t.updates.reasons[state.reason]}
+          {...(state.reason !== "ReadOnly"
+            ? {
+                primaryAction: {
+                  label: t.common.retry,
+                  onClick: () => void updates.retryCheck(),
+                },
+              }
+            : null)}
+          secondaryAction={{
+            label: t.common.dismiss,
+            onClick: updates.dismiss,
+          }}
+        />
+      );
+    }
+    return null;
+  })();
 
   const handleAssetContextMenu = useCallback(
     async (asset: FootageItem, isDescribed: boolean) => {
@@ -542,7 +653,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             setActiveTab(tab);
           }
         }}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={openSettings}
         t={t}
       />
 
@@ -575,7 +686,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onAddFromDisk={() => void proj.addFromDisk()}
           tools={tools}
           toolsLoaded={toolsLoaded}
-          onOpenSettings={() => setSettingsOpen(true)}
+          toolGuides={toolGuides}
+          onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
+          onOpenSettings={openSettings}
+          updateNotice={updateNoticeNode}
           onPrimaryAction={() => requestDescribe()}
           primaryBusy={jobs.activeJob?.kind === "describe"}
           busyReason={busyReason}
@@ -667,6 +781,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             }
           }}
           onBackToFootage={() => setActiveTab("footage")}
+          updateNotice={updateNoticeNode}
           t={t}
         />
       ) : null}
@@ -786,7 +901,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         tools={tools}
         toolsLoaded={toolsLoaded}
         appVersion={appVersion}
-        onChooseTool={(role, toolId) => void handleChooseTool(role, toolId)}
+        onChooseTool={(role, choice) => void handleChooseTool(role, choice)}
+        onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
         t={t}
       />
 

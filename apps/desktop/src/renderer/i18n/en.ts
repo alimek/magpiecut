@@ -66,11 +66,38 @@ export const en: Messages = {
     downloadAndDescribe: "Download and describe all",
     skipCloud: "Only files on this Mac",
   },
+  updates: {
+    downloadingTitle: (version) => `Downloading MagpieCut ${version}`,
+    readyTitle: (version) => `MagpieCut ${version} is ready`,
+    whatsNew: "What's new",
+    restartAndInstall: "Restart and Install",
+    later: "Later",
+    installingTitle: "Installing update…",
+    failedTitle: "Update failed",
+    busyNote: "Restart is available after the current task finishes.",
+    reasons: {
+      Offline: "Check your internet connection and try again.",
+      ReadOnly: "Move MagpieCut to Applications and open it there.",
+      DamagedDownload: "The download could not be verified. Download it again.",
+      NoRelease: "No release is available yet. Try again later.",
+      Unavailable: "Could not check or install this update. Try again later.",
+    },
+  },
   tools: {
     names: {
       claude: "Claude",
       codex: "Codex",
       antigravity: "Antigravity",
+    },
+    fullNames: {
+      claude: "Claude Code",
+      codex: "Codex",
+      antigravity: "Antigravity",
+    },
+    guideDescriptions: {
+      claude: "Describes footage and plans cuts",
+      codex: "Describes footage, plans cuts and generates pictures",
+      antigravity: "Describes footage, plans cuts and generates pictures",
     },
     roles: {
       scriptAndEdit: "Script & edit",
@@ -82,10 +109,18 @@ export const en: Messages = {
     macosVoice: "macOS voices",
     musicFile: "Audio file",
     checking: "Checking…",
-    noneInstalledTitle: "No AI tool installed",
+    noneInstalledTitle: "No AI tool found on this Mac",
     noneInstalledDescription:
-      "Install Claude Code, Codex, or Antigravity so MagpieCut can describe footage and plan cuts.",
-    oneToolNote: (toolName) => `${toolName} is the only installed tool and handles every AI step.`,
+      "Install and sign in to one of these tools so MagpieCut can describe footage and plan cuts.",
+    guideFooterNote: "Switch back to MagpieCut after installing. It checks again by itself.",
+    installGuide: "Install guide",
+    oneToolReadyTitle: (toolName) => `${toolName} is ready`,
+    oneToolReadyWithPictures: "Handles footage descriptions, cuts and generated pictures.",
+    oneToolReadyNoPictures:
+      "Handles footage descriptions and cuts. Install Codex or Antigravity to generate pictures too.",
+    needsAttentionTitle: "AI tool needs attention",
+    needsAttentionDescription:
+      "An installed AI tool can't run right now. Open Settings to see what's wrong.",
   },
   settings: {
     title: "Settings",
@@ -95,9 +130,64 @@ export const en: Messages = {
     languagePl: "Polski",
     toolsHeading: "AI tools",
     describeRole: "Describe footage",
-    planRole: "Plan & revise cuts",
+    planRole: "Plan and revise cuts",
     picturesRole: "Generate pictures",
-    noToolsInstalled: "No supported AI command-line tools were found on this Mac.",
+    speechRole: "Voice-over",
+    automaticOption: "Automatic",
+    offOption: "Off",
+    chosenAutomatic: (toolName) => `Using ${toolName}`,
+    chosenOff: "Off",
+    chosenUnavailable: "Not available",
+    optionDisabledReason: {
+      missing: "not installed",
+      incompatible: "update needed",
+      signedOut: "signed out",
+      limitReached: "limit reached",
+      perUse: "billed per use",
+      checkAccount: "check account",
+      noVoices: "no voices",
+      failed: "failed",
+    },
+    jobProblems: {
+      missingAll: (role) =>
+        role === "pictures"
+          ? "No picture tool installed. Install Codex or Antigravity, or turn pictures off."
+          : role === "speech"
+            ? "macOS voice helper is not available on this Mac."
+            : "No AI tool installed. Install Claude Code, Codex or Antigravity.",
+      missingChoice: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} is not installed. Install it or choose another tool.`
+          : `${toolName} is not installed. Install it to use this job.`,
+      incompatible: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} needs an update. Update it or choose another tool.`
+          : `${toolName} needs an update to work with MagpieCut.`,
+      signedOut: (toolName, command, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} is signed out. Sign in with "${command}" or choose another tool.`
+          : `${toolName} is signed out. Sign in with "${command}", then return to MagpieCut.`,
+      limitReached: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} reached its limit. Wait for a reset or choose another tool.`
+          : `${toolName} reached its limit. Wait for it to reset.`,
+      perUse: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} is billed per use, so Automatic skips it. Sign in with a subscription or choose another tool.`
+          : `${toolName} is billed per use, so Automatic won't pick it. Sign in with a subscription.`,
+      checkAccount: (toolName, command, hasAlternative) =>
+        hasAlternative
+          ? `Could not verify ${toolName}'s account. Check "${command}" or choose another tool.`
+          : `Could not verify ${toolName}'s account. Check "${command}" and return to MagpieCut.`,
+      noVoices:
+        "No macOS voices are installed. Download a voice in System Settings → Accessibility → Spoken Content.",
+      failed: (toolName, hasAlternative) =>
+        hasAlternative
+          ? `${toolName} failed last time. Try again or choose another tool.`
+          : `${toolName} failed last time. Try again when ready.`,
+    },
+    installGuideAction: "Install guide",
+    voiceGuideAction: "Voice guide",
   },
   closeUnsaved: {
     title: "Close without saving?",

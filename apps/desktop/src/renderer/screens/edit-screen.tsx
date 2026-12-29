@@ -41,6 +41,7 @@ import type {
   TimelineTrack,
 } from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { SoundLevels, VoiceOption } from "../hooks/use-edit-session.ts";
 import { createLiveValue, useLiveValue } from "../hooks/live-value.ts";
 import type { LiveValue } from "../hooks/live-value.ts";
@@ -92,6 +93,7 @@ export interface EditScreenProps {
   ) => void;
   readonly onPickMusic: () => void;
   readonly onBackToFootage: () => void;
+  readonly updateNotice?: ReactNode;
   readonly t: Messages;
 }
 
@@ -155,6 +157,7 @@ export function EditScreen({
   onRecordVoiceOver,
   onPickMusic,
   onBackToFootage,
+  updateNotice,
   t,
 }: EditScreenProps) {
   const [leftTab, setLeftTab] = useState<LeftTab>("script");
@@ -663,6 +666,8 @@ export function EditScreen({
               </div>
             )}
           </ScrollArea>
+
+          {updateNotice ? <div className="mt-3 shrink-0">{updateNotice}</div> : null}
         </aside>
 
         {/* Center preview stage */}

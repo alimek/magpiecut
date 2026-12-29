@@ -1,7 +1,14 @@
-import type { Tool, ToolRole, Tools } from "@magpiecut/core";
-import { Banner, Button, Dialog, LogoMark, SegmentedControl } from "@magpiecut/ui";
-import type { SegmentedOption } from "@magpiecut/ui";
+import type { ToolChoice, ToolId, ToolOption, ToolRole, Tools } from "@magpiecut/core";
+import { Button, Dialog, LogoMark, SegmentedControl, ToolJobRow } from "@magpiecut/ui";
+import type { SelectOption, ToolJobStatus } from "@magpiecut/ui";
 import type { Language, Messages } from "../i18n/index.ts";
+import {
+  SETTINGS_JOB_ROLES,
+  buildToolJobRowModel,
+  isToolOptionSelectable,
+  parseToolChoiceValue,
+} from "../rules/tool-rules.ts";
+import type { SettingsJobRole, ToolJobProblem } from "../rules/tool-rules.ts";
 
 export interface SettingsDialogProps {
   readonly open: boolean;
@@ -11,8 +18,121 @@ export interface SettingsDialogProps {
   readonly tools: Tools;
   readonly toolsLoaded: boolean;
   readonly appVersion: string;
-  readonly onChooseTool: (role: ToolRole, toolId: Tool) => void;
+  readonly onChooseTool: (role: ToolRole, choice: ToolChoice) => void;
+  readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly t: Messages;
+}
+
+function roleLabel(role: SettingsJobRole, t: Messages): string {
+  switch (role) {
+    case "describe":
+      return t.settings.describeRole;
+    case "plan":
+      return t.settings.planRole;
+    case "pictures":
+      return t.settings.picturesRole;
+    case "speech":
+      return t.settings.speechRole;
+  }
+}
+
+function disabledOptionReason(option: ToolOption, t: Messages): string {
+  if (option.cost._tag === "PerUse") {
+    return t.settings.optionDisabledReason.perUse;
+  }
+  switch (option.blocked) {
+    case "missing":
+      return t.settings.optionDisabledReason.missing;
+    case "incompatible":
+      return t.settings.optionDisabledReason.incompatible;
+    case "signedOut":
+      return t.settings.optionDisabledReason.signedOut;
+    case "limitReached":
+      return t.settings.optionDisabledReason.limitReached;
+    case "noVoices":
+      return t.settings.optionDisabledReason.noVoices;
+    case "failed":
+      return t.settings.optionDisabledReason.failed;
+    case "checkAccount":
+    case "unverified":
+    case null:
+      return t.settings.optionDisabledReason.checkAccount;
+  }
+}
+
+function buildStatus(
+  role: SettingsJobRole,
+  problem: ToolJobProblem | null,
+  onOpenToolGuide: (toolId: ToolId) => void,
+  t: Messages,
+): ToolJobStatus | null {
+  if (!problem) {
+    return null;
+  }
+  const name = problem.tool?.name ?? "";
+  const command = problem.tool?.command ?? "";
+  const guideId = problem.guideToolId;
+  const action =
+    guideId !== undefined
+      ? {
+          actionLabel:
+            guideId === "macos" ? t.settings.voiceGuideAction : t.settings.installGuideAction,
+          onAction: () => onOpenToolGuide(guideId),
+          externalAction: true,
+        }
+      : {};
+
+  switch (problem.kind) {
+    case "missingAll":
+      return {
+        tone: role === "pictures" ? "neutral" : "warning",
+        message: t.settings.jobProblems.missingAll(role),
+        ...action,
+      };
+    case "missingChoice":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.missingChoice(name, problem.hasReadyAlternative),
+        ...action,
+      };
+    case "incompatible":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.incompatible(name, problem.hasReadyAlternative),
+        ...action,
+      };
+    case "signedOut":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.signedOut(name, command, problem.hasReadyAlternative),
+      };
+    case "limitReached":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.limitReached(name, problem.hasReadyAlternative),
+      };
+    case "perUse":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.perUse(name, problem.hasReadyAlternative),
+      };
+    case "checkAccount":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.checkAccount(name, command, problem.hasReadyAlternative),
+      };
+    case "noVoices":
+      return {
+        tone: "warning",
+        message: t.settings.jobProblems.noVoices,
+        ...action,
+      };
+    case "failed":
+      return {
+        tone: "danger",
+        message: t.settings.jobProblems.failed(name, problem.hasReadyAlternative),
+      };
+  }
 }
 
 export function SettingsDialog({
@@ -24,25 +144,10 @@ export function SettingsDialog({
   toolsLoaded,
   appVersion,
   onChooseTool,
+  onOpenToolGuide,
   t,
 }: SettingsDialogProps) {
-  const describeOptions: ReadonlyArray<SegmentedOption> = tools.installed
-    .filter((item) => item.canLookAtPictures)
-    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
-
-  const planOptions: ReadonlyArray<SegmentedOption> = tools.installed
-    .filter((item) => item.canAnswerAsJson)
-    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
-
-  const pictureOptions: ReadonlyArray<SegmentedOption> = tools.installed
-    .filter((item) => item.canMakePictures)
-    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
-
-  const handleRole = (role: ToolRole, value: string) => {
-    if (value === "claude" || value === "codex" || value === "antigravity") {
-      onChooseTool(role, value);
-    }
-  };
+  const jobsByRole = new Map((tools.jobs ?? []).map((job) => [job.role, job]));
 
   return (
     <Dialog
@@ -84,54 +189,72 @@ export function SettingsDialog({
         />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-card p-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-card p-3">
         <h3 className="m-0 text-sm font-medium text-secondary">{t.settings.toolsHeading}</h3>
 
         {!toolsLoaded ? (
-          <p className="m-0 text-sm text-secondary">{t.tools.checking}</p>
-        ) : tools.installed.length === 0 ? (
-          <Banner
-            tone="warning"
-            title={t.tools.noneInstalledTitle}
-            description={t.settings.noToolsInstalled}
-          />
+          <p className="m-0 py-2 text-sm text-secondary">{t.tools.checking}</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            {describeOptions.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-md text-ink">{t.settings.describeRole}</span>
-                <SegmentedControl
-                  ariaLabel={t.settings.describeRole}
-                  value={tools.describe?.tool ?? ""}
-                  onValueChange={(value) => handleRole("describe", value)}
-                  options={describeOptions}
-                />
-              </div>
-            ) : null}
+          <div className="divide-y divide-border-subtle">
+            {SETTINGS_JOB_ROLES.map((role) => {
+              const job = jobsByRole.get(role) ?? {
+                role,
+                preference: "automatic" as const,
+                selected: null,
+                options: [],
+                lastFailure: null,
+              };
+              const model = buildToolJobRowModel(role, job);
+              const label = roleLabel(role, t);
 
-            {planOptions.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-md text-ink">{t.settings.planRole}</span>
-                <SegmentedControl
-                  ariaLabel={t.settings.planRole}
-                  value={tools.plan?.tool ?? ""}
-                  onValueChange={(value) => handleRole("plan", value)}
-                  options={planOptions}
-                />
-              </div>
-            ) : null}
+              const selectOptions: ReadonlyArray<SelectOption> = [
+                { value: "automatic", label: t.settings.automaticOption },
+                ...model.verifiedOptions.map((option) => {
+                  const selectable = isToolOptionSelectable(option);
+                  return {
+                    value: option.id,
+                    label: selectable
+                      ? option.name
+                      : `${option.name} (${disabledOptionReason(option, t)})`,
+                    disabled: !selectable,
+                  };
+                }),
+                { value: "off", label: t.settings.offOption },
+              ];
 
-            {pictureOptions.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-md text-ink">{t.settings.picturesRole}</span>
-                <SegmentedControl
-                  ariaLabel={t.settings.picturesRole}
-                  value={tools.pictures ?? ""}
-                  onValueChange={(value) => handleRole("pictures", value)}
-                  options={pictureOptions}
+              const chosenLabel = model.isOff
+                ? t.settings.chosenOff
+                : model.selectedOption
+                  ? model.selectValue === "automatic"
+                    ? t.settings.chosenAutomatic(model.selectedOption.name)
+                    : model.selectedOption.name
+                  : t.settings.chosenUnavailable;
+
+              const chosenTone = model.isOff
+                ? "muted"
+                : model.selectedOption
+                  ? "default"
+                  : "warning";
+
+              return (
+                <ToolJobRow
+                  key={role}
+                  jobLabel={label}
+                  chosenLabel={chosenLabel}
+                  chosenTone={chosenTone}
+                  selectLabel={label}
+                  options={selectOptions}
+                  value={model.selectValue}
+                  onValueChange={(value) => {
+                    const choice = parseToolChoiceValue(value, model.verifiedOptions);
+                    if (choice !== undefined) {
+                      onChooseTool(role, choice);
+                    }
+                  }}
+                  status={buildStatus(role, model.problem, onOpenToolGuide, t)}
                 />
-              </div>
-            ) : null}
+              );
+            })}
           </div>
         )}
       </div>
