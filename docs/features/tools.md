@@ -19,7 +19,7 @@ Settings lists one row each for describing footage, planning and revising cuts, 
 
 When describing stops because of a limit, sign-out or another tool error, the Footage screen keeps completed descriptions and shows a paused banner with **Choose what's next**, opening a dialog of verified tools, who pays and why any tool can't be used.
 
-The top bar shows the running job, its progress or elapsed time and Cancel on every screen. Progress goes directly to the controls that display it.
+The top bar shows the running job, its progress or elapsed time and Cancel on every screen. A correction shows them in the conversation instead while its version is open. Progress goes directly to the controls that display it.
 
 If the account signs out or reaches a limit during a correction, the request stays in the editor. When a picture fails, the desktop keeps the remaining picture requests for that version for this session. Retrying them leaves the existing cut playable and creates a version only if a picture was added.
 

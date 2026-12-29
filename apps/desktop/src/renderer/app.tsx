@@ -516,8 +516,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const canOpenExport = Boolean(proj.activeProject && edit.activeCut);
 
   // Switching films or replacing the focused control (Send, Cancel, a retry) removes it.
+  const lastFocused = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) {
+    const last = lastFocused.current;
+    if (document.activeElement === document.body && last && !last.isConnected) {
+      lastFocused.current = null;
       document
         .querySelector<HTMLElement>('nav [role="tab"][aria-selected="true"]')
         ?.focus({ preventScroll: true });
@@ -545,12 +548,16 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         canRedo: canRedo && !modal,
       });
     };
+    const afterFocus = () => {
+      lastFocused.current = document.activeElement;
+      sync();
+    };
     const afterBlur = () => queueMicrotask(sync);
     sync();
-    document.addEventListener("focusin", sync);
+    document.addEventListener("focusin", afterFocus);
     document.addEventListener("focusout", afterBlur);
     return () => {
-      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusin", afterFocus);
       document.removeEventListener("focusout", afterBlur);
     };
   }, [api, language, canOpenExport, canUndo, canRedo]);
@@ -974,6 +981,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   );
 
   const correction = activeCut ? jobs.corrections.get(activeCut.id) : undefined;
+  // The conversation already shows this job, with its own Cancel.
+  const correctionShown = activeTab === "edit" && !!correction && !correction.error;
   // Editing a paused request must not silently change its destination after a settings refresh.
   const correctionTool = correction?.pause?.tool ?? tools.plan?.tool ?? null;
   const recovery = (cut: Cut, projectId: ProjectId) => {
@@ -1078,7 +1087,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       </span>
       <TopBar
         status={
-          jobs.activeJob && (
+          jobs.activeJob &&
+          !correctionShown && (
             <LiveJobStatus
               job={jobs.activeJob}
               progress={jobs.progress}
