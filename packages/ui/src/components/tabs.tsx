@@ -13,7 +13,7 @@ export interface TabsProps {
   readonly items: ReadonlyArray<TabItem>;
   readonly value?: string;
   readonly defaultValue?: string;
-  readonly onValueChange?: (value: string) => void;
+  readonly onValueChange?: (value: string, reason?: string) => void;
   readonly ariaLabel: string;
   readonly variant?: "pill" | "underline";
   readonly className?: string;
@@ -47,9 +47,9 @@ export function Tabs({
       {...(defaultValue !== undefined ? { defaultValue } : null)}
       {...(onValueChange !== undefined
         ? {
-            onValueChange: (next) => {
+            onValueChange: (next, details) => {
               if (next !== null) {
-                onValueChange(next);
+                onValueChange(next, details.reason);
               }
             },
           }

@@ -69,7 +69,9 @@ export function SidebarRow({
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-md font-medium text-ink">{title}</span>
+          <span title={title} className="truncate text-md font-medium text-ink">
+            {title}
+          </span>
           {meta ? (
             <span
               className={cx(

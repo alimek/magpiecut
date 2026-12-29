@@ -25,6 +25,7 @@ export interface DialogProps {
   readonly size?: "sm" | "md" | "lg" | "xl";
   /** False when what closes the dialog moves focus itself. Otherwise it goes back where it was. */
   readonly returnsFocus?: boolean;
+  readonly layout?: "padded" | "edgeToEdge";
   readonly className?: string;
 }
 
@@ -48,8 +49,11 @@ export function Dialog({
   closeLabel = "Close dialog",
   size = "md",
   returnsFocus = true,
+  layout = "padded",
   className,
 }: DialogProps) {
+  const edgeToEdge = layout === "edgeToEdge";
+
   return (
     <SdkDialog
       {...(open !== undefined ? { open } : null)}
@@ -61,12 +65,18 @@ export function Dialog({
       <DialogContent
         finalFocus={returnsFocus ? "trigger" : "none"}
         className={cx(
-          "fixed inset-6 z-50 m-auto flex h-fit max-h-dialog-max flex-col gap-4 overflow-auto rounded-xl border border-border bg-panel p-6 text-ink shadow-lg",
+          "fixed inset-6 z-50 m-auto flex max-h-dialog-max flex-col rounded-xl border border-border bg-panel text-ink shadow-lg",
+          edgeToEdge ? "h-dialog-max gap-0 overflow-hidden p-0" : "h-fit gap-4 overflow-auto p-6",
           DIALOG_SIZES[size],
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div
+          className={cx(
+            "flex shrink-0 justify-between gap-3",
+            edgeToEdge ? "items-center border-b border-border-subtle px-6 py-4" : "items-start",
+          )}
+        >
           <div className="min-w-0 flex-1">
             <DialogTitle className="m-0 text-lg font-semibold text-ink">{title}</DialogTitle>
             {description ? (
@@ -83,9 +93,27 @@ export function Dialog({
             <CloseIcon size={15} />
           </DialogClose>
         </div>
-        {children ? <div className="flex min-h-0 flex-1 flex-col gap-3">{children}</div> : null}
+        {children ? (
+          <div
+            className={cx(
+              "flex min-h-0 flex-1 flex-col",
+              edgeToEdge ? "gap-0 overflow-hidden" : "gap-3",
+            )}
+          >
+            {children}
+          </div>
+        ) : null}
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">{footer}</div>
+          <div
+            className={cx(
+              "flex shrink-0 flex-wrap items-center gap-2",
+              edgeToEdge
+                ? "justify-between border-t border-border-subtle px-6 py-3.5"
+                : "justify-end pt-2",
+            )}
+          >
+            {footer}
+          </div>
         ) : null}
       </DialogContent>
     </SdkDialog>

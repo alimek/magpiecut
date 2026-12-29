@@ -100,7 +100,7 @@ export const publicProject = (project: Project) => ({
   cuts: project.cuts.map(publicCut),
 });
 export const usedIds = (cut: Cut) => [...new Set(cut.video.map((clip) => clip.assetId))];
-const references = (project: Project) => [
+export const projectReferences = (project: Project) => [
   ...new Set([...project.assetIds, ...project.cuts.flatMap(usedIds)]),
 ];
 
@@ -192,7 +192,7 @@ export function storage(root: string) {
           (source.asset.source._tag !== "Disk" ||
             source.asset.id !== "disk:" + source.asset.source.path),
       ) ||
-      references(file.project).some((id) => !known.has(id))
+      projectReferences(file.project).some((id) => !known.has(id))
     ) {
       return yield* Effect.fail("DamagedFile" as const);
     }
@@ -228,7 +228,7 @@ export function storage(root: string) {
     return { projects, damagedCount, newerCount };
   });
   const write = Effect.fnUntraced(function* (project: Project) {
-    const refs = yield* Effect.forEach(references(project), original);
+    const refs = yield* Effect.forEach(projectReferences(project), original);
     yield* save(
       directory(project.id),
       "project.json",

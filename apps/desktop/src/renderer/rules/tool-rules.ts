@@ -216,3 +216,139 @@ export function parseToolChoiceValue(
   );
   return match?.id;
 }
+
+export type JobBlockReasonKind =
+  | "turnedOff"
+  | "roleUnsupported"
+  | "missingAll"
+  | "missingChoice"
+  | "incompatible"
+  | "signedOut"
+  | "limitReached"
+  | "perUse"
+  | "checkAccount"
+  | "failed";
+
+export interface JobBlockReason {
+  readonly kind: JobBlockReasonKind;
+  readonly toolName?: string;
+  readonly guideToolId?: ToolId;
+  readonly action: "settings" | "guide";
+}
+
+/**
+ * Explains why Describe or Build film cannot run right now and points to the direct fix.
+ * Returns null while tools are still loading or when the job has a ready tool.
+ */
+export function getJobBlockReason(
+  role: "describe" | "plan",
+  tools: Tools,
+  toolsLoaded: boolean,
+): JobBlockReason | null {
+  if (!toolsLoaded || tools[role] !== null) {
+    return null;
+  }
+
+  const job = tools.jobs?.find((entry) => entry.role === role);
+  if (job) {
+    if (job.preference === null) {
+      return { kind: "turnedOff", action: "settings" };
+    }
+    const model = buildToolJobRowModel(role, job);
+    const problem = model.problem;
+    if (!problem) {
+      return { kind: "checkAccount", action: "settings" };
+    }
+    if (problem.kind === "missingAll" && tools.installed.length > 0) {
+      return {
+        kind: "roleUnsupported",
+        action: "settings",
+        ...(problem.guideToolId && { guideToolId: problem.guideToolId }),
+      };
+    }
+    const kind: JobBlockReasonKind = problem.kind === "noVoices" ? "failed" : problem.kind;
+    return {
+      kind,
+      ...(problem.tool && { toolName: problem.tool.name }),
+      ...(problem.guideToolId && { guideToolId: problem.guideToolId }),
+      action: problem.guideToolId && tools.installed.length === 0 ? "guide" : "settings",
+    };
+  }
+
+  if (tools.installed.length === 0) {
+    return { kind: "missingAll", action: "guide", guideToolId: "claude" };
+  }
+  const hasCapable = tools.installed.some((item) =>
+    role === "describe" ? item.canLookAtPictures : item.canAnswerAsJson,
+  );
+  return {
+    kind: hasCapable ? "checkAccount" : "roleUnsupported",
+    action: "settings",
+  };
+}
+
+export type PausedOptionReason = ToolBlock | "perUse" | null;
+
+interface PausedToolChoice {
+  readonly option: ToolOption;
+  readonly isFailedTool: boolean;
+  readonly selectable: boolean;
+  readonly reason: PausedOptionReason;
+  readonly guideToolId?: ToolId;
+}
+
+export interface PausedJobModel {
+  readonly failedToolId: ToolId;
+  readonly failedToolName: string;
+  readonly failureReason: ToolBlock;
+  readonly options: ReadonlyArray<PausedToolChoice>;
+  readonly defaultSelection: ToolId | null;
+}
+
+/**
+ * Builds the paused-job dialog model from `Tools.jobs` for a role that stopped with a failure.
+ * Never includes unverified tools and never switches companies automatically.
+ */
+export function buildPausedJobModel(
+  role: "describe" | "plan",
+  tools: Tools,
+): PausedJobModel | null {
+  const job = tools.jobs?.find((entry) => entry.role === role);
+  if (!job?.lastFailure) {
+    return null;
+  }
+
+  const { tool: failedToolId, reason: failureReason } = job.lastFailure;
+  const verifiedOptions = job.options.filter((option) => option.verified);
+  const failedOption = verifiedOptions.find((option) => option.id === failedToolId);
+
+  const options: ReadonlyArray<PausedToolChoice> = verifiedOptions.map((option) => {
+    const isFailedTool = option.id === failedToolId;
+    const selectable = isToolOptionSelectable(option);
+    const reason: PausedOptionReason =
+      option.cost._tag === "PerUse"
+        ? "perUse"
+        : (option.blocked ?? (isFailedTool ? failureReason : null));
+    const guideToolId = reason === "missing" || reason === "incompatible" ? option.id : undefined;
+
+    return {
+      option,
+      isFailedTool,
+      selectable,
+      reason,
+      ...(guideToolId && { guideToolId }),
+    };
+  });
+
+  const readyAlternative = options.find((item) => item.selectable && !item.isFailedTool);
+  const retryableFailed = options.find((item) => item.selectable && item.isFailedTool);
+  const defaultSelection = readyAlternative?.option.id ?? retryableFailed?.option.id ?? null;
+
+  return {
+    failedToolId,
+    failedToolName: failedOption?.name ?? failedToolId,
+    failureReason,
+    options,
+    defaultSelection,
+  };
+}

@@ -280,6 +280,7 @@ export const desktopMethods = {
   getTools: method([], Tools),
   photosAccess: method([], PhotosAccess),
   requestPhotosAccess: method([], PhotosAccess),
+  openPhotosSettings: method([], S.Void),
   listAlbums: method([], S.Array(Album)),
   listAssets: method([AlbumId], S.Array(FootageItem)),
   getAssets: method([ids], S.Array(FootageItem)),

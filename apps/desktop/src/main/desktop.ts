@@ -384,6 +384,12 @@ export async function desktop(
       }).pipe(Semaphore.withPermit(lock)),
     photosAccess: () => library.photosAccess,
     requestPhotosAccess: () => library.requestPhotosAccess,
+    openPhotosSettings: () =>
+      io(() =>
+        shell.openExternal(
+          "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos",
+        ),
+      ),
     listAlbums: () =>
       library.listAlbums.pipe(
         Effect.map((albums) =>

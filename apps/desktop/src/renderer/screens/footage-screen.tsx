@@ -1,5 +1,12 @@
 import { descriptionCounts, needsDescription, thumbnailUrl } from "@magpiecut/core";
-import type { AssetDescription, AssetId, FootageItem, DescriptionQuality } from "@magpiecut/core";
+import type {
+  AssetDescription,
+  AssetId,
+  DescriptionQuality,
+  FootageItem,
+  ToolId,
+  Tools,
+} from "@magpiecut/core";
 import {
   Banner,
   Button,
@@ -13,19 +20,27 @@ import {
   SearchIcon,
   TextField,
   ThumbnailImage,
+  TrashIcon,
 } from "@magpiecut/ui";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, RefObject } from "react";
+import { PausedDescribeDialog } from "../components/paused-describe-dialog.tsx";
 import { useLiveValue } from "../hooks/live-value.ts";
 import type { LiveValue } from "../hooks/live-value.ts";
 import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
 import type { JobProgress } from "../hooks/use-jobs.ts";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs, formatElapsedSeconds } from "../rules/edit-rules.ts";
+import { nextSelectionAfterRemove, resolveInspectorSelection } from "../rules/footage-rules.ts";
+import { buildPausedJobModel, getJobBlockReason } from "../rules/tool-rules.ts";
 
 export interface FootageScreenProps {
   readonly assets: ReadonlyArray<FootageItem>;
   readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
+  readonly usedInCutsByAsset: ReadonlyMap<AssetId, ReadonlyArray<number>>;
+  readonly tools: Tools;
+  readonly toolsLoaded: boolean;
   readonly describing: boolean;
   readonly planning: boolean;
   readonly planningStartedAt?: number | null;
@@ -33,11 +48,17 @@ export interface FootageScreenProps {
   readonly busyReason?: string | null;
   readonly canDescribe: boolean;
   readonly canPlan: boolean;
+  readonly mainRef?: RefObject<HTMLElement | null>;
   readonly onCancelJob: () => void;
   readonly onDescribeRemaining: () => void;
+  readonly onContinueDescribeWithTool: (toolId: ToolId) => Promise<boolean>;
+  readonly onRetryDescribeWithTool: () => void;
+  readonly onRemoveAsset: (assetId: AssetId) => void;
   readonly onAssetContextMenu: (asset: FootageItem, isDescribed: boolean) => void;
   readonly onAddFootage: () => void;
   readonly onBuildFilm: () => void;
+  readonly onOpenSettings: () => void;
+  readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly t: Messages;
 }
 
@@ -72,6 +93,9 @@ function JobProgressBar({
 export function FootageScreen({
   assets,
   descriptions,
+  usedInCutsByAsset,
+  tools,
+  toolsLoaded,
   quality,
   describing,
   planning,
@@ -80,16 +104,25 @@ export function FootageScreen({
   busyReason = null,
   canDescribe,
   canPlan,
+  mainRef,
   onCancelJob,
   onDescribeRemaining,
+  onContinueDescribeWithTool,
+  onRetryDescribeWithTool,
+  onRemoveAsset,
   onAssetContextMenu,
   onAddFootage,
   onBuildFilm,
+  onOpenSettings,
+  onOpenToolGuide,
   t,
 }: FootageScreenProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FootageFilter>("all");
   const [selectedId, setSelectedId] = useState<AssetId | null>(() => assets[0]?.id ?? null);
+  const [pausedDialogOpen, setPausedDialogOpen] = useState(false);
+  const pendingFocusIdRef = useRef<AssetId | null>(null);
+  const itemRefs = useRef<Map<AssetId, HTMLButtonElement>>(new Map());
   const planningElapsed = useElapsedSeconds(planning ? planningStartedAt : null);
 
   const {
@@ -106,6 +139,20 @@ export function FootageScreen({
     [assets, descriptions, quality],
   );
   const describedCount = renew + reuse;
+
+  const pausedModel = useMemo(
+    () => (!describing && remainingCount > 0 ? buildPausedJobModel("describe", tools) : null),
+    [describing, remainingCount, tools],
+  );
+
+  const describeBlock = useMemo(
+    () => getJobBlockReason("describe", tools, toolsLoaded),
+    [tools, toolsLoaded],
+  );
+  const planBlock = useMemo(
+    () => getJobBlockReason("plan", tools, toolsLoaded),
+    [tools, toolsLoaded],
+  );
 
   const counts = useMemo(() => {
     let videos = 0;
@@ -148,22 +195,119 @@ export function FootageScreen({
     });
   }, [assets, descriptions, filter, search]);
 
-  const effectiveSelectedId =
-    selectedId && assets.some((item) => item.id === selectedId)
-      ? selectedId
-      : (filteredAssets[0]?.id ?? assets[0]?.id ?? null);
-
-  const selectedAsset = assets.find((item) => item.id === effectiveSelectedId) ?? null;
+  const filteredIds = useMemo(() => filteredAssets.map((item) => item.id), [filteredAssets]);
+  const effectiveSelectedId = resolveInspectorSelection(filteredIds, selectedId);
+  const selectedAsset = filteredAssets.find((item) => item.id === effectiveSelectedId) ?? null;
   const selectedDesc = selectedAsset ? descriptions.get(selectedAsset.id) : undefined;
+  const selectedUsedVersions = selectedAsset ? (usedInCutsByAsset.get(selectedAsset.id) ?? []) : [];
+
+  useEffect(() => {
+    const pendingFocusId = pendingFocusIdRef.current;
+    if (!pendingFocusId) {
+      return;
+    }
+    const target = itemRefs.current.get(pendingFocusId);
+    if (target) {
+      target.focus();
+      pendingFocusIdRef.current = null;
+    } else if (!filteredIds.includes(pendingFocusId)) {
+      mainRef?.current?.focus();
+      pendingFocusIdRef.current = null;
+    }
+  }, [filteredIds, mainRef]);
+
+  const handleRemove = useCallback(
+    (assetId: AssetId, moveFocus: boolean) => {
+      const nextId = nextSelectionAfterRemove(filteredIds, assetId);
+      setSelectedId(nextId);
+      if (moveFocus) {
+        if (nextId) {
+          pendingFocusIdRef.current = nextId;
+        } else {
+          pendingFocusIdRef.current = null;
+          requestAnimationFrame(() => mainRef?.current?.focus());
+        }
+      }
+      onRemoveAsset(assetId);
+    },
+    [filteredIds, mainRef, onRemoveAsset],
+  );
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Delete" && event.key !== "Backspace") {
+      return;
+    }
+    const { target } = event;
+    const focused = filteredIds.find((id) => itemRefs.current.get(id) === target);
+    if (focused) {
+      event.preventDefault();
+      handleRemove(focused, true);
+    }
+  };
+
+  const renderDescribeFixAction = () => {
+    if (busyReason) {
+      return null;
+    }
+    const describeGuideId =
+      describeBlock?.action === "guide" ? describeBlock.guideToolId : undefined;
+    if (describeGuideId) {
+      return (
+        <Button size="sm" variant="secondary" onClick={() => onOpenToolGuide(describeGuideId)}>
+          {t.tools.installGuide}
+        </Button>
+      );
+    }
+    if (describeBlock) {
+      return (
+        <Button size="sm" variant="secondary" onClick={onOpenSettings}>
+          {t.common.openSettings}
+        </Button>
+      );
+    }
+    return null;
+  };
+
+  const buildFooterState = (() => {
+    if (busyReason && !planning) {
+      return {
+        reason: busyReason,
+        actionLabel: t.common.cancel,
+        onAction: onCancelJob,
+      };
+    }
+    // The banner and the toolbar above already have the button for these two.
+    if (assets.length === 0) {
+      return { reason: t.footage.buildNeedsFootage };
+    }
+    if (describedCount === 0) {
+      return { reason: t.footage.buildNeedsDescriptions };
+    }
+    if (!canPlan && planBlock) {
+      const guideId = planBlock.action === "guide" ? planBlock.guideToolId : undefined;
+      return {
+        reason: t.tools.blockReasons[planBlock.kind]("plan", planBlock.toolName),
+        actionLabel: guideId ? t.tools.installGuide : t.common.openSettings,
+        onAction: guideId ? () => onOpenToolGuide(guideId) : onOpenSettings,
+      };
+    }
+    return null;
+  })();
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
+    <div className="flex min-h-0 flex-1 overflow-hidden" onKeyDown={handleKeyDown}>
       {/* Main footage browser */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden bg-canvas p-5">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        aria-label={t.app.nav.footage}
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden bg-canvas p-5 outline-none"
+      >
+        {/* Single-row toolbar: identical control height, no wrapping at 1100x720 in Polish */}
+        <div className="flex flex-nowrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <TextField
+              size="sm"
               type="search"
               value={search}
               onValueChange={setSearch}
@@ -171,9 +315,11 @@ export function FootageScreen({
               ariaLabel={t.footage.searchAriaLabel}
               leadingIcon={<SearchIcon size={14} />}
               clearable
-              className="w-56"
+              className="max-w-56 min-w-28 flex-1"
             />
             <FilterChips
+              size="sm"
+              wrap={false}
               ariaLabel={t.app.nav.footage}
               value={[filter]}
               onValueChange={(next) => {
@@ -195,13 +341,14 @@ export function FootageScreen({
                 { value: "photo", label: t.footage.filters.photos, count: counts.photos },
                 { value: "skipped", label: t.footage.filters.skipped, count: counts.skipped },
               ]}
+              className="shrink-0"
             />
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
             {describing ? (
-              <div className="flex items-center gap-2">
-                <div className="w-40">
+              <>
+                <div className="w-28 xl:w-36">
                   <JobProgressBar
                     progress={progress}
                     label={({ done, total }) => t.footage.describingProgress(done, total)}
@@ -210,9 +357,9 @@ export function FootageScreen({
                 <Button size="sm" variant="ghost" onClick={onCancelJob}>
                   {t.common.cancel}
                 </Button>
-              </div>
+              </>
             ) : (
-              <div className="w-36">
+              <div className="w-24 xl:w-36">
                 <Progress
                   value={describedCount}
                   max={Math.max(1, assets.length)}
@@ -223,40 +370,59 @@ export function FootageScreen({
               </div>
             )}
 
-            {remainingCount > 0 && !describing ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!canDescribe || Boolean(busyReason)}
-                {...(busyReason ? { title: busyReason } : null)}
-                onClick={onDescribeRemaining}
-              >
-                {t.footage.describeRemaining(remainingCount, renew)}
-              </Button>
-            ) : null}
-
             <Button size="sm" variant="secondary" onClick={onAddFootage}>
               {t.footage.addFootage}
             </Button>
           </div>
         </div>
 
-        {/* Nothing described yet banner */}
-        {assets.length > 0 && describedCount === 0 && !describing ? (
+        {/* Paused describing banner */}
+        {pausedModel ? (
+          <Banner
+            tone="warning"
+            title={t.footage.paused.bannerTitle}
+            description={t.footage.paused.bannerDescription(
+              pausedModel.failedToolName,
+              t.footage.paused.reasons[pausedModel.failureReason],
+              describedCount,
+              assets.length,
+            )}
+            action={
+              <Button size="sm" variant="primary" onClick={() => setPausedDialogOpen(true)}>
+                {t.footage.paused.chooseWhatsNext}
+              </Button>
+            }
+          />
+        ) : assets.length > 0 && remainingCount > 0 && !describing ? (
           <Banner
             tone="neutral"
-            title={t.footage.nothingDescribedTitle}
-            description={t.footage.nothingDescribedDescription}
+            title={
+              describedCount === 0
+                ? t.footage.nothingDescribedTitle
+                : t.footage.remainingBannerTitle(remainingCount)
+            }
+            description={
+              busyReason
+                ? busyReason
+                : describeBlock
+                  ? t.tools.blockReasons[describeBlock.kind]("describe", describeBlock.toolName)
+                  : describedCount === 0
+                    ? t.footage.nothingDescribedDescription
+                    : t.footage.remainingBannerDescription
+            }
             action={
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!canDescribe || Boolean(busyReason)}
-                {...(busyReason ? { title: busyReason } : null)}
-                onClick={onDescribeRemaining}
-              >
-                {t.footage.describeRemaining(remainingCount, renew)}
-              </Button>
+              <>
+                {renderDescribeFixAction()}
+                <Button
+                  size="sm"
+                  variant={describedCount === 0 ? "primary" : "secondary"}
+                  disabled={!canDescribe || Boolean(busyReason)}
+                  {...(busyReason ? { title: busyReason } : null)}
+                  onClick={onDescribeRemaining}
+                >
+                  {t.footage.describeRemaining(remainingCount, renew)}
+                </Button>
+              </>
             }
           />
         ) : null}
@@ -287,6 +453,13 @@ export function FootageScreen({
 
                 return (
                   <button
+                    ref={(node) => {
+                      if (node) {
+                        itemRefs.current.set(item.id, node);
+                      } else {
+                        itemRefs.current.delete(item.id);
+                      }
+                    }}
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(item.id)}
@@ -318,7 +491,7 @@ export function FootageScreen({
             </LazyGrid>
           )}
         </ScrollArea>
-      </div>
+      </main>
 
       {/* Right inspector */}
       <aside
@@ -401,6 +574,23 @@ export function FootageScreen({
                   </dd>
                 </div>
               </dl>
+
+              <div className="flex flex-col gap-2 border-t border-border-subtle pt-4">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={<TrashIcon size={14} />}
+                  onClick={() => handleRemove(selectedAsset.id, false)}
+                  className="-ml-3 self-start"
+                >
+                  {t.footage.removeFromFilm}
+                </Button>
+                <p className="m-0 text-xs text-muted">
+                  {selectedUsedVersions.length > 0
+                    ? t.footage.removeUsedInVersionsNote(selectedUsedVersions)
+                    : t.footage.removeOriginalsNote}
+                </p>
+              </div>
             </div>
           ) : (
             <p className="m-0 text-sm text-secondary">{t.footage.inspectorEmpty}</p>
@@ -408,34 +598,73 @@ export function FootageScreen({
         </ScrollArea>
 
         <div className="flex flex-col gap-3 border-t border-border-subtle p-5">
-          <p className="m-0 text-xs text-muted">
-            {busyReason && !planning ? busyReason : t.footage.footerNote}
-          </p>
           {planning ? (
-            <div className="flex flex-col gap-2">
-              <Progress
-                value={null}
-                label={t.footage.buildingFilm}
-                valueLabel={formatElapsedSeconds(planningElapsed)}
-                tone="accent"
-              />
-              <Button variant="secondary" onClick={onCancelJob} className="w-full">
-                {t.common.cancel}
-              </Button>
-            </div>
+            <>
+              <p className="m-0 text-xs text-muted">{t.footage.footerNote}</p>
+              <div className="flex flex-col gap-2">
+                <Progress
+                  value={null}
+                  label={t.footage.buildingFilm}
+                  valueLabel={formatElapsedSeconds(planningElapsed)}
+                  tone="accent"
+                />
+                <Button variant="secondary" onClick={onCancelJob} className="w-full">
+                  {t.common.cancel}
+                </Button>
+              </div>
+            </>
           ) : (
-            <Button
-              variant="primary"
-              disabled={!canPlan || describedCount === 0 || Boolean(busyReason)}
-              {...(busyReason ? { title: busyReason } : null)}
-              onClick={onBuildFilm}
-              className="w-full"
-            >
-              {t.footage.buildFilm}
-            </Button>
+            <>
+              <p className="m-0 text-xs text-muted">
+                {buildFooterState ? buildFooterState.reason : t.footage.footerNote}
+              </p>
+              {buildFooterState?.onAction ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={buildFooterState.onAction}
+                  className="w-full"
+                >
+                  {buildFooterState.actionLabel}
+                </Button>
+              ) : null}
+              <Button
+                variant="primary"
+                disabled={!canPlan || describedCount === 0 || Boolean(busyReason)}
+                {...(busyReason ? { title: busyReason } : null)}
+                onClick={onBuildFilm}
+                className="w-full"
+              >
+                {t.footage.buildFilm}
+              </Button>
+            </>
           )}
         </div>
       </aside>
+
+      {pausedModel ? (
+        <PausedDescribeDialog
+          open={pausedDialogOpen}
+          onOpenChange={setPausedDialogOpen}
+          model={pausedModel}
+          describedCount={describedCount}
+          remainingCount={remainingCount}
+          busy={Boolean(busyReason)}
+          onContinueWithTool={(toolId) => {
+            void onContinueDescribeWithTool(toolId).then((started) => {
+              if (started) {
+                setPausedDialogOpen(false);
+              }
+            });
+          }}
+          onRetryTool={() => {
+            setPausedDialogOpen(false);
+            onRetryDescribeWithTool();
+          }}
+          onOpenToolGuide={onOpenToolGuide}
+          t={t}
+        />
+      ) : null}
     </div>
   );
 }

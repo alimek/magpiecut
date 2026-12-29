@@ -38,7 +38,11 @@ export function LazyGrid<Item extends { readonly id: string }>({
       }
       const style = getComputedStyle(grid);
       const gap = Number.parseFloat(style.rowGap) || 0;
-      const columns = style.gridTemplateColumns.split(" ").length;
+      // Ignore transient 0px implicit columns left over when shrinking to fewer columns.
+      const tracks = style.gridTemplateColumns
+        .split(" ")
+        .filter((track) => Number.parseFloat(track) > 1);
+      const columns = Math.max(1, tracks.length);
       const rowHeight = Number.parseFloat(getComputedStyle(item).height);
       if (!(rowHeight > 0)) {
         return;
@@ -79,8 +83,12 @@ export function LazyGrid<Item extends { readonly id: string }>({
       className={cx("m-0 grid list-none content-start p-0", className)}
       style={
         rowHeight > 0
-          ? { gridAutoRows: rowHeight, height: rows * (rowHeight + gap) - gap }
-          : undefined
+          ? {
+              gridAutoColumns: 0,
+              gridAutoRows: rowHeight,
+              height: rows * (rowHeight + gap) - gap,
+            }
+          : { gridAutoColumns: 0 }
       }
       onBlur={(event) => {
         // On the way to a neighbour the focused item is still needed: it keeps that one drawn.
