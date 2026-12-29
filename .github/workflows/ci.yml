@@ -64,7 +64,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift format lint --strict --recursive native
       - id: helpers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -72,13 +71,19 @@ jobs:
           path: |
             native/*/.build/release
             native/*/.build/arm64-apple-macosx/release/magpie-*
-      - name: Build the helpers
-        if: steps.helpers.outputs.cache-hit != 'true'
+      # They build while the packages install. "Finish the helpers" waits for them.
+      - name: Start the helpers
         run: |
-          swift build --package-path native/photos-helper -c release & photos=$!
-          swift build --package-path native/audio-helper -c release & audio=$!
-          wait "$photos"
-          wait "$audio"
+          check() {
+            swift format lint --strict --recursive native || return 1
+            [[ "$CACHED" == true ]] && return 0
+            swift build --package-path native/photos-helper -c release & local photos=$!
+            swift build --package-path native/audio-helper -c release & local audio=$!
+            wait "$photos" && wait "$audio"
+          }
+          { check; echo "$?" > "$RUNNER_TEMP/helpers.exit"; } > "$RUNNER_TEMP/helpers.log" 2>&1 &
+        env:
+          CACHED: ${{ steps.helpers.outputs.cache-hit }}
       # Restoring and saving 300 MB of packages here takes longer than downloading them.
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
@@ -86,6 +91,12 @@ jobs:
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
       - run: pnpm --filter @magpiecut/desktop build
+      - name: Finish the helpers
+        timeout-minutes: 5
+        run: |
+          until [[ -s "$RUNNER_TEMP/helpers.exit" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/helpers.log"
+          exit "$(cat "$RUNNER_TEMP/helpers.exit")"
       # Compressing the DMG and the ZIP takes a minute, so only main does it.
       - name: Package
         working-directory: apps/desktop
