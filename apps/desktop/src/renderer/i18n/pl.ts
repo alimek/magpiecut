@@ -160,7 +160,10 @@ export const pl: Messages = {
     toolLine: {
       checking: "Sprawdzanie zainstalowanych narzędzi AI…",
       describe: (count, renew, quality, toolName) => {
-        const pictures = quality === "high" ? "jako większe obrazy" : "jako małe obrazy";
+        const pictures =
+          quality === "high"
+            ? "jako większe obrazy z informacjami o ujęciach"
+            : "jako małe obrazy z informacjami o ujęciach";
         const newCount = Math.max(0, count - renew);
         if (renew === 0) {
           return `${count} ${pluralPl(count, "nowy plik", "nowe pliki", "nowych plików")}, ${pictures}, do ${toolName}.`;
@@ -245,7 +248,7 @@ export const pl: Messages = {
       describe: "Połączono. Model może opisywać bibliotekę, ale nie może montować filmów.",
       edit: "Połączono. Model może montować filmy na podstawie opisów, ale nie widzi obrazów.",
       neither: "Model nie widzi obrazów ani nie obsługuje osi czasu. Wybierz inny model.",
-      local: "Nic nie opuszcza tego Maca.",
+      local: "Ten model działa na tym Macu.",
       errors: {
         https: "Dla serwera poza siecią lokalną użyj HTTPS.",
         name: "Wpisz nazwę modelu używaną przez serwer i ponów test.",

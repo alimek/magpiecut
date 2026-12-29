@@ -55,6 +55,13 @@ describe("reading a video file from disk", () => {
     );
   });
 
+  it("keeps a camera clock without a time zone separate from an instant", () => {
+    const tags = { "com.apple.quicktime.creationdate": "2026-03-02T07:15:00" };
+    expect(videoFacts({ format: { tags }, streams: [stream] })?.cameraTime).toBe(
+      "2026-03-02 07:15:00",
+    );
+  });
+
   it("reads the place, also south and west", () => {
     const tags = { "com.apple.quicktime.location.ISO6709": "-10.5000-020.2500+012.000/" };
 

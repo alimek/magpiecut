@@ -16,10 +16,12 @@ type AI = ReturnType<typeof editing>;
 const scan = (store: Store, media: MediaLibrary["Service"]) =>
   Effect.fnUntraced(function* (source: Source) {
     if (source._tag === "Photos" || source._tag === "Album") {
-      const assets = yield* source._tag === "Photos"
-        ? media.listLibrary
-        : media.listAssets(source.albumId);
-      return assets.map((asset) => ({ asset: store.forIndex(asset, null), stamp: null }));
+      const items = yield* media.scanPhotos(source._tag === "Album" ? source.albumId : undefined);
+      return items.map(({ asset, context }) => ({
+        asset: store.forIndex(asset, null),
+        stamp: null,
+        context,
+      }));
     }
     const files = yield* media.listFiles(source.path, source._tag === "Folder");
     const items: Array<Item> = [];

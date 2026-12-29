@@ -69,7 +69,7 @@ const { kind, mediaKind, quality, from, until } = LibraryQuery.fields;
 export const chatTools = {
   search_library: {
     description:
-      "Search described moments. Every word must match the start of a word, so use one or two in the language of the notes and try others when nothing fits. Empty query gives an overview. Page with offset. ISO capture dates from inclusive, until exclusive.",
+      "Search described moments by their notes, place or album and folder names. Every word must match the start of a word, so use one or two in the language of the notes and try others when nothing fits. Empty query gives an overview. Page with offset. ISO capture dates from inclusive, until exclusive.",
     input: S.Struct({
       query: S.String.check(S.isMaxLength(500)),
       kind,

@@ -319,11 +319,11 @@ export function aiConsentOptions(
   const detail = polish
     ? {
         describe:
-          "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Może dostać więcej klatek przy ponownej próbie.",
+          "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Przy ponownej próbie może dostać więcej klatek. Jeśli są dostępne, otrzyma też datę i godzinę, nazwę miejsca, nazwy albumów i folderów, podpisy i słowa kluczowe. Aby ustalić nazwę miejsca, aplikacja wyśle do Apple przybliżone położenie.",
         models:
           "Aplikacja wyśle prośbę o listę modeli i dwa krótkie testy z przykładowym obrazem i narzędziem. Usługa może naliczyć opłatę.",
         libraryChat:
-          "Narzędzie otrzyma rozmowę, nazwę, ustawienia i montaż filmu. Może przeszukać całą wybraną bibliotekę lub jedno źródło i otrzymać nazwy źródeł, daty, przybliżone miejsca, opisy, transkrypcje oraz pomniejszone zdjęcia i klatki.",
+          "Narzędzie otrzyma rozmowę, nazwę, ustawienia i montaż filmu. Może przeszukać całą wybraną bibliotekę lub jedno źródło i otrzymać nazwy źródeł, daty, nazwy miejsc lub przybliżone współrzędne, opisy, transkrypcje oraz pomniejszone zdjęcia i klatki.",
         chat: "Narzędzie otrzyma rozmowę, ustawienia i montaż filmu, opisy wraz z transkrypcją mowy i dane wybranych materiałów oraz pomniejszone zdjęcia i klatki na żądanie.",
         plan: "Narzędzie otrzyma Twoje polecenie, ustawienia filmu, opisy wraz z transkrypcją mowy, rodzaj, wymiary, długość i kolejność materiałów. Przy poprawkach dostanie też Twoje uwagi, sceny, notatki, czasy ujęć, kadrowanie, napisy, narrację i pomysł na muzykę. Może dostać poprzednią odpowiedź i listę błędów.",
         pictures:
@@ -331,11 +331,11 @@ export function aiConsentOptions(
       }
     : {
         describe:
-          "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry.",
+          "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry. When available, it also receives the date and time, place name, album and folder names, captions and keywords. The app sends approximate positions to Apple to look up place names.",
         models:
           "The server may receive a model list request and two short tests with a sample image and a tool. Charges may apply. No film data is sent.",
         libraryChat:
-          "The tool receives your conversation, film name, settings and edit. It can search the whole library or the chosen source and receive source names, dates, approximate places, descriptions, transcripts and resized photos and frames.",
+          "The tool receives your conversation, film name, settings and edit. It can search the whole library or the chosen source and receive source names, dates, place names or approximate coordinates, descriptions, transcripts and resized photos and frames.",
         chat: "The tool receives the conversation, film settings and edit, descriptions including speech transcripts, media details of selected footage, and resized photos and frames on request.",
         plan: "The tool receives your request, film settings, descriptions including speech transcripts, media types, dimensions, lengths and order. Revisions include your changes, scenes, notes, shot timings, framing, titles, narration and music ideas. Retries may include the previous answer and errors.",
         pictures:

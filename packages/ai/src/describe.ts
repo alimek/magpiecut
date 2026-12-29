@@ -43,7 +43,21 @@ type Pictures = {
 
 type InputQuality = AssetDescription["inputQuality"];
 
+/** Hints for one item. Keep source information separate from file paths and identifiers. */
+export type DescriptionContext = {
+  readonly place?: string;
+  readonly timeZone?: string;
+  readonly albums?: ReadonlyArray<string>;
+  readonly folders?: ReadonlyArray<string>;
+  readonly caption?: string;
+  readonly keywords?: ReadonlyArray<string>;
+};
+
 export type DescribeOptions<E, R> = {
+  /** Read just before asking, so a lookup can finish while pictures are prepared. */
+  readonly context?: (asset: MediaAsset) => DescriptionContext;
+  /** Shared by concurrent batches. Prepare pictures while waiting, then read the latest hints. */
+  readonly requests?: Semaphore.Semaphore;
   readonly assets: ReadonlyArray<MediaAsset>;
   /** What we know already, so nothing is paid for twice. */
   readonly existing: ReadonlyMap<AssetId, AssetDescription>;
@@ -91,11 +105,52 @@ type Result = {
   readonly changesMs: ReadonlyArray<number>;
 };
 
-const buildPrompt = (items: ReadonlyArray<Item>, language = "en"): string => {
+export function captureTime(capturedAt?: string, timeZone?: string) {
+  if (!capturedAt || !Number.isFinite(Date.parse(capturedAt))) {
+    return undefined;
+  }
+  const instant = new Date(capturedAt);
+  if (timeZone) {
+    try {
+      return {
+        local: new Intl.DateTimeFormat("sv-SE", {
+          timeZone,
+          dateStyle: "short",
+          timeStyle: "medium",
+        }).format(instant),
+      };
+    } catch {
+      // The OS may know a newer time zone than this runtime.
+    }
+  }
+  return { utc: instant.toISOString() };
+}
+
+function hints(asset: MediaAsset, context: DescriptionContext = {}) {
+  const { place, timeZone, albums, folders, caption, keywords } = context;
+  const captured = asset.cameraTime
+    ? { camera: asset.cameraTime }
+    : captureTime(asset.capturedAt, timeZone);
+  return {
+    ...(captured && { captured }),
+    ...(place && { place }),
+    ...(albums?.length && { albums }),
+    ...(folders?.length && { folders }),
+    ...(caption?.trim() && { caption }),
+    ...(keywords?.length && { keywords }),
+  };
+}
+
+const buildPrompt = (
+  items: ReadonlyArray<Item>,
+  language = "en",
+  context?: (asset: MediaAsset) => DescriptionContext,
+): string => {
   const data = {
     items: items.map(({ asset, part, changesMs }, index) => ({
       item: `a${index + 1}`,
       kind: asset.kind,
+      context: hints(asset, context?.(asset)),
       ...(part && { lengthMs: part.lengthMs, changesMs }),
     })),
     pictures: items
@@ -139,6 +194,8 @@ export const describeFootage = <E, R>(
   {
     assets,
     existing,
+    context,
+    requests,
     loadFrames,
     language,
     model,
@@ -163,13 +220,18 @@ export const describeFootage = <E, R>(
       items: ReadonlyArray<Item>,
       inputQuality: InputQuality,
     ) {
-      const answer = yield* askTool(tool, Answer, {
-        model,
-        pictures: items.flatMap(({ frames }) => frames.map(({ path }) => path)),
-        prompt: buildPrompt(items, language),
-        ...(effort && { thinking: effort }),
-        timeoutMs: TIMEOUT_MS,
-      }).pipe(Effect.catchTag("InvalidAnswer", () => Effect.succeed(undefined)));
+      const request = Effect.suspend(() =>
+        askTool(tool, Answer, {
+          model,
+          pictures: items.flatMap(({ frames }) => frames.map(({ path }) => path)),
+          prompt: buildPrompt(items, language, context),
+          ...(effort && { thinking: effort }),
+          timeoutMs: TIMEOUT_MS,
+        }),
+      );
+      const answer = yield* (requests ? requests.withPermit(request) : request).pipe(
+        Effect.catchTag("InvalidAnswer", () => Effect.succeed(undefined)),
+      );
       const describedAt = DateTime.formatIso(yield* DateTime.now);
       return items.map((item, index): Result | undefined => {
         const { asset, part, changesMs, audio, framesPerSecond } = item;

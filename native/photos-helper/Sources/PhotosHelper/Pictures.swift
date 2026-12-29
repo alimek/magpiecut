@@ -154,11 +154,12 @@ private func inspectPicture(_ path: String) -> PictureMessage? {
   else { return nil }
   // Orientations 5 to 8 are the ones turned by 90 degrees.
   let isTurned = (properties[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
+  let capture = captureDate(properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:])
   return PictureMessage(
     path: path,
     width: isTurned ? height : width,
     height: isTurned ? width : height,
-    capturedAt: captureDate(properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]),
+    capturedAt: capture?.instant, cameraTime: capture?.cameraTime,
     location: place(properties[kCGImagePropertyGPSDictionary] as? [CFString: Any] ?? [:]))
 }
 
@@ -172,17 +173,19 @@ private func pictureSource(_ file: URL) -> CGImageSource? {
   return source
 }
 
-private func captureDate(_ exif: [CFString: Any]) -> String? {
+private func captureDate(_ exif: [CFString: Any]) -> (instant: String, cameraTime: String?)? {
   guard let taken = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
   let formatter = DateFormatter()
   formatter.locale = Locale(identifier: "en_US_POSIX")
   if let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String {
     formatter.dateFormat = "yyyy:MM:dd HH:mm:ssxxx"
-    if let date = formatter.date(from: taken + offset) { return date.formatted(.iso8601) }
+    if let date = formatter.date(from: taken + offset) { return (date.formatted(.iso8601), nil) }
   }
-  // Older cameras store no time zone. The Mac's own is the best guess, as in Photos.
+  // Preserve the existing date filter for unzoned EXIF, but give the model only the camera clock.
   formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-  return formatter.date(from: taken)?.formatted(.iso8601)
+  guard let date = formatter.date(from: taken) else { return nil }
+  formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+  return (date.formatted(.iso8601), formatter.string(from: date))
 }
 
 private func place(_ gps: [CFString: Any]) -> Place? {

@@ -38,7 +38,15 @@ const AlbumMessage = Schema.Struct({
   type: Schema.Literal("album"),
 });
 
+export const PhotoContext = Schema.Struct({
+  albums: Schema.Array(Schema.String),
+  caption: Schema.optionalKey(Schema.String),
+  keywords: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type PhotoContext = typeof PhotoContext.Type;
+
 const AssetMessage = Schema.Struct({
+  context: Schema.optionalKey(PhotoContext),
   ...Identifiers.fields,
   capturedAt: Schema.optionalKey(Schema.String),
   durationSeconds: Schema.Finite,
@@ -86,6 +94,7 @@ const ImageMessage = Schema.Struct({
 });
 
 const PictureMessage = Schema.Struct({
+  cameraTime: Schema.optionalKey(Schema.String),
   capturedAt: Schema.optionalKey(Schema.String),
   height: Schema.Int,
   location: Schema.optionalKey(Place),
@@ -140,6 +149,11 @@ export const HelperMessage = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({ type: Schema.Literal("change") }),
     Schema.Struct({ type: Schema.Literal("file"), path: Schema.String, stamp: Schema.String }),
+    Schema.Struct({
+      type: Schema.Literal("place"),
+      name: Schema.String,
+      timeZone: Schema.optionalKey(Schema.String),
+    }),
     AccessMessage,
     AlbumMessage,
     AssetMessage,

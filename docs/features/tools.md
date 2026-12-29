@@ -5,6 +5,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 ## Rules
 
 - The desktop asks for permission in a native confirmation for each editing, description or picture tool and task. Making and changing a film share the library chat permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
+- Descriptions and film chat ask again when their permissions expand. [Descriptions](descriptions.md#what-the-ai-sees) can send the tool dates, times, place names, album and folder names, captions and keywords. Even with a local model, Apple receives approximate positions for place lookup after approval.
 - The desktop checks the actual destination before sending anything. Automatic selection can change after a restart. Missing, damaged or incompatible settings carry no permissions. The old window preference grants none.
 - The app removes each temporary tool folder after use and clears any left by a crash the next time it starts.
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
@@ -57,7 +58,7 @@ The built-in choices for descriptions and planning are Claude Code, Codex and An
 
 ## Film chat
 
-Chat uses the planning tool. Library chat asks separately for each external destination. The earlier permission for selected footage does not grant library access. The editor can receive the conversation, film name, settings, edits, source names, capture dates, approximate places, descriptions, transcripts and small frame copies within the film’s scope. For a command-line tool the app runs one private MCP server per turn. Its seven operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
+Chat uses the planning tool. Library chat asks separately for each destination. The earlier permission for selected footage does not grant library access. The editor can receive the conversation, film name, settings, edits, source names, capture dates, place names or approximate coordinates, descriptions, transcripts and small frame copies within the film’s scope. For a command-line tool the app runs one private MCP server per turn. Its seven operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
 
 Claude Code runs in restricted mode with an explicit tool list. Codex and Antigravity run in temporary homes linked to the CLI sign-in only. Codex also disables shell, browser, image generation, plugins and subagents. Its tool dispatcher can still list built-ins such as patching. The permission profile blocks writes and limits reads to the empty workspace. Antigravity loads the seven tools eagerly from the temporary workspace.
 
@@ -65,7 +66,7 @@ If a CLI replaces the linked sign-in file during a refresh, the app moves the up
 
 ## Your own model
 
-**Your own model** in Settings accepts one OpenAI Chat Completions or Anthropic Messages server. Enter the address, select the API and set the context size to match the server. It defaults to 4k tokens. A local server can silently drop input beyond its limit. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.
+**Your own model** in Settings accepts one OpenAI Chat Completions or Anthropic Messages server. Enter the address, select the API and set the context size to match the server. It defaults to 4k tokens. A local server can silently drop input beyond its limit. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback identifies a model running on this Mac. A local proxy may itself forward requests.
 
 Other destinations are named before the model list or compatibility checks and again on first use for each job. Only loopback and private numeric LAN addresses may use HTTP. There are no redirects. A replacement server clears the old permissions and turns off jobs assigned to it. Automatic selection never picks an API server.
 

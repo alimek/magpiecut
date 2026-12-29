@@ -26,7 +26,8 @@ struct Helper {
     case "library": try await listLibrary()
     case "files": try listFiles(at: arguments.text("path"), folder: arguments.flag("folder"))
     case "albums": try listAlbums()
-    case "album": try await listAlbum(id: arguments.text("id"))
+    case "album": try await listAlbum(id: arguments.text("id"), context: arguments.flag("context"))
+    case "place": try await placeName(arguments)
     case "assets":
       try await listAssets(local: arguments.all("local"), cloud: arguments.all("cloud"))
     case "pictures": try await listPictures(local: arguments.all("local"))
