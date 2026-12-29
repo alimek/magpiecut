@@ -92,10 +92,11 @@ describe("resolving which source moment is on screen at a frame", () => {
     expect(at(0)).toBe(1001);
     expect(at(1)).toBeCloseTo(1001 + 1000 / 120);
     const transitionIn = { kind: "dissolve" as const, durationFrames: 9 };
-    const next = { ...slow, transitionIn };
+    const shot = video[0]!;
+    const next = { ...shot, transitionIn };
     for (let i = -4; i <= 4; i++) {
       const incoming = shotGain(next, i, undefined);
-      expect(incoming + shotGain(slow, slow.durationFrames + i, transitionIn)).toBeCloseTo(1);
+      expect(incoming + shotGain(shot, shot.durationFrames + i, transitionIn)).toBeCloseTo(1);
       expect(transitionAt(next, i).opacity).toBeCloseTo(incoming);
     }
     const sound = { gainDb: 6, muted: false, fadeInFrames: 5, fadeOutFrames: 5 };
@@ -103,6 +104,17 @@ describe("resolving which source moment is on screen at a frame", () => {
     expect(shotGain({ ...slow, sound }, 4, undefined)).toBeCloseTo(2, 2);
     expect(shotGain({ ...slow, sound: { ...sound, muted: true } }, 4, undefined)).toBe(0);
     expect(shotGain({ ...slow, sound }, 49, undefined)).toBe(0);
+  });
+
+  it("silences Live Photos and shots at a changed speed until somebody sets their sound", () => {
+    const shot = video[0]!;
+    const live = { ...shot, livePart: "video" as const };
+    const sound = { gainDb: 0, muted: false, fadeInFrames: 0, fadeOutFrames: 0 };
+    expect(shotGain(shot, 10, undefined)).toBe(1);
+    for (const quiet of [live, { ...shot, speedPercent: 50 }, { ...live, speedPercent: 50 }]) {
+      expect(shotGain(quiet, 10, undefined)).toBe(0);
+      expect(shotGain({ ...quiet, sound }, 10, undefined)).toBe(1);
+    }
   });
 
   it("handles fractional NTSC frame rates accurately", () => {

@@ -1,4 +1,4 @@
-import { sourceSpanMs, msToFrames, colourValues } from "@magpiecut/core";
+import { sourceSpanMs, msToFrames, colourValues, soundOf } from "@magpiecut/core";
 import type {
   AssetId,
   Cut,
@@ -309,18 +309,19 @@ export function transitionAt(clip: VideoClip, frame: number) {
 }
 
 export function shotGain(clip: VideoClip, frame: number, outgoing: VideoClip["transitionIn"]) {
-  const { sound, durationFrames } = clip;
-  if (sound?.muted) {
+  const { durationFrames } = clip;
+  const sound = soundOf(clip);
+  if (sound.muted) {
     return 0;
   }
   const incoming = clip.transitionIn?.durationFrames ?? 0;
   const tail = outgoing?.durationFrames ?? 0;
   const remaining = durationFrames - 1 - frame;
   return (
-    dbToLinearGain(sound?.gainDb ?? 0) *
+    dbToLinearGain(sound.gainDb) *
     ramp(frame + Math.floor(incoming / 2), incoming) *
     ramp(remaining + Math.ceil(tail / 2), tail) *
-    ramp(frame, sound?.fadeInFrames ?? 0) *
-    ramp(remaining, sound?.fadeOutFrames ?? 0)
+    ramp(frame, sound.fadeInFrames) *
+    ramp(remaining, sound.fadeOutFrames)
   );
 }

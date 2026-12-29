@@ -1,4 +1,4 @@
-import { colourValues } from "@magpiecut/core";
+import { colourValues, soundOf } from "@magpiecut/core";
 import type { Cut, CutEdit, VideoClip } from "@magpiecut/core";
 import { Select } from "@magpiecut/ui";
 import type { Messages } from "../../i18n/index.ts";
@@ -44,14 +44,14 @@ export function ShotEffects({
   t: Messages;
 }) {
   const fx = t.film;
-  const { id, colour, movement, speedPercent = 100, sound } = clip;
+  const { id, colour, movement, speedPercent = 100 } = clip;
   const next = cut.video[cut.video.indexOf(clip) + 1];
   const transition = next?.transitionIn;
   const custom = typeof colour === "object";
   const values = colour
     ? colourValues(colour)
     : { brightness: 0, contrast: 0, saturation: 0, warmth: 0 };
-  const audio = sound ?? { muted: false, gainDb: 0, fadeInFrames: 0, fadeOutFrames: 0 };
+  const audio = soundOf(clip);
   const frames = (seconds: number) => Math.round(seconds * fps);
   const duration = (
     label: string,
@@ -156,10 +156,10 @@ export function ShotEffects({
         <Select
           label={fx.sound}
           disabled={disabled}
-          value={sound?.muted ? "mute" : String(sound?.gainDb ?? 0)}
+          value={audio.muted ? "mute" : String(audio.gainDb)}
           options={[
             { value: "mute", label: fx.mute },
-            ...numbers(sound?.gainDb ?? 0, [-60, -30, -18, -12, -6, -3, 0, 3, 6, 12], " dB"),
+            ...numbers(audio.gainDb, [-60, -30, -18, -12, -6, -3, 0, 3, 6, 12], " dB"),
           ]}
           onValueChange={(value) =>
             void onEdit({
