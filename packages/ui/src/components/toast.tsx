@@ -96,16 +96,28 @@ export function ToastViewport({
   regionLabel = "Notifications",
 }: ToastViewportProps) {
   return (
-    <ToastRegion toaster={controller._toaster} aria-label={regionLabel} className="mc-toast-region">
+    <ToastRegion
+      toaster={controller._toaster}
+      aria-label={regionLabel}
+      className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-toast max-w-full flex-col gap-2"
+    >
       {(toastItem) => (
-        <SdkToast data-tone={mapTypeToTone(toastItem.type)} className="mc-toast">
-          <div className="mc-toast-body">
-            <ToastTitle className="mc-toast-title" />
-            <ToastDescription className="mc-toast-description" />
+        <SdkToast
+          data-tone={mapTypeToTone(toastItem.type)}
+          className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3 text-ink shadow-md data-positive:border-positive data-warning:border-warning data-error:border-danger"
+        >
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <ToastTitle className="text-md font-medium text-ink" />
+            <ToastDescription className="text-sm text-secondary" />
           </div>
-          <div className="mc-toast-actions">
-            {toastItem.action ? <ToastAction className="mc-toast-action" /> : null}
-            <ToastClose aria-label={closeLabel} className="mc-toast-close">
+          <div className="flex shrink-0 items-center gap-1">
+            {toastItem.action ? (
+              <ToastAction className="h-badge-md cursor-pointer rounded-sm border border-border bg-control px-2 text-xs font-medium text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-focus" />
+            ) : null}
+            <ToastClose
+              aria-label={closeLabel}
+              className="inline-flex size-badge-md cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+            >
               <CloseIcon size={14} />
             </ToastClose>
           </div>

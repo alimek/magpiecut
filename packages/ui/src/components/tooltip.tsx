@@ -23,13 +23,20 @@ export function Tooltip({
 }: TooltipProps) {
   return (
     <SdkTooltip
-      {...(open !== undefined ? { open } : {})}
-      {...(defaultOpen !== undefined ? { defaultOpen } : {})}
+      {...(open !== undefined ? { open } : null)}
+      {...(defaultOpen !== undefined ? { defaultOpen } : null)}
     >
       <TooltipTrigger render={children} />
-      <TooltipContent side={side} sideOffset={6} className={cx("mc-tooltip-content", className)}>
+      <TooltipContent
+        side={side}
+        sideOffset={6}
+        className={cx(
+          "pointer-events-none z-50 m-0 inline-flex items-center gap-2 rounded-sm border border-border bg-elevated px-2 py-1 text-xs text-ink shadow-sm",
+          className,
+        )}
+      >
         <span>{content}</span>
-        {shortcut ? <kbd className="mc-tooltip-shortcut">{shortcut}</kbd> : null}
+        {shortcut ? <kbd className="font-mono text-muted">{shortcut}</kbd> : null}
       </TooltipContent>
     </SdkTooltip>
   );

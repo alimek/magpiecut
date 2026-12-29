@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Profiler, useMemo, useRef, useState } from "react";
 import {
   AlertCircleIcon,
   ArrowUpIcon,
@@ -63,21 +63,21 @@ import type {
 import { SceneArt, generateWaveform } from "./artwork.tsx";
 
 const TOKEN_SWATCHES = [
-  { name: "Canvas", token: "--mc-surface-canvas" },
-  { name: "Sidebar", token: "--mc-surface-sidebar" },
-  { name: "Panel", token: "--mc-surface-panel" },
-  { name: "Card", token: "--mc-surface-card" },
-  { name: "Control", token: "--mc-surface-control" },
-  { name: "Primary Action", token: "--mc-accent-primary" },
-  { name: "Change & Playhead", token: "--mc-accent-change" },
-  { name: "Positive", token: "--mc-status-positive" },
-  { name: "Warning", token: "--mc-status-warning" },
-  { name: "Danger", token: "--mc-status-danger" },
-  { name: "Captions Track", token: "--mc-track-captions-bg" },
-  { name: "Video Track", token: "--mc-track-video-bg" },
-  { name: "Graphics Track", token: "--mc-track-graphics-bg" },
-  { name: "Voiceover Track", token: "--mc-track-voiceover-bg" },
-  { name: "Music Track", token: "--mc-track-music-bg" },
+  { name: "Canvas", token: "bg-canvas", cls: "bg-canvas" },
+  { name: "Sidebar", token: "bg-sidebar", cls: "bg-sidebar" },
+  { name: "Panel", token: "bg-panel", cls: "bg-panel" },
+  { name: "Card", token: "bg-card", cls: "bg-card" },
+  { name: "Control", token: "bg-control", cls: "bg-control" },
+  { name: "Primary Action", token: "bg-primary", cls: "bg-primary" },
+  { name: "Change & Playhead", token: "bg-change", cls: "bg-change" },
+  { name: "Positive", token: "bg-positive", cls: "bg-positive" },
+  { name: "Warning", token: "bg-warning", cls: "bg-warning" },
+  { name: "Danger", token: "bg-danger", cls: "bg-danger" },
+  { name: "Captions Track", token: "bg-track-captions", cls: "bg-track-captions" },
+  { name: "Video Track", token: "bg-track-video", cls: "bg-track-video" },
+  { name: "Graphics Track", token: "bg-track-graphics", cls: "bg-track-graphics" },
+  { name: "Voiceover Track", token: "bg-track-voice", cls: "bg-track-voice" },
+  { name: "Music Track", token: "bg-track-music", cls: "bg-track-music" },
 ] as const;
 
 const TRACKS: ReadonlyArray<TimelineTrack> = [
@@ -86,6 +86,11 @@ const TRACKS: ReadonlyArray<TimelineTrack> = [
   { id: "graphics", label: "Graphics", kind: "graphics" },
   { id: "voiceover", label: "Voiceover", kind: "voiceover" },
   { id: "music", label: "Music", kind: "music" },
+];
+
+const SHORT_TRACKS: ReadonlyArray<TimelineTrack> = [
+  { id: "video", label: "Video", kind: "video" },
+  { id: "voiceover", label: "Voiceover", kind: "voiceover" },
 ];
 
 const INITIAL_CLIPS: Array<TimelineClip> = [
@@ -169,7 +174,7 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
     start: 75,
     end: 310,
     label: "Opening line",
-    waveform: generateWaveform(1, 24),
+    waveform: generateWaveform(1, 48),
   },
   {
     id: "vo-2",
@@ -177,7 +182,7 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
     start: 410,
     end: 650,
     label: "Harbor note",
-    waveform: generateWaveform(2, 24),
+    waveform: generateWaveform(2, 48),
   },
   {
     id: "vo-3",
@@ -185,7 +190,7 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
     start: 920,
     end: 1120,
     label: "Ridge silence",
-    waveform: generateWaveform(3, 20),
+    waveform: generateWaveform(3, 40),
   },
   {
     id: "vo-4",
@@ -193,7 +198,7 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
     start: 1410,
     end: 1710,
     label: "Closing line",
-    waveform: generateWaveform(4, 28),
+    waveform: generateWaveform(4, 56),
   },
   {
     id: "mus-1",
@@ -202,7 +207,7 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
     end: 2025,
     label: "Calm piano, 72 BPM",
     highlighted: true,
-    waveform: generateWaveform(5, 96),
+    waveform: generateWaveform(5, 160),
   },
 ];
 
@@ -312,13 +317,38 @@ function toDemoViewMode(value: string): DemoViewMode {
   return "ready";
 }
 
+function CountedThumb({
+  seed,
+  variant,
+}: {
+  readonly seed: number;
+  readonly variant: "coast" | "landscape";
+}) {
+  const hostRef = useRef<HTMLSpanElement | null>(null);
+  const rendersRef = useRef(0);
+  return (
+    <Profiler
+      id={`short-thumb-${seed}`}
+      onRender={() => {
+        rendersRef.current += 1;
+        if (hostRef.current) {
+          hostRef.current.dataset["renderCount"] = String(rendersRef.current);
+        }
+      }}
+    >
+      <span ref={hostRef} data-counted-thumb="" data-render-count="0" className="block size-full">
+        <SceneArt seed={seed} variant={variant} />
+      </span>
+    </Profiler>
+  );
+}
+
 export function App() {
   const [toaster] = useState(() => createToastController());
 
   // Core control state
   const [pressedToggle, setPressedToggle] = useState(true);
   const [searchValue, setSearchValue] = useState("harbor dusk");
-  const [promptValue, setPromptValue] = useState("");
   const [checkedItems, setCheckedItems] = useState<ReadonlyArray<boolean>>([true, false, true]);
   const [durationSeg, setDurationSeg] = useState("90s");
   const [aspectSeg, setAspectSeg] = useState("16:9");
@@ -332,7 +362,7 @@ export function App() {
   const [selectedSidebarRow, setSelectedSidebarRow] = useState("ridge");
 
   // MediaGrid state (10,000 synthetic items)
-  const [gridMode, setGridMode] = useState<"ready" | "loading" | "empty" | "error">("ready");
+  const [gridMode, setGridMode] = useState<DemoViewMode>("ready");
   const [selectedMediaIds, setSelectedMediaIds] = useState<Array<string>>([
     "item-00001",
     "item-00002",
@@ -362,17 +392,46 @@ export function App() {
 
   // Conversation state
   const [versionTab, setVersionTab] = useState("v2");
-  const [convMode, setConvMode] = useState<"ready" | "loading" | "empty" | "error">("ready");
+  const [convMode, setConvMode] = useState<DemoViewMode>("ready");
   const [messages, setMessages] = useState<Array<ConversationMessage>>(INITIAL_CONVERSATION);
   const [convPrompt, setConvPrompt] = useState("");
 
-  // Timeline state
-  const [timelineMode, setTimelineMode] = useState<"ready" | "loading" | "empty" | "error">(
-    "ready",
-  );
+  // Main 90s timeline state
+  const [timelineMode, setTimelineMode] = useState<DemoViewMode>("ready");
   const [clips, setClips] = useState<Array<TimelineClip>>(INITIAL_CLIPS);
   const [playheadFrame, setPlayheadFrame] = useState(812);
   const [selectedClipId, setSelectedClipId] = useState<string | null>("vid-1");
+
+  // Short 10s (250 frames @ 25 fps) timeline state
+  const [shortPlayheadFrame, setShortPlayheadFrame] = useState(125);
+  const [shortSelectedId, setShortSelectedId] = useState<string | null>("short-1");
+  const [shortClips, setShortClips] = useState<Array<TimelineClip>>(() => [
+    {
+      id: "short-1",
+      track: "video",
+      start: 0,
+      end: 125,
+      label: "First half (0–5 s)",
+      highlighted: true,
+      thumbnails: [<CountedThumb key="a" seed={0} variant="coast" />],
+    },
+    {
+      id: "short-2",
+      track: "video",
+      start: 125,
+      end: 250,
+      label: "Second half (5–10 s)",
+      thumbnails: [<CountedThumb key="b" seed={4} variant="landscape" />],
+    },
+    {
+      id: "short-vo",
+      track: "voiceover",
+      start: 25,
+      end: 200,
+      label: "Short narration",
+      waveform: generateWaveform(7, 40),
+    },
+  ]);
 
   const masterCheckState = computeCheckedState(
     checkedItems.filter(Boolean).length,
@@ -380,70 +439,84 @@ export function App() {
   );
 
   return (
-    <div className="gallery-shell mc-root">
-      <header className="gallery-header">
-        <div className="gallery-brand">
-          <span className="gallery-brand-dot" aria-hidden="true" />
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-border-subtle bg-canvas/90 px-6 py-3 backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <span className="size-2.5 rounded-full bg-change" aria-hidden="true" />
           <div>
-            <h1 className="gallery-brand-title">MagpieCut UI</h1>
-            <div className="gallery-brand-sub">Design System Gallery · Dark Theme · UI SDK</div>
+            <h1 className="m-0 text-base font-semibold">MagpieCut UI</h1>
+            <div className="text-xs text-muted">
+              Design System Gallery · Neutral Dark · Tailwind + UI SDK
+            </div>
           </div>
         </div>
-        <nav className="gallery-nav" aria-label="Gallery sections">
-          <a href="#tokens">Tokens</a>
-          <a href="#controls">Controls</a>
-          <a href="#overlays">Overlays</a>
-          <a href="#media">Media Grid (10k)</a>
-          <a href="#conversation">Conversation</a>
-          <a href="#timeline">Timeline</a>
-          <a href="#icons">Icons</a>
+        <nav className="flex flex-wrap gap-1" aria-label="Gallery sections">
+          {[
+            ["#tokens", "Tokens"],
+            ["#controls", "Controls"],
+            ["#overlays", "Overlays"],
+            ["#media", "Media Grid (10k)"],
+            ["#conversation", "Conversation"],
+            ["#timeline", "Timeline"],
+            ["#icons", "Icons"],
+          ].map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="rounded-md px-2.5 py-1.5 text-sm font-medium text-secondary no-underline hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              {label}
+            </a>
+          ))}
         </nav>
       </header>
 
-      <main className="gallery-main">
+      <main className="mx-auto flex w-full max-w-gallery flex-col gap-8 p-6">
         {/* 1. Tokens */}
-        <section id="tokens" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Design Tokens</h2>
-            <p className="gallery-section-desc">
-              Dark, quiet, footage-first surfaces with one orange accent for changes and the
+        <section id="tokens" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Design Tokens</h2>
+            <p className="m-0 text-sm text-secondary">
+              Neutral dark, quiet, footage-first surfaces with one orange accent for changes and the
               playhead.
             </p>
           </div>
-          <div className="gallery-swatch-grid">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
             {TOKEN_SWATCHES.map((swatch) => (
-              <div key={swatch.token} className="gallery-swatch">
-                <div
-                  className="gallery-swatch-chip"
-                  style={{ background: `var(${swatch.token})` }}
-                />
-                <span className="gallery-swatch-name">{swatch.name}</span>
-                <span className="gallery-swatch-token">{swatch.token}</span>
+              <div
+                key={swatch.token}
+                className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-card p-2"
+              >
+                <div className={`h-9 rounded-sm border border-border-subtle ${swatch.cls}`} />
+                <span className="text-xs font-medium text-ink">{swatch.name}</span>
+                <span className="font-mono text-xs text-muted">{swatch.token}</span>
               </div>
             ))}
           </div>
         </section>
 
         {/* 2. Core Controls */}
-        <section id="controls" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Core Components & States</h2>
-            <p className="gallery-section-desc">
+        <section id="controls" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Core Components & States</h2>
+            <p className="m-0 text-sm text-secondary">
               Hover, focus, pressed, selected, disabled, loading, empty, and error states.
             </p>
           </div>
 
-          <div className="gallery-grid">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* Buttons & IconButtons */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Buttons & Icon Buttons</h3>
-              <div className="gallery-row">
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Buttons & Icon Buttons
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary">Describe 72 clips</Button>
                 <Button variant="secondary">Add from disk</Button>
                 <Button variant="ghost">Cancel</Button>
                 <Button variant="danger">Remove</Button>
               </div>
-              <div className="gallery-row">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary" size="sm" loading>
                   Exporting
                 </Button>
@@ -459,7 +532,7 @@ export function App() {
                   Disabled
                 </Button>
               </div>
-              <div className="gallery-row">
+              <div className="flex flex-wrap items-center gap-2">
                 <IconButton icon={<SkipBackIcon size={15} />} label="Previous cut" />
                 <IconButton
                   icon={<PlayIcon size={15} />}
@@ -490,8 +563,10 @@ export function App() {
             </div>
 
             {/* TextField & PromptField */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Text Field & Prompt Field</h3>
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Text Field & Prompt Field
+              </h3>
               <TextField
                 label="Search descriptions"
                 placeholder="Search shots, locations, or notes…"
@@ -500,10 +575,7 @@ export function App() {
                 onValueChange={setSearchValue}
                 clearable
               />
-              <div
-                className="gallery-row"
-                style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}
-              >
+              <div className="grid grid-cols-2 gap-2">
                 <TextField
                   ariaLabel="Loading field"
                   placeholder="Checking path…"
@@ -518,34 +590,26 @@ export function App() {
                 error="Output folder is not writable."
               />
               <PromptField
-                label="Direction prompt"
+                label="Direction prompt (uncontrolled)"
                 placeholder="Describe what to change in the next cut…"
-                value={promptValue}
-                onValueChange={setPromptValue}
                 onSubmit={(text) => {
                   toaster.show("Prompt submitted", { description: text, tone: "positive" });
-                  setPromptValue("");
                 }}
               />
             </div>
 
             {/* Checkbox */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Checkbox (Unchecked, Checked, Mixed)</h3>
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Checkbox (Unchecked, Checked, Mixed)
+              </h3>
               <Checkbox
                 checked={masterCheckState}
                 onCheckedChange={(next) => setCheckedItems([next, next, next])}
                 label="All export targets"
                 description="Toggles mixed state when partially selected"
               />
-              <div
-                style={{
-                  paddingLeft: "var(--mc-space-5)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
+              <div className="flex flex-col gap-2 pl-5">
                 {["Ready MP4 video", "DaVinci Resolve timeline", "Final Cut Pro timeline"].map(
                   (label, idx) => (
                     <Checkbox
@@ -559,17 +623,19 @@ export function App() {
                   ),
                 )}
               </div>
-              <div className="gallery-row">
+              <div className="flex flex-wrap items-center gap-3">
                 <Checkbox checked={true} disabled label="Disabled checked" />
                 <Checkbox checked={false} error label="Error state" />
               </div>
             </div>
 
             {/* Segmented Control, Filter Chips, Tabs */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Segmented Control, Filter Chips & Tabs</h3>
-              <div className="gallery-col">
-                <div className="gallery-row">
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Segmented Control, Filter Chips & Tabs
+              </h3>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <SegmentedControl
                     ariaLabel="Target length"
                     value={durationSeg}
@@ -624,15 +690,21 @@ export function App() {
                       label: "Edit",
                       content: "Script outline, preview, and timeline.",
                     },
-                    { value: "export", label: "Export", content: "Render MP4 or FCPXML packages." },
+                    {
+                      value: "export",
+                      label: "Export",
+                      content: "Render MP4 or FCPXML packages.",
+                    },
                   ]}
                 />
               </div>
             </div>
 
             {/* Progress, Badges, ScrollArea */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Progress, Badges & Scroll Area</h3>
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Progress, Badges & Scroll Area
+              </h3>
               <Progress
                 value={84}
                 max={84}
@@ -647,7 +719,7 @@ export function App() {
                 valueLabel="Working"
                 tone="neutral"
               />
-              <div className="gallery-row">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">Neutral</Badge>
                 <Badge tone="positive">Described</Badge>
                 <Badge tone="accent">Changed</Badge>
@@ -657,18 +729,9 @@ export function App() {
               </div>
               <ScrollArea
                 ariaLabel="Sample scrollable notes"
-                style={{ height: 96, border: "1px solid var(--mc-border-subtle)" }}
+                className="h-24 border border-border-subtle"
               >
-                <div
-                  style={{
-                    padding: "var(--mc-space-2) var(--mc-space-3)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                    fontSize: "var(--mc-text-xs)",
-                    color: "var(--mc-ink-secondary)",
-                  }}
-                >
+                <div className="flex flex-col gap-1.5 px-3 py-2 text-xs text-secondary">
                   {Array.from({ length: 10 }, (_, idx) => (
                     <div key={idx}>
                       Moment {idx + 1} · 0:{String(idx * 6).padStart(2, "0")} — Steady framing, soft
@@ -680,9 +743,11 @@ export function App() {
             </div>
 
             {/* Sidebar Rows */}
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Sidebar List Rows</h3>
-              <div className="gallery-col" style={{ gap: 4 }}>
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Sidebar List Rows
+              </h3>
+              <div className="flex flex-col gap-1">
                 <SidebarRow
                   title="Road"
                   subtitle="Shorter opening, no beach."
@@ -720,15 +785,15 @@ export function App() {
         </section>
 
         {/* 3. Overlays: Menu, Dialog, Tooltip, Toast */}
-        <section id="overlays" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Menu, Dialog, Tooltip & Toast</h2>
-            <p className="gallery-section-desc">
+        <section id="overlays" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Menu, Dialog, Tooltip & Toast</h2>
+            <p className="m-0 text-sm text-secondary">
               Keyboard-accessible popups managed by UI SDK with Escape dismissal and focus return.
             </p>
           </div>
-          <div className="gallery-card">
-            <div className="gallery-row">
+          <div className="rounded-lg border border-border-subtle bg-panel p-4">
+            <div className="flex flex-wrap items-center gap-2">
               <Menu
                 trigger={
                   <Button variant="secondary" trailingIcon={<ChevronDownIcon size={14} />}>
@@ -762,7 +827,9 @@ export function App() {
                           tone: "positive",
                           action: {
                             label: "Undo",
-                            onAction: () => toaster.show("Export cancelled", { tone: "warning" }),
+                            onAction: () => {
+                              toaster.show("Export cancelled", { tone: "warning" });
+                            },
                           },
                         });
                       }}
@@ -772,32 +839,32 @@ export function App() {
                   </>
                 }
               >
-                <div className="gallery-export-option">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
                   <Checkbox
                     checked={exportMp4}
                     onCheckedChange={setExportMp4}
                     label="Ready MP4 film"
                     description="4K, H.265, with music, voiceover, and captions."
                   />
-                  <span className="gallery-ext">.mp4</span>
+                  <span className="font-mono text-xs text-muted">.mp4</span>
                 </div>
-                <div className="gallery-export-option">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
                   <Checkbox
                     checked={exportResolve}
                     onCheckedChange={setExportResolve}
                     label="DaVinci Resolve project"
                     description="Timeline ready for color grading and finishing."
                   />
-                  <span className="gallery-ext">.fcpxml</span>
+                  <span className="font-mono text-xs text-muted">.fcpxml</span>
                 </div>
-                <div className="gallery-export-option">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
                   <Checkbox
                     checked={exportFcp}
                     onCheckedChange={setExportFcp}
                     label="Final Cut Pro project"
                     description="Same cut in Final Cut Pro format."
                   />
-                  <span className="gallery-ext">.fcpxml</span>
+                  <span className="font-mono text-xs text-muted">.fcpxml</span>
                 </div>
               </Dialog>
 
@@ -837,36 +904,26 @@ export function App() {
                 Show error toast
               </Button>
 
-              <span
-                style={{
-                  fontSize: "var(--mc-text-xs)",
-                  color: "var(--mc-ink-muted)",
-                  marginLeft: "auto",
-                }}
-              >
-                Last menu action:{" "}
-                <strong style={{ color: "var(--mc-ink-primary)" }}>{lastMenuAction}</strong>
+              <span className="ml-auto text-xs text-muted">
+                Last menu action: <strong className="text-ink">{lastMenuAction}</strong>
               </span>
             </div>
           </div>
         </section>
 
         {/* 4. Media Thumbnails & 10,000-item Virtualized Media Grid */}
-        <section id="media" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">
+        <section id="media" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">
               Media Thumbnails & 10,000-Item Virtualized Grid
             </h2>
-            <p className="gallery-section-desc">
+            <p className="m-0 text-sm text-secondary">
               Click to select, Shift+Click or Shift+Arrows for range selection, ⌘/Ctrl+Click to
               toggle, ⌘/Ctrl+A to select all.
             </p>
           </div>
 
-          <div
-            className="gallery-grid"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}
-          >
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <MediaThumbnail
               media={<SceneArt seed={0} variant="coast" />}
               duration="1:12"
@@ -899,12 +956,13 @@ export function App() {
             <MediaThumbnail error="Preview unavailable" caption="Error state" />
           </div>
 
-          <div className="gallery-status-bar">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2 text-sm text-secondary">
             <span>
-              <strong>{selectedMediaIds.length.toLocaleString()}</strong> of{" "}
-              <strong>{tenThousandItems.length.toLocaleString()}</strong> items selected
+              <strong className="text-ink">{selectedMediaIds.length.toLocaleString()}</strong> of{" "}
+              <strong className="text-ink">{tenThousandItems.length.toLocaleString()}</strong> items
+              selected
             </span>
-            <div className="gallery-row">
+            <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl
                 ariaLabel="Media grid state"
                 value={gridMode}
@@ -928,73 +986,78 @@ export function App() {
             selectedIds={selectedMediaIds}
             onSelectedIdsChange={setSelectedMediaIds}
             loading={gridMode === "loading"}
-            {...(gridMode === "error" ? { error: "Could not load library preview." } : {})}
+            {...(gridMode === "error" ? { error: "Could not load library preview." } : null)}
             height={380}
           />
         </section>
 
         {/* 5. Conversation */}
-        <section id="conversation" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Conversation & Change List</h2>
-            <p className="gallery-section-desc">
+        <section id="conversation" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Conversation & Change List</h2>
+            <p className="m-0 text-sm text-secondary">
               User prompts, assistant revision summaries, and orange-dotted change indicators.
             </p>
           </div>
-          <div className="gallery-split">
-            <Conversation
-              title="Cut notes"
-              headerActions={
-                <SegmentedControl
-                  ariaLabel="Cut version"
-                  value={versionTab}
-                  onValueChange={setVersionTab}
-                  options={[
-                    { value: "v1", label: "Version 1" },
-                    { value: "v2", label: "Version 2" },
-                  ]}
-                />
-              }
-              messages={convMode === "empty" ? [] : messages}
-              loading={convMode === "loading"}
-              {...(convMode === "error" ? { error: "Revision request timed out. Try again." } : {})}
-              footer={
-                <PromptField
-                  ariaLabel="Ask for a revision"
-                  placeholder="Write what to change…"
-                  value={convPrompt}
-                  onValueChange={setConvPrompt}
-                  onSubmit={(text) => {
-                    setMessages((prev) => [
-                      ...prev,
-                      { id: `u-${Date.now()}`, role: "user", text },
-                      {
-                        id: `a-${Date.now() + 1}`,
-                        role: "assistant",
-                        heading: "Draft revision applied",
-                        changes: [
-                          {
-                            id: `ch-${Date.now()}`,
-                            text: `Applied note: "${text}"`,
-                            changed: true,
-                          },
-                          {
-                            id: `ch-${Date.now() + 1}`,
-                            text: "Other tracks stayed aligned.",
-                            changed: false,
-                          },
-                        ],
-                      },
-                    ]);
-                    setConvPrompt("");
-                  }}
-                />
-              }
-              className=""
-            />
-            <div className="gallery-card">
-              <h3 className="gallery-card-title">Conversation States</h3>
-              <p className="gallery-section-desc">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2">
+              <Conversation
+                title="Cut notes"
+                headerActions={
+                  <SegmentedControl
+                    ariaLabel="Cut version"
+                    value={versionTab}
+                    onValueChange={setVersionTab}
+                    options={[
+                      { value: "v1", label: "Version 1" },
+                      { value: "v2", label: "Version 2" },
+                    ]}
+                  />
+                }
+                messages={convMode === "empty" ? [] : messages}
+                loading={convMode === "loading"}
+                {...(convMode === "error"
+                  ? { error: "Revision request timed out. Try again." }
+                  : null)}
+                footer={
+                  <PromptField
+                    ariaLabel="Ask for a revision"
+                    placeholder="Write what to change…"
+                    value={convPrompt}
+                    onValueChange={setConvPrompt}
+                    onSubmit={(text) => {
+                      setMessages((prev) => [
+                        ...prev,
+                        { id: `u-${Date.now()}`, role: "user", text },
+                        {
+                          id: `a-${Date.now() + 1}`,
+                          role: "assistant",
+                          heading: "Draft revision applied",
+                          changes: [
+                            {
+                              id: `ch-${Date.now()}`,
+                              text: `Applied note: "${text}"`,
+                              changed: true,
+                            },
+                            {
+                              id: `ch-${Date.now() + 1}`,
+                              text: "Other tracks stayed aligned.",
+                              changed: false,
+                            },
+                          ],
+                        },
+                      ]);
+                      setConvPrompt("");
+                    }}
+                  />
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Conversation States
+              </h3>
+              <p className="m-0 text-sm text-secondary">
                 Switch the panel on the left between populated, loading, empty, and error states.
               </p>
               <SegmentedControl
@@ -1012,19 +1075,19 @@ export function App() {
           </div>
         </section>
 
-        {/* 6. Timeline */}
-        <section id="timeline" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Timeline (UI SDK createSpans)</h2>
-            <p className="gallery-section-desc">
+        {/* 6. Timeline (90 s & Short 10 s film) */}
+        <section id="timeline" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Timeline (UI SDK createSpans)</h2>
+            <p className="m-0 text-sm text-secondary">
               Drag clips to move, pull left/right edges to trim in whole frames, click/drag the
               ruler to scrub, or focus a clip and use Arrow / Shift+Arrow keys.
             </p>
           </div>
-          <div className="gallery-status-bar">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2 text-sm text-secondary">
             <span>
               Selected clip:{" "}
-              <strong style={{ color: "var(--mc-ink-primary)" }}>
+              <strong className="text-ink">
                 {clips.find((c) => c.id === selectedClipId)?.label ?? "None"}
               </strong>
               {(() => {
@@ -1034,7 +1097,7 @@ export function App() {
                   : "";
               })()}
             </span>
-            <div className="gallery-row">
+            <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl
                 ariaLabel="Timeline state"
                 value={timelineMode}
@@ -1062,23 +1125,59 @@ export function App() {
             selectedClipId={selectedClipId}
             onSelectClip={setSelectedClipId}
             loading={timelineMode === "loading"}
-            {...(timelineMode === "error" ? { error: "Timeline could not decode frame map." } : {})}
+            {...(timelineMode === "error"
+              ? { error: "Timeline could not decode frame map." }
+              : null)}
           />
+
+          {/* Short 10 s film (250 frames @ 25 fps) verifying shared scale & memoized playback */}
+          <div id="short-timeline" className="flex flex-col gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2 text-sm text-secondary">
+              <span>Short film (10 s · 250 frames @ 25 fps)</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShortPlayheadFrame((prev) => (prev + 1) % 251)}
+                >
+                  Step playhead +1f
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShortPlayheadFrame(125)}>
+                  Jump to 0:05 (125f)
+                </Button>
+              </div>
+            </div>
+            <Timeline
+              ariaLabel="Short 10s film timeline"
+              tracks={SHORT_TRACKS}
+              clips={shortClips}
+              onClipsChange={setShortClips}
+              totalFrames={250}
+              fps={25}
+              playheadFrame={shortPlayheadFrame}
+              onPlayheadChange={setShortPlayheadFrame}
+              selectedClipId={shortSelectedId}
+              onSelectClip={setShortSelectedId}
+            />
+          </div>
         </section>
 
         {/* 7. Icons */}
-        <section id="icons" className="gallery-section">
-          <div className="gallery-section-head">
-            <h2 className="gallery-section-title">Icon Set (Lucide · ISC License)</h2>
-            <p className="gallery-section-desc">
+        <section id="icons" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+            <h2 className="m-0 text-lg font-semibold">Icon Set (Lucide · ISC License)</h2>
+            <p className="m-0 text-sm text-secondary">
               Consistent 1.75px stroke weight, wrapped with accessible defaults.
             </p>
           </div>
-          <div className="gallery-icon-grid">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-10">
             {GALLERY_ICONS.map(([name, IconComp]) => (
-              <div key={name} className="gallery-icon-tile">
+              <div
+                key={name}
+                className="flex flex-col items-center gap-1.5 rounded-md border border-border-subtle bg-card px-2 py-3 text-xs text-ink"
+              >
                 <IconComp size={18} />
-                <span>{name}</span>
+                <span className="text-muted">{name}</span>
               </div>
             ))}
           </div>

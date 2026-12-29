@@ -1,14 +1,7 @@
 /**
- * Pure rules for whole-frame timeline math, snapping, overlap clamping,
- * ruler tick generation, and timecode formatting.
+ * Pure rules used by Timeline for whole-frame snapping, pixel/frame conversion,
+ * ruler tick spacing, zoom clamping, and timecode formatting.
  */
-
-export interface FrameSpan {
-  readonly id: string;
-  readonly track: string;
-  readonly start: number;
-  readonly end: number;
-}
 
 export interface RulerTick {
   readonly frame: number;
@@ -47,105 +40,7 @@ export function frameToPixel(frame: number, pixelsPerFrame: number): number {
 }
 
 /**
- * Clamp a proposed move of a span on its track to whole frames within [minFrame, maxFrame]
- * and without overlapping sibling spans on the same track when allowOverlap is false.
- */
-export function clampSpanMove(
-  span: FrameSpan,
-  deltaFrames: number,
-  siblings: ReadonlyArray<FrameSpan>,
-  options: {
-    readonly minFrame: number;
-    readonly maxFrame: number;
-    readonly allowOverlap?: boolean;
-  },
-): { readonly start: number; readonly end: number } {
-  const duration = Math.max(1, Math.round(span.end - span.start));
-  const rawStart = Math.round(span.start + deltaFrames);
-  let start = Math.max(options.minFrame, Math.min(options.maxFrame - duration, rawStart));
-  let end = start + duration;
-
-  if (!options.allowOverlap) {
-    const others = siblings
-      .filter((item) => item.id !== span.id && item.track === span.track)
-      .toSorted((a, b) => a.start - b.start);
-
-    if (deltaFrames > 0) {
-      const blocker = others.find((other) => other.start >= span.end && end > other.start);
-      if (blocker) {
-        end = blocker.start;
-        start = end - duration;
-      }
-    } else if (deltaFrames < 0) {
-      const blocker = others.findLast((other) => other.end <= span.start && start < other.end);
-      if (blocker) {
-        start = blocker.end;
-        end = start + duration;
-      }
-    }
-  }
-
-  return { start, end };
-}
-
-/**
- * Clamp trimming the start edge of a span in whole frames, respecting minDuration,
- * track bounds, and non-overlapping neighbors.
- */
-export function clampSpanTrimStart(
-  span: FrameSpan,
-  proposedStart: number,
-  siblings: ReadonlyArray<FrameSpan>,
-  options: {
-    readonly minFrame: number;
-    readonly minDuration: number;
-    readonly allowOverlap?: boolean;
-  },
-): number {
-  let minAllowed = options.minFrame;
-  if (!options.allowOverlap) {
-    const previous = siblings
-      .filter((item) => item.id !== span.id && item.track === span.track && item.end <= span.start)
-      .toSorted((a, b) => b.end - a.end)[0];
-    if (previous) {
-      minAllowed = Math.max(minAllowed, previous.end);
-    }
-  }
-
-  const maxAllowed = span.end - Math.max(1, Math.round(options.minDuration));
-  return snapFrame(proposedStart, minAllowed, maxAllowed);
-}
-
-/**
- * Clamp trimming the end edge of a span in whole frames, respecting minDuration,
- * track bounds, and non-overlapping neighbors.
- */
-export function clampSpanTrimEnd(
-  span: FrameSpan,
-  proposedEnd: number,
-  siblings: ReadonlyArray<FrameSpan>,
-  options: {
-    readonly maxFrame: number;
-    readonly minDuration: number;
-    readonly allowOverlap?: boolean;
-  },
-): number {
-  let maxAllowed = options.maxFrame;
-  if (!options.allowOverlap) {
-    const next = siblings
-      .filter((item) => item.id !== span.id && item.track === span.track && item.start >= span.end)
-      .toSorted((a, b) => a.start - b.start)[0];
-    if (next) {
-      maxAllowed = Math.min(maxAllowed, next.start);
-    }
-  }
-
-  const minAllowed = span.start + Math.max(1, Math.round(options.minDuration));
-  return snapFrame(proposedEnd, minAllowed, maxAllowed);
-}
-
-/**
- * Format a whole frame number as MM:SS or MM:SS:FF at the given fps.
+ * Format a whole frame number as M:SS or MM:SS:FF at the given fps.
  */
 export function formatTimecode(frame: number, fps: number, includeFrames = false): string {
   const safeFps = Math.max(1, Math.round(fps));
@@ -173,7 +68,6 @@ export function computeRulerTicks(
   const safeFps = Math.max(1, Math.round(fps));
   const pixelsPerSecond = safeFps * Math.max(0.05, pixelsPerFrame);
 
-  // Pick a clean major interval in seconds so major labels are at least ~72px apart.
   const candidateSeconds = [1, 2, 5, 10, 15, 30, 60];
   const majorSeconds =
     candidateSeconds.find((seconds) => seconds * pixelsPerSecond >= 72) ??

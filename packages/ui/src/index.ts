@@ -63,27 +63,4 @@ export {
 } from "./components/toast.tsx";
 export { Tooltip, type TooltipProps } from "./components/tooltip.tsx";
 export * from "./icons.tsx";
-export {
-  chooseSelectionItem,
-  computeCheckedState,
-  computeRangeSlice,
-  extendRangeSelection,
-  gridCellToIndex,
-  indexToGridCell,
-  toggleSelectionItem,
-  type CheckedState,
-  type RangeSelectionState,
-} from "./rules/selection.ts";
-export {
-  clampSpanMove,
-  clampSpanTrimEnd,
-  clampSpanTrimStart,
-  clampZoom,
-  computeRulerTicks,
-  formatTimecode,
-  frameToPixel,
-  pixelToFrame,
-  snapFrame,
-  type FrameSpan,
-  type RulerTick,
-} from "./rules/timeline.ts";
+export { computeCheckedState, type CheckedState } from "./rules/selection.ts";

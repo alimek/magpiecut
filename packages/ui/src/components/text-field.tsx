@@ -1,6 +1,7 @@
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
+import { useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { ArrowUpIcon, CloseIcon, LoaderIcon } from "../icons.tsx";
 import { cx } from "../internal/cx.ts";
@@ -47,44 +48,56 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <Field
-      {...(name !== undefined ? { name } : {})}
+      {...(name !== undefined ? { name } : null)}
       invalid={Boolean(error)}
       disabled={disabled}
-      className={cx("mc-field", className)}
+      className={cx("flex min-w-0 flex-col gap-1", className)}
     >
-      {label ? <FieldLabel className="mc-field-label">{label}</FieldLabel> : null}
+      {label ? (
+        <FieldLabel className="text-sm font-medium text-secondary">{label}</FieldLabel>
+      ) : null}
       <InputGroup
-        className="mc-input-group"
-        data-error={error ? "true" : undefined}
-        data-disabled={disabled ? "true" : undefined}
+        className={cx(
+          "flex h-input min-w-0 items-center gap-2 rounded-md border bg-input px-3 text-ink transition-colors duration-100 focus-within:border-focus focus-within:outline-2 focus-within:outline-border-subtle motion-reduce:transition-none",
+          error ? "border-danger" : "border-border hover:not-data-disabled:border-border-strong",
+          disabled && "cursor-not-allowed opacity-45",
+        )}
+        {...(disabled ? { "data-disabled": "" } : null)}
       >
-        {leadingIcon ? <span className="mc-input-icon">{leadingIcon}</span> : null}
+        {leadingIcon ? (
+          <span className="inline-flex shrink-0 text-muted">{leadingIcon}</span>
+        ) : null}
         <Input
           type={type}
-          className="mc-input"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent font-sans text-md text-ink outline-none placeholder:text-muted"
           disabled={disabled}
           readOnly={readOnly}
-          {...(placeholder !== undefined ? { placeholder } : {})}
-          {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : {})}
-          {...(value !== undefined ? { value } : {})}
-          {...(defaultValue !== undefined ? { defaultValue } : {})}
-          {...(onValueChange !== undefined ? { onValueChange: (next) => onValueChange(next) } : {})}
+          {...(placeholder !== undefined ? { placeholder } : null)}
+          {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : null)}
+          {...(value !== undefined ? { value } : null)}
+          {...(defaultValue !== undefined ? { defaultValue } : null)}
+          {...(onValueChange !== undefined
+            ? { onValueChange: (next) => onValueChange(next) }
+            : null)}
         />
         {loading ? (
-          <span className="mc-input-icon" aria-hidden="true">
-            <LoaderIcon size={14} className="mc-spinner" />
+          <span className="inline-flex shrink-0 text-muted" aria-hidden="true">
+            <LoaderIcon size={14} className="animate-spin motion-reduce:animate-none" />
           </span>
         ) : null}
         {clearable && !disabled && !loading ? (
-          <InputClear aria-label={clearLabel} className="mc-input-clear">
+          <InputClear
+            aria-label={clearLabel}
+            className="inline-flex size-badge-sm cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          >
             <CloseIcon size={13} />
           </InputClear>
         ) : null}
       </InputGroup>
       {error ? (
-        <FieldError className="mc-field-error">{error}</FieldError>
+        <FieldError className="text-xs text-danger">{error}</FieldError>
       ) : description ? (
-        <FieldDescription className="mc-field-description">{description}</FieldDescription>
+        <FieldDescription className="text-xs text-muted">{description}</FieldDescription>
       ) : null}
     </Field>
   );
@@ -113,7 +126,7 @@ export function PromptField({
   placeholder,
   sendLabel = "Send",
   value,
-  defaultValue,
+  defaultValue = "",
   onValueChange,
   onSubmit,
   disabled = false,
@@ -123,42 +136,57 @@ export function PromptField({
   rows = 2,
   className,
 }: PromptFieldProps) {
-  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
+  const currentValue = value ?? uncontrolledValue;
+
+  const handleValueChange = (next: string) => {
+    if (value === undefined) {
+      setUncontrolledValue(next);
+    }
+    onValueChange?.(next);
+  };
+
+  const submitCurrent = () => {
     if (disabled || loading) {
       return;
     }
-    const formData = new FormData(event.currentTarget);
-    const currentText = value ?? String(formData.get("prompt") ?? "");
-    const trimmed = currentText.trim();
-    if (trimmed.length > 0) {
-      onSubmit?.(trimmed);
+    const trimmed = currentValue.trim();
+    if (trimmed.length === 0) {
+      return;
     }
+    onSubmit?.(trimmed);
+    if (value === undefined) {
+      setUncontrolledValue("");
+      onValueChange?.("");
+    }
+  };
+
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submitCurrent();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (disabled || loading) {
-        return;
-      }
-      const trimmed = event.currentTarget.value.trim();
-      if (trimmed.length > 0) {
-        onSubmit?.(trimmed);
-      }
+      submitCurrent();
     }
   };
 
-  const isEmpty = value !== undefined && value.trim().length === 0;
+  const isEmpty = currentValue.trim().length === 0;
 
   return (
-    <form className={cx("mc-prompt", className)} onSubmit={handleFormSubmit}>
-      <Field invalid={Boolean(error)} disabled={disabled} className="mc-field">
-        {label ? <FieldLabel className="mc-field-label">{label}</FieldLabel> : null}
+    <form className={cx("flex flex-col gap-1", className)} onSubmit={handleFormSubmit}>
+      <Field invalid={Boolean(error)} disabled={disabled} className="flex min-w-0 flex-col gap-1">
+        {label ? (
+          <FieldLabel className="text-sm font-medium text-secondary">{label}</FieldLabel>
+        ) : null}
         <div
-          className="mc-prompt-box"
-          data-error={error ? "true" : undefined}
-          data-disabled={disabled ? "true" : undefined}
+          className={cx(
+            "flex items-end gap-2 rounded-lg border bg-card p-3 transition-colors duration-100 focus-within:border-focus motion-reduce:transition-none",
+            error ? "border-danger" : "border-border hover:border-border-strong",
+            disabled && "opacity-45",
+          )}
         >
           <Textarea
             name="prompt"
@@ -166,14 +194,11 @@ export function PromptField({
             autoResize
             disabled={disabled}
             aria-label={label ? undefined : ariaLabel}
-            {...(placeholder !== undefined ? { placeholder } : {})}
-            {...(value !== undefined ? { value } : {})}
-            {...(defaultValue !== undefined ? { defaultValue } : {})}
-            {...(onValueChange !== undefined
-              ? { onValueChange: (next) => onValueChange(next) }
-              : {})}
+            {...(placeholder !== undefined ? { placeholder } : null)}
+            value={currentValue}
+            onValueChange={handleValueChange}
             onKeyDown={handleKeyDown}
-            className="mc-prompt-textarea"
+            className="max-h-prompt-max min-h-control-lg min-w-0 flex-1 resize-none border-0 bg-transparent p-0 font-sans text-md text-ink outline-none placeholder:text-muted"
           />
           <IconButton
             type="submit"
@@ -184,13 +209,13 @@ export function PromptField({
             loading={loading}
             disabled={disabled || isEmpty}
             icon={<ArrowUpIcon size={15} />}
-            className="mc-prompt-send"
+            className="shrink-0"
           />
         </div>
         {error ? (
-          <FieldError className="mc-field-error">{error}</FieldError>
+          <FieldError className="text-xs text-danger">{error}</FieldError>
         ) : description ? (
-          <FieldDescription className="mc-field-description">{description}</FieldDescription>
+          <FieldDescription className="text-xs text-muted">{description}</FieldDescription>
         ) : null}
       </Field>
     </form>

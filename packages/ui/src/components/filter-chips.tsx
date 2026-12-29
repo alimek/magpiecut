@@ -34,27 +34,27 @@ export function FilterChips({
       aria-label={ariaLabel}
       multiple={multiple}
       disabled={disabled}
-      {...(value !== undefined ? { value: [...value] } : {})}
-      {...(defaultValue !== undefined ? { defaultValue: [...defaultValue] } : {})}
+      {...(value !== undefined ? { value: [...value] } : null)}
+      {...(defaultValue !== undefined ? { defaultValue: [...defaultValue] } : null)}
       {...(onValueChange !== undefined
         ? {
             onValueChange: (next) => {
               onValueChange(next);
             },
           }
-        : {})}
-      className={cx("mc-chips", className)}
+        : null)}
+      className={cx("flex flex-wrap items-center gap-2", className)}
     >
       {options.map((option) => (
         <Toggle
           key={option.value}
           value={option.value}
           disabled={option.disabled ?? false}
-          className="mc-chip"
+          className="inline-flex h-chip cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-3 font-sans text-sm font-medium text-secondary transition-colors duration-100 hover:not-data-disabled:not-data-pressed:bg-control-hover hover:not-data-disabled:not-data-pressed:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-disabled:cursor-not-allowed data-disabled:opacity-40 data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-ink motion-reduce:transition-none"
         >
           <span>{option.label}</span>
           {option.count !== undefined ? (
-            <span className="mc-chip-count">{option.count}</span>
+            <span className="tabular-nums opacity-70">{option.count}</span>
           ) : null}
         </Toggle>
       ))}

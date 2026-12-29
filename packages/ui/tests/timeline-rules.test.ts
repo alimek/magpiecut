@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  clampSpanMove,
-  clampSpanTrimEnd,
-  clampSpanTrimStart,
   clampZoom,
   computeRulerTicks,
   formatTimecode,
@@ -10,7 +7,6 @@ import {
   pixelToFrame,
   snapFrame,
 } from "../src/rules/timeline.ts";
-import type { FrameSpan } from "../src/rules/timeline.ts";
 
 describe("timeline rules", () => {
   it("snaps fractional frames to whole frames within bounds", () => {
@@ -26,73 +22,6 @@ describe("timeline rules", () => {
     expect(pixelToFrame(101, 4, 0, 500)).toBe(25);
     expect(pixelToFrame(-40, 4, 0, 500)).toBe(0);
     expect(frameToPixel(25, 4)).toBe(100);
-  });
-
-  it("stops a moving clip at neighboring clips when overlap is disallowed", () => {
-    const siblings: Array<FrameSpan> = [
-      { id: "a", track: "video", start: 0, end: 50 },
-      { id: "b", track: "video", start: 60, end: 110 },
-      { id: "c", track: "video", start: 140, end: 200 },
-      { id: "other", track: "music", start: 0, end: 200 },
-    ];
-
-    const movedRight = clampSpanMove(siblings[1]!, 40, siblings, {
-      minFrame: 0,
-      maxFrame: 300,
-      allowOverlap: false,
-    });
-    expect(movedRight).toEqual({ start: 90, end: 140 });
-
-    const movedLeft = clampSpanMove(siblings[1]!, -25, siblings, {
-      minFrame: 0,
-      maxFrame: 300,
-      allowOverlap: false,
-    });
-    expect(movedLeft).toEqual({ start: 50, end: 100 });
-  });
-
-  it("clamps trimming start and end edges to whole frames, minimum duration, and neighbors", () => {
-    const siblings: Array<FrameSpan> = [
-      { id: "left", track: "video", start: 0, end: 40 },
-      { id: "mid", track: "video", start: 60, end: 120 },
-      { id: "right", track: "video", start: 150, end: 200 },
-    ];
-
-    // Cannot cross previous clip
-    expect(
-      clampSpanTrimStart(siblings[1]!, 20, siblings, {
-        minFrame: 0,
-        minDuration: 15,
-        allowOverlap: false,
-      }),
-    ).toBe(40);
-
-    // Cannot shrink below minDuration
-    expect(
-      clampSpanTrimStart(siblings[1]!, 115, siblings, {
-        minFrame: 0,
-        minDuration: 15,
-        allowOverlap: false,
-      }),
-    ).toBe(105);
-
-    // Cannot cross next clip
-    expect(
-      clampSpanTrimEnd(siblings[1]!, 170, siblings, {
-        maxFrame: 300,
-        minDuration: 15,
-        allowOverlap: false,
-      }),
-    ).toBe(150);
-
-    // Snaps fractional trim to whole frame
-    expect(
-      clampSpanTrimEnd(siblings[1]!, 132.6, siblings, {
-        maxFrame: 300,
-        minDuration: 15,
-        allowOverlap: false,
-      }),
-    ).toBe(133);
   });
 
   it("formats timecodes accurately at 25fps and 30fps", () => {

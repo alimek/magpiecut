@@ -51,11 +51,13 @@ function renderMenuAction(item: MenuActionItem) {
       value={item.value}
       disabled={item.disabled ?? false}
       data-tone={item.tone === "danger" ? "danger" : undefined}
-      className="mc-menu-item"
+      className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left font-sans text-md text-ink outline-none hover:not-data-disabled:bg-control-hover data-disabled:cursor-not-allowed data-disabled:opacity-40 data-highlighted:bg-control-hover data-danger:text-danger"
     >
       {item.icon}
       <span>{item.label}</span>
-      {item.shortcut ? <span className="mc-menu-shortcut">{item.shortcut}</span> : null}
+      {item.shortcut ? (
+        <span className="ml-auto font-mono text-xs text-muted">{item.shortcut}</span>
+      ) : null}
     </SdkMenuItem>
   );
 }
@@ -76,15 +78,24 @@ export function Menu({
       {...(onAction !== undefined ? { onAction: (value) => onAction(value) } : null)}
     >
       <MenuTrigger render={trigger} />
-      <MenuContent align={align} sideOffset={6} className={cx("mc-menu-content", className)}>
+      <MenuContent
+        align={align}
+        sideOffset={6}
+        className={cx(
+          "z-50 m-0 min-w-menu rounded-lg border border-border bg-elevated p-1 text-ink shadow-md outline-none",
+          className,
+        )}
+      >
         {items.map((entry) => {
           if (entry.kind === "separator") {
-            return <MenuSeparator key={entry.id} className="mc-menu-separator" />;
+            return <MenuSeparator key={entry.id} className="mx-2 my-1 h-px bg-border-subtle" />;
           }
           if (entry.kind === "group") {
             return (
               <MenuGroup key={entry.id}>
-                <MenuGroupLabel className="mc-menu-group-label">{entry.label}</MenuGroupLabel>
+                <MenuGroupLabel className="px-2 py-1 text-xs font-medium text-muted">
+                  {entry.label}
+                </MenuGroupLabel>
                 {entry.items.map(renderMenuAction)}
               </MenuGroup>
             );

@@ -301,17 +301,17 @@ export function MediaGrid({
   if (loading) {
     return (
       <div
-        className={cx("mc-media-grid-scroller", className)}
+        className={cx(
+          "relative overflow-auto rounded-lg border border-border-subtle bg-panel p-3",
+          className,
+        )}
         style={{ height }}
         aria-busy="true"
         aria-label={ariaLabel}
       >
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            gap: "var(--mc-space-3)",
-          }}
+          className="grid gap-3"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: columns * 2 }, (_, idx) => (
             <MediaThumbnail key={idx} loading caption="" />
@@ -323,19 +323,31 @@ export function MediaGrid({
 
   if (error) {
     return (
-      <div className={cx("mc-state-box", className)} data-tone="error" role="alert">
+      <div
+        className={cx(
+          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-danger bg-panel px-4 py-8 text-center text-danger-ink",
+          className,
+        )}
+        role="alert"
+      >
         <AlertCircleIcon size={20} />
-        <p className="mc-state-title">{error}</p>
+        <p className="m-0 text-base font-medium text-ink">{error}</p>
       </div>
     );
   }
 
   if (items.length === 0) {
     return (
-      <div className={cx("mc-state-box", className)} role="status">
+      <div
+        className={cx(
+          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-panel px-4 py-8 text-center text-secondary",
+          className,
+        )}
+        role="status"
+      >
         <ImageIcon size={22} />
-        <p className="mc-state-title">{emptyTitle}</p>
-        <p className="mc-state-desc">{emptyDescription}</p>
+        <p className="m-0 text-base font-medium text-ink">{emptyTitle}</p>
+        <p className="m-0 max-w-md text-sm text-secondary">{emptyDescription}</p>
       </div>
     );
   }
@@ -348,13 +360,13 @@ export function MediaGrid({
         columns={columns}
         rowHeight={rowHeight}
         multiple={multiple}
-        {...(selectedIds !== undefined ? { value: [...selectedIds] } : {})}
-        {...(defaultSelectedIds !== undefined ? { defaultValue: [...defaultSelectedIds] } : {})}
-        {...(onSelectedIdsChange !== undefined ? { onValueChange: onSelectedIdsChange } : {})}
+        {...(selectedIds !== undefined ? { value: [...selectedIds] } : null)}
+        {...(defaultSelectedIds !== undefined ? { defaultValue: [...defaultSelectedIds] } : null)}
+        {...(onSelectedIdsChange !== undefined ? { onValueChange: onSelectedIdsChange } : null)}
         aria-label={ariaLabel}
         aria-rowcount={rowCount}
         aria-colcount={columns}
-        className="mc-media-grid-scroller"
+        className="relative overflow-auto rounded-lg border border-border-subtle bg-panel p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         style={{ height }}
       >
         {(state) => {
@@ -373,7 +385,7 @@ export function MediaGrid({
 
           return (
             <div
-              className="mc-media-grid-canvas"
+              className="relative w-full"
               style={{ height: Math.max(state.totalSize, rowCount * rowHeight) }}
             >
               {visibleRows.map((virtualRow) => {
@@ -384,7 +396,7 @@ export function MediaGrid({
                     key={virtualRow.index}
                     role="row"
                     aria-rowindex={virtualRow.index + 1}
-                    className="mc-media-grid-row"
+                    className="absolute inset-x-0 top-0 grid gap-3"
                     style={{
                       transform: `translateY(${virtualRow.start}px)`,
                       gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -402,16 +414,16 @@ export function MediaGrid({
                           col={cell.col}
                           itemKey={item.id}
                           aria-label={item.label}
-                          className="mc-media-grid-cell"
+                          className="rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                           <MediaThumbnail
                             media={item.media}
-                            {...(item.duration !== undefined ? { duration: item.duration } : {})}
-                            {...(item.badge !== undefined ? { badge: item.badge } : {})}
-                            {...(item.caption !== undefined ? { caption: item.caption } : {})}
+                            {...(item.duration !== undefined ? { duration: item.duration } : null)}
+                            {...(item.badge !== undefined ? { badge: item.badge } : null)}
+                            {...(item.caption !== undefined ? { caption: item.caption } : null)}
                             {...(item.subcaption !== undefined
                               ? { subcaption: item.subcaption }
-                              : {})}
+                              : null)}
                             cloud={item.cloud ?? false}
                             selectable={selectable}
                             selected={isSelected}

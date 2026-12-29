@@ -9,6 +9,12 @@ import { cx } from "../internal/cx.ts";
 
 export type ProgressTone = "positive" | "accent" | "neutral";
 
+const PROGRESS_TONES: Record<ProgressTone, string> = {
+  positive: "bg-positive",
+  accent: "bg-change",
+  neutral: "bg-primary",
+};
+
 export interface ProgressProps {
   /** Number between 0 and max, or null for indeterminate loading state. */
   readonly value: number | null;
@@ -36,25 +42,31 @@ export function Progress({
     <SdkProgress
       value={value}
       max={max}
-      {...(ariaLabel !== undefined && !label ? { "aria-label": ariaLabel } : {})}
-      data-tone={tone}
-      className={cx("mc-progress", className)}
+      {...(ariaLabel !== undefined && !label ? { "aria-label": ariaLabel } : null)}
+      className={cx("flex w-full flex-col gap-2", className)}
     >
       {label || valueLabel ? (
-        <div className="mc-progress-header">
-          {label ? <ProgressLabel className="mc-progress-label">{label}</ProgressLabel> : <span />}
+        <div className="flex items-baseline justify-between gap-2">
+          {label ? (
+            <ProgressLabel className="text-sm text-secondary">{label}</ProgressLabel>
+          ) : (
+            <span />
+          )}
           {valueLabel ? (
-            <span className="mc-progress-value" aria-hidden="true">
+            <span className="font-mono text-xs text-muted tabular-nums" aria-hidden="true">
               {valueLabel}
             </span>
           ) : (
-            <ProgressValue className="mc-progress-value" />
+            <ProgressValue className="font-mono text-xs text-muted tabular-nums" />
           )}
         </div>
       ) : null}
-      <ProgressTrack className="mc-progress-track">
+      <ProgressTrack className="relative h-1 w-full overflow-hidden rounded-full bg-control">
         <ProgressIndicator
-          className="mc-progress-indicator"
+          className={cx(
+            "h-full rounded-full transition-all duration-150 data-indeterminate:w-2/5 data-indeterminate:animate-indeterminate motion-reduce:animate-none motion-reduce:transition-none",
+            PROGRESS_TONES[tone],
+          )}
           {...(percentage !== undefined ? { style: { width: `${percentage}%` } } : null)}
         />
       </ProgressTrack>

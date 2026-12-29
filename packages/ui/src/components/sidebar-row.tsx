@@ -19,6 +19,9 @@ export interface SidebarRowProps {
   readonly className?: string;
 }
 
+const ROW_BASE =
+  "flex w-full cursor-pointer items-center gap-3 rounded-md border border-transparent bg-transparent p-2 text-left text-ink transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
+
 export function SidebarRow({
   title,
   subtitle,
@@ -36,59 +39,82 @@ export function SidebarRow({
 }: SidebarRowProps) {
   if (loading) {
     return (
-      <div className={cx("mc-sidebar-row", className)} aria-busy="true">
-        <div className="mc-sidebar-thumb mc-skeleton" />
-        <div className="mc-sidebar-main">
-          <div className="mc-skeleton" style={{ height: 12, width: "68%" }} />
-          <div className="mc-skeleton" style={{ height: 10, width: "44%", marginTop: 4 }} />
+      <div
+        className={cx("flex w-full items-center gap-3 rounded-md p-2", className)}
+        aria-busy="true"
+      >
+        <div className="h-thumb-sm-h w-thumb-sm-w shrink-0 animate-pulse rounded-xs bg-skeleton motion-reduce:animate-none" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="h-3 w-2/3 animate-pulse rounded-sm bg-skeleton motion-reduce:animate-none" />
+          <div className="h-2.5 w-2/5 animate-pulse rounded-sm bg-skeleton motion-reduce:animate-none" />
         </div>
       </div>
     );
   }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) {
-      return;
-    }
-    if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
-      event.preventDefault();
-      onClick?.();
-    }
-  };
+  const stateClasses = cx(
+    ROW_BASE,
+    selected ? "border-border-subtle bg-control" : !disabled && "hover:bg-card",
+    disabled && "cursor-not-allowed opacity-40",
+    className,
+  );
+
+  const body = (
+    <>
+      {thumbnail ? (
+        <div className="h-thumb-sm-h w-thumb-sm-w shrink-0 overflow-hidden rounded-xs bg-control">
+          {thumbnail}
+        </div>
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-md font-medium text-ink">{title}</span>
+          {meta ? (
+            <span
+              className={cx(
+                "shrink-0 font-mono text-xs tabular-nums",
+                metaChanged ? "text-change-text" : "text-muted",
+              )}
+            >
+              {meta}
+            </span>
+          ) : null}
+        </div>
+        {subtitle ? <span className="truncate text-xs text-secondary">{subtitle}</span> : null}
+      </div>
+    </>
+  );
 
   if (checked !== undefined) {
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+      if (disabled) {
+        return;
+      }
+      if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
+        event.preventDefault();
+        onClick?.();
+      }
+    };
+
     return (
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-pressed={selected}
         aria-disabled={disabled || undefined}
-        data-selected={selected ? "true" : undefined}
-        data-disabled={disabled ? "true" : undefined}
         onClick={disabled ? undefined : onClick}
         onKeyDown={handleKeyDown}
-        className={cx("mc-sidebar-row", className)}
+        className={stateClasses}
       >
         <span onClick={(event) => event.stopPropagation()}>
           <Checkbox
             checked={checked}
             disabled={disabled}
             ariaLabel={checkboxLabel ?? title}
-            {...(onCheckedChange !== undefined ? { onCheckedChange } : {})}
+            {...(onCheckedChange !== undefined ? { onCheckedChange } : null)}
           />
         </span>
-        {thumbnail ? <div className="mc-sidebar-thumb">{thumbnail}</div> : null}
-        <div className="mc-sidebar-main">
-          <div className="mc-sidebar-top">
-            <span className="mc-sidebar-title">{title}</span>
-            {meta ? (
-              <span className="mc-sidebar-meta" data-changed={metaChanged ? "true" : undefined}>
-                {meta}
-              </span>
-            ) : null}
-          </div>
-          {subtitle ? <span className="mc-sidebar-subtitle">{subtitle}</span> : null}
-        </div>
+        {body}
       </div>
     );
   }
@@ -98,23 +124,10 @@ export function SidebarRow({
       type="button"
       disabled={disabled}
       aria-pressed={selected}
-      data-selected={selected ? "true" : undefined}
-      data-disabled={disabled ? "true" : undefined}
       onClick={disabled ? undefined : onClick}
-      className={cx("mc-sidebar-row", className)}
+      className={stateClasses}
     >
-      {thumbnail ? <div className="mc-sidebar-thumb">{thumbnail}</div> : null}
-      <div className="mc-sidebar-main">
-        <div className="mc-sidebar-top">
-          <span className="mc-sidebar-title">{title}</span>
-          {meta ? (
-            <span className="mc-sidebar-meta" data-changed={metaChanged ? "true" : undefined}>
-              {meta}
-            </span>
-          ) : null}
-        </div>
-        {subtitle ? <span className="mc-sidebar-subtitle">{subtitle}</span> : null}
-      </div>
+      {body}
     </button>
   );
 }

@@ -45,7 +45,7 @@ Dependency versions live in the catalog in `pnpm-workspace.yaml`.
 - Screens are built from `packages/ui`. When a screen needs a control that isn't there, add it to the design system first.
 - Behaviour (focus, keyboard, selection, dragging, popups) comes from UI SDK. Compose its behaviours before writing your own. It is in beta, so versions are pinned and only `packages/ui` imports it.
 - Read its docs before using it: [React](https://ui-sdk.dev/docs/react/llms.txt), [building a component](https://ui-sdk.dev/docs/core/llms.txt), [guides](https://ui-sdk.dev/docs/guides/llms.txt). The core file is large, so search it.
-- Colours, type, spacing, radii and motion come from tokens. No raw values in components or screens.
+- Styling is Tailwind CSS only. Tokens live in `packages/ui/src/theme.css`, which is the only CSS file in the repository. No other CSS files, no component CSS classes, and no arbitrary values (such as `w-[37px]` or `bg-[#181818]`) — only runtime-computed positions (timeline, virtual grid) may use inline styles or CSS variables.
 - Everything works with the keyboard and VoiceOver, and respects reduced motion.
 
 ## Tests

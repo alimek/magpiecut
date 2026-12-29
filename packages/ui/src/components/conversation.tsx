@@ -75,41 +75,59 @@ export function Conversation({
   }, [messages.length, loading]);
 
   return (
-    <section className={cx("mc-conversation", className)} aria-label={title}>
-      <header className="mc-conversation-header">
-        <h3 className="mc-conversation-title">{title}</h3>
+    <section
+      className={cx(
+        "flex h-full flex-col overflow-hidden rounded-lg border border-border-subtle bg-sidebar",
+        className,
+      )}
+      aria-label={title}
+    >
+      <header className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+        <h3 className="m-0 text-md font-semibold text-ink">{title}</h3>
         {headerActions}
       </header>
 
-      <div ref={scrollerRef} className="mc-conversation-messages" role="log" aria-live="polite">
+      <div
+        ref={scrollerRef}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        role="log"
+        aria-live="polite"
+      >
         {messages.length === 0 && !loading && !error ? (
-          <div className="mc-state-box">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-panel px-4 py-8 text-center text-secondary">
             <SparklesIcon size={18} />
-            <p className="mc-state-title">{emptyTitle}</p>
-            <p className="mc-state-desc">{emptyDescription}</p>
+            <p className="m-0 text-base font-medium text-ink">{emptyTitle}</p>
+            <p className="m-0 max-w-md text-sm text-secondary">{emptyDescription}</p>
           </div>
         ) : null}
 
         {messages.map((message) => {
           if (message.role === "user") {
             return (
-              <div key={message.id} className="mc-message-user">
+              <div
+                key={message.id}
+                className="max-w-5/6 self-end rounded-lg bg-control p-3 text-md text-ink"
+              >
                 {message.text}
               </div>
             );
           }
 
           return (
-            <div key={message.id} className="mc-message-assistant">
-              {message.heading ? <h4 className="mc-message-heading">{message.heading}</h4> : null}
-              {message.text ? <p style={{ margin: 0 }}>{message.text}</p> : null}
+            <div key={message.id} className="flex flex-col gap-2 text-md text-ink">
+              {message.heading ? (
+                <h4 className="m-0 text-md font-semibold text-ink">{message.heading}</h4>
+              ) : null}
+              {message.text ? <p className="m-0">{message.text}</p> : null}
               {message.changes && message.changes.length > 0 ? (
-                <ul className="mc-change-list">
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {message.changes.map((change) => (
-                    <li key={change.id} className="mc-change-item">
+                    <li key={change.id} className="flex items-start gap-2 text-sm text-secondary">
                       <span
-                        className="mc-change-dot"
-                        data-changed={change.changed ? "true" : undefined}
+                        className={cx(
+                          "mt-1.5 size-1.5 shrink-0 rounded-full",
+                          change.changed ? "bg-change" : "bg-muted",
+                        )}
                         aria-hidden="true"
                       />
                       <span>{change.text}</span>
@@ -118,7 +136,7 @@ export function Conversation({
                 </ul>
               ) : null}
               {message.actions && message.actions.length > 0 ? (
-                <div className="mc-conversation-actions">
+                <div className="mt-1 flex flex-wrap gap-2">
                   {message.actions.map((action) => (
                     <Button key={action.id} variant="secondary" size="sm" onClick={action.onClick}>
                       {action.label}
@@ -131,25 +149,26 @@ export function Conversation({
         })}
 
         {loading ? (
-          <div className="mc-message-assistant" aria-busy="true">
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "var(--mc-space-2)" }}>
-              <LoaderIcon size={14} className="mc-spinner" />
-              <span style={{ color: "var(--mc-ink-secondary)", fontSize: "var(--mc-text-sm)" }}>
-                {loadingLabel}
-              </span>
+          <div className="flex flex-col gap-2 text-md text-ink" aria-busy="true">
+            <div className="inline-flex items-center gap-2 text-sm text-secondary">
+              <LoaderIcon size={14} className="animate-spin motion-reduce:animate-none" />
+              <span>{loadingLabel}</span>
             </div>
           </div>
         ) : null}
 
         {error ? (
-          <div className="mc-state-box" data-tone="error" role="alert">
+          <div
+            className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-danger bg-panel px-4 py-8 text-center text-danger-ink"
+            role="alert"
+          >
             <AlertCircleIcon size={18} />
-            <p className="mc-state-title">{error}</p>
+            <p className="m-0 text-base font-medium text-ink">{error}</p>
           </div>
         ) : null}
       </div>
 
-      {footer ? <div className="mc-conversation-footer">{footer}</div> : null}
+      {footer ? <div className="border-t border-border-subtle p-3">{footer}</div> : null}
     </section>
   );
 }

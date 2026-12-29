@@ -34,8 +34,8 @@ export function SegmentedControl({
     <SdkSegmentedControl
       aria-label={ariaLabel}
       disabled={disabled}
-      {...(value !== undefined ? { value } : {})}
-      {...(defaultValue !== undefined ? { defaultValue } : {})}
+      {...(value !== undefined ? { value } : null)}
+      {...(defaultValue !== undefined ? { defaultValue } : null)}
       {...(onValueChange !== undefined
         ? {
             onValueChange: (next) => {
@@ -44,16 +44,27 @@ export function SegmentedControl({
               }
             },
           }
-        : {})}
-      className={cx("mc-segmented", className)}
+        : null)}
+      className={cx(
+        "relative isolate inline-flex items-center gap-0.5 rounded-md border border-border-subtle bg-panel p-0.5 data-disabled:opacity-45",
+        className,
+      )}
     >
-      <SegmentedControlIndicator className="mc-segmented-indicator" />
+      <SegmentedControlIndicator
+        className="pointer-events-none absolute z-0 rounded-sm bg-primary transition-all duration-150 motion-reduce:transition-none"
+        style={{
+          left: "var(--segmented-control-indicator-left, 0px)",
+          top: "var(--segmented-control-indicator-top, 2px)",
+          width: "var(--segmented-control-indicator-width, 0px)",
+          height: "var(--segmented-control-indicator-height, 28px)",
+        }}
+      />
       {options.map((option) => (
         <SegmentedControlItem
           key={option.value}
           value={option.value}
           disabled={option.disabled ?? false}
-          className="mc-segmented-item"
+          className="relative z-1 inline-flex h-control-sm cursor-pointer items-center justify-center gap-1 rounded-sm border-0 bg-transparent px-3 font-sans text-sm font-medium whitespace-nowrap text-secondary transition-colors duration-100 hover:not-data-checked:not-data-disabled:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-checked:text-primary-ink data-disabled:cursor-not-allowed data-disabled:opacity-40 motion-reduce:transition-none"
         >
           {option.label}
         </SegmentedControlItem>
