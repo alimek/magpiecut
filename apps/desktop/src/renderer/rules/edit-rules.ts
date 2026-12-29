@@ -5,10 +5,13 @@ import type {
   Cut,
   CutEdit,
   FrameRate,
+  JobEvent,
   MusicBrief,
   VideoClip,
 } from "@magpiecut/core";
-import type { Language, VoiceProblem } from "../api/contract.ts";
+
+export type Language = "en" | "pl";
+export type CutVoiceProblem = Extract<JobEvent, { _tag: "CutReady" }>["voiceProblems"][number];
 
 /** Polish plural forms: 1 -> one, 2-4 (except 12-14) -> few, 0/5+ -> many. */
 export function pluralPl(count: number, one: string, few: string, many: string): string {
@@ -84,23 +87,23 @@ export function cutDurationFrames(cut: Cut): number {
 /**
  * Find voice lines that run past the end of the film or were flagged by the backend.
  */
-export function findVoiceProblems(
+export function findCutVoiceProblems(
   cut: Cut,
-  reportedProblems?: ReadonlyArray<VoiceProblem>,
-): ReadonlyArray<VoiceProblem> {
+  reportedProblems?: ReadonlyArray<CutVoiceProblem>,
+): ReadonlyArray<CutVoiceProblem> {
   const filmEnd = cutDurationFrames(cut);
-  const byId = new Map<ClipId, VoiceProblem>();
+  const byId = new Map<ClipId, CutVoiceProblem>();
   for (const problem of reportedProblems ?? []) {
-    byId.set(problem.clipId, problem);
+    byId.set(problem.lineId, problem);
   }
   const lines = cut.voice.length > 0 ? cut.voice : (cut.voiceScript ?? []);
   for (const line of lines) {
     const end = line.startFrame + line.durationFrames;
     if (end > filmEnd && !byId.has(line.id)) {
       byId.set(line.id, {
-        clipId: line.id,
-        kind: "truncated",
-        overrunFrames: end - filmEnd,
+        _tag: "VoiceLineCutOff",
+        lineId: line.id,
+        missingFrames: end - filmEnd,
       });
     }
   }
@@ -149,12 +152,10 @@ export function translateVideoEdit(
     return null;
   }
 
-  // Check if order changed (Move)
   for (let i = 0; i < before.length; i += 1) {
     const b = before[i];
     const a = after[i];
     if (b && a && b.id !== a.id) {
-      // Find which clip moved the furthest from its original slot
       let movedId: ClipId | null = null;
       let targetIndex = -1;
       let maxDist = 0;
@@ -177,7 +178,6 @@ export function translateVideoEdit(
     }
   }
 
-  // Otherwise check if any clip's duration or start edge changed (Trim)
   for (const clip of before) {
     const span = after.find((item) => item.id === clip.id);
     if (!span) {

@@ -19,14 +19,22 @@ import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
 import { app, dialog, ipcMain, protocol, shell } from "electron";
-import type { WebContents } from "electron";
+import type { BrowserWindow } from "electron";
 import { editing } from "./ai";
 import { films, prepareCut } from "./film";
 import { failure, jobs } from "./jobs";
 import { media, visible } from "./media";
+import {
+  detectAppLanguage,
+  notifyBackgroundJobDone,
+  setApplicationMenu,
+  showNativeConfirm,
+  showNativeContextMenu,
+  updateDockProgress,
+} from "./native-ui";
 import { io, publicCut, publicProject, storage, usedIds } from "./storage";
 
-type Calls = Omit<DesktopApi, "onJobEvent">;
+type Calls = Omit<DesktopApi, "onJobEvent" | "onMenuAction">;
 type Handlers = {
   [K in keyof Calls]: (
     ...args: (typeof desktopMethods)[K]["args"]["Type"]
@@ -44,8 +52,17 @@ export async function desktop(
   resources: string,
   helperPath: string,
   page: string,
-  current: () => WebContents | undefined,
+  currentWindow: () => BrowserWindow | undefined,
 ) {
+  const current = () => currentWindow()?.webContents;
+  let menuLanguage: "en" | "pl" = detectAppLanguage();
+  const sendMenuAction = (action: "new-film" | "settings" | "export") => {
+    const target = current();
+    if (target && !target.isDestroyed() && target.getURL() === page) {
+      target.send("magpie:menu", action);
+    }
+  };
+  setApplicationMenu(menuLanguage, false, sendMenuAction);
   const home = app.getPath("userData");
   await mkdir(home, { recursive: true });
   // Remotion locates the browser cache relative to cwd. Finder may start us in /.
@@ -75,6 +92,9 @@ export async function desktop(
       : join(resources, "../../native/audio-helper/.build/release/magpie-audio"),
   });
   const job = jobs((event) => {
+    const win = currentWindow();
+    updateDockProgress(win, event);
+    notifyBackgroundJobDone(win, event, menuLanguage);
     const target = current();
     if (target && !target.isDestroyed() && target.getURL() === page) {
       target.send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
@@ -255,6 +275,23 @@ export async function desktop(
       };
       return store.write(project);
     },
+    updateProject: (id, update) =>
+      Effect.gen(function* () {
+        const project = yield* store.get(id);
+        const dims =
+          project.cuts.length === 0
+            ? {
+                width: update.brief.aspectRatio === "16:9" ? 1920 : 1080,
+                height: update.brief.aspectRatio === "9:16" ? 1920 : 1080,
+              }
+            : { width: project.width, height: project.height };
+        return yield* store.write({
+          ...project,
+          ...dims,
+          name: update.name,
+          brief: update.brief,
+        });
+      }).pipe(Semaphore.withPermit(lock)),
     setFootage: (id, ids) =>
       Effect.gen(function* () {
         const project = yield* store.get(id);
@@ -297,6 +334,28 @@ export async function desktop(
         shell.showItemInFolder(folder);
       }),
     cancelJob: job.cancel,
+    getAppVersion: () => Effect.succeed(app.getVersion()),
+    setMenuState: ({ language, canExport }) =>
+      Effect.sync(() => {
+        menuLanguage = language;
+        setApplicationMenu(language, canExport, sendMenuAction);
+      }),
+    showContextMenu: (items) =>
+      Effect.gen(function* () {
+        const win = currentWindow();
+        if (!win || win.isDestroyed()) {
+          return null;
+        }
+        return yield* io(() => showNativeContextMenu(win, items));
+      }),
+    confirmAction: (options) =>
+      Effect.gen(function* () {
+        const win = currentWindow();
+        if (!win || win.isDestroyed()) {
+          return false;
+        }
+        return yield* io(() => showNativeConfirm(win, options));
+      }),
   };
   const controller = new AbortController();
   const pending = new Set<Promise<unknown>>();

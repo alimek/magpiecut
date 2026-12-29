@@ -77,7 +77,7 @@ if (!app.requestSingleInstanceLock()) {
       resources,
       helper,
       pathToFileURL(fromDist("renderer/index.html")).href,
-      () => current?.webContents,
+      () => current,
     );
     let stopped = false;
     let stopping = false;

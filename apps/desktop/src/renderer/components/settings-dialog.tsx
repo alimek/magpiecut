@@ -1,7 +1,7 @@
-import { Banner, Button, Dialog, SegmentedControl } from "@magpiecut/ui";
+import type { Tool, ToolRole, Tools } from "@magpiecut/core";
+import { Banner, Button, Dialog, LogoMark, SegmentedControl } from "@magpiecut/ui";
 import type { SegmentedOption } from "@magpiecut/ui";
-import type { Language, ToolId, ToolRole, Tools } from "../api/contract.ts";
-import type { Messages } from "../i18n/index.ts";
+import type { Language, Messages } from "../i18n/index.ts";
 
 export interface SettingsDialogProps {
   readonly open: boolean;
@@ -9,7 +9,8 @@ export interface SettingsDialogProps {
   readonly language: Language;
   readonly onLanguageChange: (language: Language) => void;
   readonly tools: Tools;
-  readonly onChooseTool: (role: ToolRole, toolId: ToolId | null) => void;
+  readonly appVersion: string;
+  readonly onChooseTool: (role: ToolRole, toolId: Tool) => void;
   readonly t: Messages;
 }
 
@@ -19,34 +20,24 @@ export function SettingsDialog({
   language,
   onLanguageChange,
   tools,
+  appVersion,
   onChooseTool,
   t,
 }: SettingsDialogProps) {
-  const describeOptions: ReadonlyArray<SegmentedOption> = [
-    ...tools.installed
-      .filter((item) => item.canLookAtPictures)
-      .map((item) => ({ value: item.id, label: t.tools.names[item.id] })),
-    { value: "off", label: t.common.off },
-  ];
+  const describeOptions: ReadonlyArray<SegmentedOption> = tools.installed
+    .filter((item) => item.canLookAtPictures)
+    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
 
-  const planOptions: ReadonlyArray<SegmentedOption> = [
-    ...tools.installed
-      .filter((item) => item.canAnswerAsJson)
-      .map((item) => ({ value: item.id, label: t.tools.names[item.id] })),
-    { value: "off", label: t.common.off },
-  ];
+  const planOptions: ReadonlyArray<SegmentedOption> = tools.installed
+    .filter((item) => item.canAnswerAsJson)
+    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
 
-  const pictureOptions: ReadonlyArray<SegmentedOption> = [
-    ...tools.installed
-      .filter((item) => item.canMakePictures)
-      .map((item) => ({ value: item.id, label: t.tools.names[item.id] })),
-    { value: "off", label: t.common.off },
-  ];
+  const pictureOptions: ReadonlyArray<SegmentedOption> = tools.installed
+    .filter((item) => item.canMakePictures)
+    .map((item) => ({ value: item.id, label: t.tools.names[item.id] }));
 
   const handleRole = (role: ToolRole, value: string) => {
-    if (value === "off") {
-      onChooseTool(role, null);
-    } else if (value === "claude" || value === "codex" || value === "antigravity") {
+    if (value === "claude" || value === "codex" || value === "antigravity") {
       onChooseTool(role, value);
     }
   };
@@ -60,9 +51,18 @@ export function SettingsDialog({
       closeLabel={t.common.close}
       size="md"
       footer={
-        <Button variant="primary" onClick={() => onOpenChange(false)}>
-          {t.common.done}
-        </Button>
+        <div className="flex w-full items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <LogoMark size={20} />
+            <span>
+              {t.app.name}
+              {appVersion ? ` · ${t.app.versionLabel(appVersion)}` : ""}
+            </span>
+          </div>
+          <Button variant="primary" onClick={() => onOpenChange(false)}>
+            {t.common.done}
+          </Button>
+        </div>
       }
     >
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-card p-3">
@@ -93,35 +93,41 @@ export function SettingsDialog({
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-md text-ink">{t.settings.describeRole}</span>
-              <SegmentedControl
-                ariaLabel={t.settings.describeRole}
-                value={tools.describe?.tool ?? "off"}
-                onValueChange={(value) => handleRole("describe", value)}
-                options={describeOptions}
-              />
-            </div>
+            {describeOptions.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-md text-ink">{t.settings.describeRole}</span>
+                <SegmentedControl
+                  ariaLabel={t.settings.describeRole}
+                  value={tools.describe?.tool ?? describeOptions[0]?.value ?? ""}
+                  onValueChange={(value) => handleRole("describe", value)}
+                  options={describeOptions}
+                />
+              </div>
+            ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-md text-ink">{t.settings.planRole}</span>
-              <SegmentedControl
-                ariaLabel={t.settings.planRole}
-                value={tools.plan?.tool ?? "off"}
-                onValueChange={(value) => handleRole("plan", value)}
-                options={planOptions}
-              />
-            </div>
+            {planOptions.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-md text-ink">{t.settings.planRole}</span>
+                <SegmentedControl
+                  ariaLabel={t.settings.planRole}
+                  value={tools.plan?.tool ?? planOptions[0]?.value ?? ""}
+                  onValueChange={(value) => handleRole("plan", value)}
+                  options={planOptions}
+                />
+              </div>
+            ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-md text-ink">{t.settings.picturesRole}</span>
-              <SegmentedControl
-                ariaLabel={t.settings.picturesRole}
-                value={tools.pictures ?? "off"}
-                onValueChange={(value) => handleRole("pictures", value)}
-                options={pictureOptions}
-              />
-            </div>
+            {pictureOptions.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-md text-ink">{t.settings.picturesRole}</span>
+                <SegmentedControl
+                  ariaLabel={t.settings.picturesRole}
+                  value={tools.pictures ?? pictureOptions[0]?.value ?? ""}
+                  onValueChange={(value) => handleRole("pictures", value)}
+                  options={pictureOptions}
+                />
+              </div>
+            ) : null}
           </div>
         )}
       </div>

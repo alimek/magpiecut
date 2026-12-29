@@ -7,12 +7,12 @@ import {
   computeChangedIds,
   detectSystemLanguage,
   extractMusicKeywords,
-  findVoiceProblems,
+  findCutVoiceProblems,
   formatDurationMs,
   pluralEn,
   pluralPl,
   translateVideoEdit,
-} from "./edit-rules.ts";
+} from "../src/renderer/rules/edit-rules.ts";
 
 const asClip = Schema.decodeUnknownSync(ClipId);
 const asAsset = Schema.decodeUnknownSync(AssetId);
@@ -109,9 +109,13 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
   });
 
   it("detects truncated voice lines and builds an extend-last-shot Trim edit", () => {
-    const problems = findVoiceProblems(baseCut);
+    const problems = findCutVoiceProblems(baseCut);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toEqual({ clipId: "vo1", kind: "truncated", overrunFrames: 40 });
+    expect(problems[0]).toEqual({
+      _tag: "VoiceLineCutOff",
+      lineId: "vo1",
+      missingFrames: 40,
+    });
 
     const edit = buildExtendLastShotEdit(baseCut, 40);
     expect(edit).toEqual({

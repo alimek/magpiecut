@@ -7,7 +7,7 @@ export const pl: Messages = {
     savedLocally: "Zapisano na tym Macu",
     navAriaLabel: "Etapy pracy nad filmem",
     settingsLabel: "Ustawienia",
-    devScenarioLabel: "Scenariusz dev",
+    versionLabel: (version) => `Wersja ${version}`,
     nav: {
       film: "Film",
       footage: "Materiały",
@@ -16,7 +16,7 @@ export const pl: Messages = {
     },
     bridgeUnavailableTitle: "Proces aplikacji nie jest połączony",
     bridgeUnavailableDescription:
-      "Uruchom MagpieCut z procesem desktopowym, aby korzystać z Apple Photos, narzędzi AI i eksportu.",
+      "Uruchom MagpieCut jako aplikację desktopową, aby czytać materiały, uruchamiać narzędzia AI i eksportować.",
   },
   common: {
     cancel: "Anuluj",
@@ -28,6 +28,7 @@ export const pl: Messages = {
     dismiss: "Zamknij powiadomienie",
     notifications: "Powiadomienia",
     working: "Praca w toku…",
+    loading: "Ładowanie…",
     cancelled: "Przerwano zadanie.",
     off: "Wył.",
     local: "Na tym Macu",
@@ -36,6 +37,28 @@ export const pl: Messages = {
     disk: "Dysk",
     livePhoto: "Live",
     photo: "Zdjęcie",
+  },
+  contextMenu: {
+    openFilm: "Otwórz film",
+    newFilm: "Nowy film",
+    inspectClip: "Pokaż szczegóły",
+    describeClip: "Opisz to ujęcie",
+    jumpToClip: "Przejdź do ujęcia",
+    trimShorter: "Skróć o 1 s",
+    trimLonger: "Wydłuż o 1 s",
+    removeClip: "Usuń ujęcie z montażu",
+    confirmRemoveTitle: "Usunąć ujęcie z montażu?",
+    confirmRemoveMessage: (label) =>
+      `Ujęcie „${label}” zostanie usunięte w nowej wersji montażu. Oryginalny plik zostaje bez zmian.`,
+    confirmRemoveAction: "Usuń ujęcie",
+  },
+  cloudDescribe: {
+    title: (count) =>
+      `${count} ${pluralPl(count, "plik jest", "pliki są", "plików jest")} tylko w iCloud`,
+    description: (count, localCount) =>
+      `${count} ${pluralPl(count, "wybrany plik wymaga", "wybrane pliki wymagają", "wybranych plików wymaga")} pobrania z iCloud przed opisaniem.${localCount > 0 ? ` ${localCount} ${pluralPl(localCount, "plik jest", "pliki są", "plików jest")} już na tym Macu.` : ""} Nic nie pobieramy bez Twojej decyzji.`,
+    downloadAndDescribe: (count) => `Pobierz i opisz (${count} w iCloud)`,
+    skipCloud: (localCount) => `Pomiń iCloud, opisz ${localCount} z tego Maca`,
   },
   tools: {
     names: {
@@ -100,11 +123,10 @@ export const pl: Messages = {
       "Opisz historię, nastrój i tempo. Na przykład: zacznij spokojnie od drogi i krajobrazów, potem wędrówka, a na koniec ognisko.",
     promptHint: "Możesz też wkleić gotowy tekst lektora.",
     promptAriaLabel: "Opis filmu",
-    photosRowTitle: (albumCount) =>
-      `Photos: ${albumCount} ${pluralPl(albumCount, "album", "albumy", "albumów")}`,
-    photosRowNone: "Photos: nie wybrano albumów",
-    photosRowSummary: (selected, total) =>
-      `Wybrano ${selected} z ${total} ${pluralPl(total, "pliku", "plików", "plików")}`,
+    photosRowTitle: (count) =>
+      `Photos: ${count} ${pluralPl(count, "wybrany plik", "wybrane pliki", "wybranych plików")}`,
+    photosRowNone: "Photos: nie wybrano plików",
+    photosRowSubtitle: "Miniatury są lokalne; w Photos nic nie zmieniamy",
     changeSelection: "Zmień wybór",
     chooseFromPhotos: "Wybierz z Photos",
     diskRowTitle: (count) => `Dysk: ${count} ${pluralPl(count, "plik", "pliki", "plików")}`,
@@ -157,6 +179,8 @@ export const pl: Messages = {
     otherAlbums: "Pozostałe albumy",
     albumCount: (selected, total) => `${selected} z ${total}`,
     albumSelectedSummary: (selected, total) => `${selected} z ${total} wybranych`,
+    loadingAlbum: "Ładowanie albumu…",
+    openAlbumHint: "Kliknij album po lewej, aby przejrzeć jego zawartość.",
     deselectAlbum: "Odznacz album",
     selectAlbum: "Zaznacz album",
     describedBadge: "Opisane",
@@ -169,7 +193,7 @@ export const pl: Messages = {
     },
     footerSelected: (selected, toDescribe) => `${selected} wybranych, ${toDescribe} do opisania`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
-      `${alreadyDescribed} opisanych już w innych filmach. ${cloudOnly} jest tylko w iCloud.`,
+      `${alreadyDescribed} opisanych. ${cloudOnly} z wczytanych jest tylko w iCloud.`,
     qualityLabel: "Jakość do opisu",
     qualityAuto: "Automatyczna",
     qualityHigh: "Wysoka",
@@ -211,7 +235,6 @@ export const pl: Messages = {
     },
     meta: {
       recorded: "Nagrano",
-      location: "Miejsce",
       fileId: "ID pliku",
       source: "Źródło",
       original: "Oryginał",
@@ -245,7 +268,7 @@ export const pl: Messages = {
     downloadingOriginals: "Pobieranie…",
     voiceWarningTitle: "Kwestia lektora nie mieści się przed końcem filmu",
     voiceWarningDescription: (seconds) =>
-      `Ostatnie zdanie wystaje o ${seconds} s i urwie się w połowie. Skróć tekst albo wydłuż ostatnie ujęcie.`,
+      `Zdanie wystaje o ${seconds} s i urwie się w połowie. Skróć tekst albo wydłuż ostatnie ujęcie.`,
     shortenLine: "Skróć tekst",
     extendLastShot: "Wydłuż ostatnie ujęcie",
     conversationTitle: "Rozmowa o filmie",
@@ -280,9 +303,7 @@ export const pl: Messages = {
         "Zainstalowane są tylko podstawowe głosy. Pobierz lepsze w Ustawienia systemowe → Dostępność → Czytana zawartość.",
       voicePickerLabel: "Głos",
       linesHeading: "Kwestie",
-      listenLine: "Odsłuchaj",
-      previewingSilent: "Podgląd jest wyciszony.",
-      rerecordVoice: "Nagraj lektora ponownie",
+      rerecordVoice: "Nagraj lektora",
       recordingVoice: "Nagrywanie…",
       noVoiceLines: "Ta wersja nie ma kwestii lektora.",
       musicHeading: "Muzyka",
@@ -320,8 +341,7 @@ export const pl: Messages = {
     finishHeading: "Dokończysz tam ręcznie",
     finishItems: ["Korekcja kolorów", "Efekty i przejścia DaVinci", "Końcowy render"],
     exportButton: "Eksportuj",
-    exportingButton: "Eksportowanie…",
-    destinationHint: (filmName) => `~/Filmy/${filmName}/Eksport`,
+    destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
   },
   exportedDialog: {
     title: "Film i projekt są gotowe",
@@ -338,13 +358,16 @@ export const pl: Messages = {
     graphicsDetail: "Mapa i napisy z przezroczystym tłem",
     howToOpenHeading: "Jak otworzyć w DaVinci",
     howToOpenBody:
-      "Wybierz File → Import → Timeline i wskaż plik .fcpxml. Nie usuwaj folderu Materiały, bo projekt z niego korzysta. Oryginały w Photos zostają bez zmian.",
+      "Wybierz File → Import → Timeline i wskaż plik .fcpxml. Nie usuwaj folderu Media, bo projekt z niego korzysta. Oryginały w Photos zostają bez zmian.",
     showInFinder: "Pokaż w Finderze",
     backToEdit: "Wróć do montażu",
   },
   jobStages: {
     describing: "Opisywanie materiałów",
     planning: "Układanie montażu",
+    downloading: "Pobieranie z iCloud",
+    recording: "Nagrywanie lektora",
+    music: "Przygotowywanie muzyki",
     copying: "Kopiowanie oryginałów",
     browser: "Pobieranie przeglądarki renderującej",
     preparing: "Przygotowywanie plików",
@@ -352,10 +375,16 @@ export const pl: Messages = {
     encoding: "Kodowanie wideo",
     muxing: "Łączenie dźwięku i obrazu",
     timeline: "Zapisywanie osi czasu",
-    recording: "Nagrywanie lektora",
   },
   errors: {
     InvalidRequest: "Nieprawidłowe żądanie.",
+    InvalidEdit: "Nie udało się zastosować tej zmiany w montażu.",
+    InvalidVideo: "Ta zmiana spowodowałaby nieprawidłową ścieżkę wideo.",
+    VoiceMissing: "Wybrany głos systemowy nie jest dostępny na tym Macu.",
+    NothingSpoken: "Nagranie lektora nie zawierało mowy.",
+    VoiceLineRejected: "Nie udało się nagrać jednej z kwestii lektora.",
+    NoVoiceScript: "Ta wersja nie ma tekstu lektora do nagrania.",
+    MusicUnusable: "Nie udało się użyć tego pliku muzycznego. Wybierz MP3, M4A, WAV lub AIFF.",
     Busy: "Inne zadanie już trwa. Poczekaj aż się zakończy lub je anuluj.",
     StorageFailed: "Nie udało się zapisać danych projektu na dysku.",
     DamagedFile: "Plik projektu lub opisu jest uszkodzony i nie można go odczytać.",

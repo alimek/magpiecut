@@ -1,5 +1,5 @@
-import type { Language } from "../api/contract.ts";
 import { detectSystemLanguage } from "../rules/edit-rules.ts";
+import type { Language } from "../rules/edit-rules.ts";
 import { en } from "./en.ts";
 import { pl } from "./pl.ts";
 import type { Messages } from "./types.ts";
@@ -41,3 +41,4 @@ export function persistLanguage(language: Language): void {
 }
 
 export type { Messages } from "./types.ts";
+export type { Language } from "../rules/edit-rules.ts";

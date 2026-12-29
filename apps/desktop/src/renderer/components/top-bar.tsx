@@ -1,5 +1,5 @@
-import { IconButton, Menu, SettingsIcon, SlidersIcon, Tabs } from "@magpiecut/ui";
-import type { MenuEntry, TabItem } from "@magpiecut/ui";
+import { IconButton, SettingsIcon, Tabs } from "@magpiecut/ui";
+import type { TabItem } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
 
 export type ScreenTab = "film" | "footage" | "edit" | "export";
@@ -12,24 +12,8 @@ export interface TopBarProps {
   readonly canOpenExport: boolean;
   readonly onSelectTab: (tab: ScreenTab) => void;
   readonly onOpenSettings: () => void;
-  readonly isDevMock: boolean;
-  readonly devScenario?: string;
-  readonly onSelectDevScenario?: (scenario: string) => void;
   readonly t: Messages;
 }
-
-const DEV_SCENARIOS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
-  { id: "default", label: "Default (full library)" },
-  { id: "emptyLibrary", label: "Empty library" },
-  { id: "noPhotosAccess", label: "No Photos access" },
-  { id: "limitedPhotosAccess", label: "Limited Photos access" },
-  { id: "noAiTool", label: "No AI tool installed" },
-  { id: "oneAiTool", label: "One AI tool only (Claude)" },
-  { id: "damagedProjects", label: "Damaged projects (2)" },
-  { id: "cloudOnlyAndVoiceWarning", label: "Cloud-only + voice warning" },
-  { id: "failNextJob", label: "Fail next job" },
-  { id: "slowWork", label: "Slow work (3x)" },
-];
 
 export function TopBar({
   filmTitle,
@@ -39,9 +23,6 @@ export function TopBar({
   canOpenExport,
   onSelectTab,
   onOpenSettings,
-  isDevMock,
-  devScenario,
-  onSelectDevScenario,
   t,
 }: TopBarProps) {
   const navItems: ReadonlyArray<TabItem> = [
@@ -49,19 +30,6 @@ export function TopBar({
     { value: "footage", label: t.app.nav.footage, disabled: !canOpenFootage },
     { value: "edit", label: t.app.nav.edit, disabled: !canOpenEdit },
     { value: "export", label: t.app.nav.export, disabled: !canOpenExport },
-  ];
-
-  const devMenuItems: ReadonlyArray<MenuEntry> = [
-    {
-      kind: "group",
-      id: "dev-scenarios",
-      label: t.app.devScenarioLabel,
-      items: DEV_SCENARIOS.map((item) => ({
-        kind: "item",
-        value: item.id,
-        label: item.id === devScenario ? `✓ ${item.label}` : item.label,
-      })),
-    },
   ];
 
   return (
@@ -86,21 +54,6 @@ export function TopBar({
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
         <span className="hidden text-xs text-muted md:inline">{t.app.savedLocally}</span>
-        {isDevMock && onSelectDevScenario ? (
-          <Menu
-            align="end"
-            items={devMenuItems}
-            onAction={onSelectDevScenario}
-            trigger={
-              <IconButton
-                icon={<SlidersIcon size={15} />}
-                label={t.app.devScenarioLabel}
-                size="sm"
-                variant="ghost"
-              />
-            }
-          />
-        ) : null}
         <IconButton
           icon={<SettingsIcon size={15} />}
           label={t.app.settingsLabel}

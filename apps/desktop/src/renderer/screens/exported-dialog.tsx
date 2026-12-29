@@ -4,7 +4,7 @@ import type { Messages } from "../i18n/index.ts";
 export interface ExportedDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly filmName: string;
+  readonly folderPath: string;
   readonly durationLabel: string;
   readonly usedShotsCount: number;
   readonly files: ReadonlyArray<string>;
@@ -16,7 +16,7 @@ export interface ExportedDialogProps {
 export function ExportedDialog({
   open,
   onOpenChange,
-  filmName,
+  folderPath,
   durationLabel,
   usedShotsCount,
   files,
@@ -29,7 +29,7 @@ export function ExportedDialog({
   for (const file of files) {
     if (file.endsWith(".mp4")) {
       rows.push({ left: file, right: t.exportedDialog.readyFilm(durationLabel) });
-    } else if (file.includes("Final Cut")) {
+    } else if (file.includes("finalcut")) {
       rows.push({ left: file, right: t.exportedDialog.finalcutTimeline });
     } else {
       rows.push({ left: file, right: t.exportedDialog.davinciTimeline });
@@ -47,7 +47,7 @@ export function ExportedDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t.exportedDialog.title}
-      description={t.exportedDialog.savedTo(t.exportDialog.destinationHint(filmName))}
+      description={t.exportedDialog.savedTo(folderPath)}
       closeLabel={t.common.close}
       size="md"
       footer={

@@ -1,4 +1,13 @@
-import type { AssetId, Cut, CutEdit, Project } from "@magpiecut/core";
+import { thumbnailUrl } from "@magpiecut/core";
+import type {
+  ClipId,
+  Cut,
+  CutEdit,
+  FootageItem,
+  Preview,
+  Project,
+  VideoClip,
+} from "@magpiecut/core";
 import { CutPreview } from "@magpiecut/render/preview";
 import type { CutPreviewHandle } from "@magpiecut/render/preview";
 import {
@@ -25,23 +34,19 @@ import {
 } from "@magpiecut/ui";
 import type { ConversationMessage, TimelineClip, TimelineTrack } from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  FootageItem,
-  Preview,
-  VoiceCorrection,
-  VoiceOption,
-  VoiceProblem,
-} from "../api/contract.ts";
+import type { VoiceOption } from "../hooks/use-edit-session.ts";
+import { useRealWaveforms } from "../hooks/use-waveforms.ts";
 import type { Messages } from "../i18n/index.ts";
 import {
   buildExtendLastShotEdit,
   computeChangedIds,
   cutDurationFrames,
   extractMusicKeywords,
-  findVoiceProblems,
+  findCutVoiceProblems,
   formatFramesShort,
   translateVideoEdit,
 } from "../rules/edit-rules.ts";
+import type { CutVoiceProblem } from "../rules/edit-rules.ts";
 
 export interface EditScreenProps {
   readonly project: Project;
@@ -51,7 +56,7 @@ export interface EditScreenProps {
   readonly preview: Preview | null;
   readonly assets: ReadonlyArray<FootageItem>;
   readonly changesByCutId: ReadonlyMap<string, ReadonlyArray<string>>;
-  readonly reportedVoiceProblems: ReadonlyArray<VoiceProblem>;
+  readonly reportedVoiceProblems: ReadonlyArray<CutVoiceProblem>;
   readonly voices: ReadonlyArray<VoiceOption>;
   readonly onlyBasicVoices: boolean;
   readonly selectedVoiceId: string;
@@ -62,29 +67,18 @@ export interface EditScreenProps {
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly onManualEdit: (edit: CutEdit) => void;
+  readonly onTimelineClipContextMenu: (clip: VideoClip, fps: number, onJump: () => void) => void;
   readonly onPrepareMedia: () => void;
   readonly onRecordVoiceOver: (
     voiceId: string,
-    corrections: ReadonlyArray<VoiceCorrection>,
+    corrections: ReadonlyArray<{ readonly id: ClipId; readonly text: string }>,
   ) => void;
   readonly onPickMusic: () => void;
   readonly onBackToFootage: () => void;
-  readonly resolveThumbnailUrl: (assetId: AssetId) => string;
   readonly t: Messages;
 }
 
 type LeftTab = "script" | "footage" | "audio";
-
-function deterministicWave(seedText: string, bars: number): ReadonlyArray<number> {
-  let seed = 0;
-  for (let i = 0; i < seedText.length; i += 1) {
-    seed = (seed * 31 + seedText.charCodeAt(i)) % 997;
-  }
-  return Array.from({ length: bars }, (_, idx) => {
-    const val = Math.abs(Math.sin((idx + 1) * 0.48 + seed * 0.7) * Math.cos((idx + 2) * 0.19));
-    return Math.max(0.18, Math.min(0.95, val * 0.88 + 0.14));
-  });
-}
 
 function formatTimecodeLong(frame: number, fps: number): string {
   const safeFps = Math.max(1, Math.round(fps));
@@ -115,24 +109,24 @@ export function EditScreen({
   onSelectVersion,
   onRevise,
   onManualEdit,
+  onTimelineClipContextMenu,
   onPrepareMedia,
   onRecordVoiceOver,
   onPickMusic,
   onBackToFootage,
-  resolveThumbnailUrl,
   t,
 }: EditScreenProps) {
   const [leftTab, setLeftTab] = useState<LeftTab>("script");
   const [playheadFrame, setPlayheadFrame] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  // Default muted so preview never plays sound out loud unexpectedly.
-  const [isMuted, setIsMuted] = useState(true);
+  // Sound in preview is on by default.
+  const [isMuted, setIsMuted] = useState(false);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [voiceDrafts, setVoiceDrafts] = useState<Record<string, string>>(() => {
     if (!cut) {
       return {};
     }
-    const lines = cut.voice.length > 0 ? cut.voice : (cut.voiceScript ?? []);
+    const lines = cut.voiceScript ?? cut.voice;
     const drafts: Record<string, string> = {};
     for (const line of lines) {
       drafts[line.id] = line.text;
@@ -180,14 +174,37 @@ export function EditScreen({
   );
 
   const voiceProblems = useMemo(
-    () => (cut ? findVoiceProblems(cut, reportedVoiceProblems) : []),
+    () => (cut ? findCutVoiceProblems(cut, reportedVoiceProblems) : []),
     [cut, reportedVoiceProblems],
   );
 
   const voiceProblemIds = useMemo(
-    () => new Set<string>(voiceProblems.map((p) => p.clipId)),
+    () => new Set<string>(voiceProblems.map((p) => p.lineId)),
     [voiceProblems],
   );
+
+  // Decode real waveforms from actual voice & music audio URLs (never invent fake ones)
+  const audioSources = useMemo(() => {
+    if (!cut || !preview) {
+      return [];
+    }
+    const list: Array<{ readonly key: string; readonly url: string; readonly bars: number }> = [];
+    for (const voice of cut.voice) {
+      const url = preview.mediaUrls.generated[voice.path];
+      if (url) {
+        list.push({ key: voice.id, url, bars: 48 });
+      }
+    }
+    for (const music of cut.music) {
+      const url = preview.mediaUrls.generated[music.path];
+      if (url) {
+        list.push({ key: music.id, url, bars: 140 });
+      }
+    }
+    return list;
+  }, [cut, preview]);
+
+  const realWaveforms = useRealWaveforms(audioSources);
 
   const tracks: ReadonlyArray<TimelineTrack> = useMemo(
     () => [
@@ -219,7 +236,7 @@ export function EditScreen({
     }
 
     for (const clip of cut.video) {
-      const thumbUrl = resolveThumbnailUrl(clip.assetId);
+      const thumbUrl = thumbnailUrl(clip.assetId);
       const repeats = clip.durationFrames > 220 ? 3 : 2;
       list.push({
         id: clip.id,
@@ -247,6 +264,7 @@ export function EditScreen({
     }
 
     for (const voice of cut.voice) {
+      const wave = realWaveforms.get(voice.id);
       list.push({
         id: voice.id,
         track: "voiceover",
@@ -256,11 +274,12 @@ export function EditScreen({
         highlighted: changedIds.clipIds.has(voice.id),
         warning: voiceProblemIds.has(voice.id),
         locked: true,
-        waveform: deterministicWave(voice.id, 44),
+        ...(wave ? { waveform: wave } : null),
       });
     }
 
     for (const music of cut.music) {
+      const wave = realWaveforms.get(music.id);
       list.push({
         id: music.id,
         track: "music",
@@ -269,12 +288,12 @@ export function EditScreen({
         label: music.title,
         highlighted: changedIds.clipIds.has(music.id),
         locked: true,
-        waveform: deterministicWave(music.title, 140),
+        ...(wave ? { waveform: wave } : null),
       });
     }
 
     return list;
-  }, [cut, changedIds.clipIds, resolveThumbnailUrl, totalFrames, voiceProblemIds]);
+  }, [cut, changedIds.clipIds, realWaveforms, totalFrames, voiceProblemIds]);
 
   const handleClipsChange = useCallback(
     (nextClips: Array<TimelineClip>) => {
@@ -306,22 +325,11 @@ export function EditScreen({
         : t.edit.versionScenesAndShots(cut.scenes.length, cut.video.length);
 
     const notedChanges = changesByCutId.get(cut.id) ?? [];
-    const bulletItems =
-      notedChanges.length > 0
-        ? notedChanges.map((text, idx) => ({
-            id: `note-${idx}`,
-            text,
-            changed: Boolean(previousCut) && idx < notedChanges.length - 1,
-          }))
-        : previousCut
-          ? [
-              {
-                id: "auto-1",
-                text: `${changedIds.clipIds.size} updated elements highlighted in orange.`,
-                changed: changedIds.clipIds.size > 0,
-              },
-            ]
-          : [];
+    const bulletItems = notedChanges.map((text, idx) => ({
+      id: `note-${idx}`,
+      text,
+      changed: Boolean(previousCut),
+    }));
 
     const actions = previousCut
       ? [
@@ -403,25 +411,25 @@ export function EditScreen({
     if (!primaryVoiceProblem) {
       return;
     }
-    const edit = buildExtendLastShotEdit(cut, primaryVoiceProblem.overrunFrames + fps);
+    const edit = buildExtendLastShotEdit(cut, primaryVoiceProblem.missingFrames + fps);
     if (edit) {
       onManualEdit(edit);
     }
   };
 
-  const voiceLines = cut.voice.length > 0 ? cut.voice : (cut.voiceScript ?? []);
+  const voiceLines = cut.voiceScript ?? cut.voice;
   const handleRerecordVoice = () => {
-    const corrections: Array<VoiceCorrection> = [];
+    const corrections: Array<{ readonly id: ClipId; readonly text: string }> = [];
     for (const line of voiceLines) {
       const draft = voiceDrafts[line.id];
       if (draft !== undefined) {
-        corrections.push({ clipId: line.id, text: draft });
+        corrections.push({ id: line.id, text: draft });
       }
     }
-    onRecordVoiceOver(selectedVoiceId || voices[0]?.id || "default", corrections);
+    onRecordVoiceOver(selectedVoiceId || voices[0]?.id || "", corrections);
   };
 
-  const missingCloudCount = preview?.missingAssetIds?.length ?? 0;
+  const missingCloudCount = preview?.missingAssetIds.length ?? 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
@@ -468,7 +476,7 @@ export function EditScreen({
                       thumbnail={
                         firstShot ? (
                           <img
-                            src={resolveThumbnailUrl(firstShot.assetId)}
+                            src={thumbnailUrl(firstShot.assetId)}
                             alt=""
                             className="size-full object-cover"
                           />
@@ -496,7 +504,7 @@ export function EditScreen({
                       }}
                       thumbnail={
                         <img
-                          src={resolveThumbnailUrl(asset.id)}
+                          src={thumbnailUrl(asset.id)}
                           alt=""
                           className="size-full object-cover"
                         />
@@ -560,16 +568,7 @@ export function EditScreen({
                               <span className="font-mono text-xs text-muted tabular-nums">
                                 {formatFramesShort(line.startFrame, fps)}
                               </span>
-                              <div className="flex items-center gap-1">
-                                {hasWarn ? <Badge tone="warning">!</Badge> : null}
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => seekToFrame(line.startFrame)}
-                                >
-                                  {t.edit.audioPanel.listenLine}
-                                </Button>
-                              </div>
+                              {hasWarn ? <Badge tone="warning">!</Badge> : null}
                             </div>
                             <TextField
                               ariaLabel={t.edit.audioPanel.linesHeading}
@@ -585,6 +584,7 @@ export function EditScreen({
                         size="sm"
                         variant="secondary"
                         loading={recordingVoice}
+                        disabled={voices.length === 0}
                         onClick={handleRerecordVoice}
                       >
                         {recordingVoice
@@ -654,7 +654,7 @@ export function EditScreen({
               tone="warning"
               title={t.edit.voiceWarningTitle}
               description={t.edit.voiceWarningDescription(
-                (primaryVoiceProblem.overrunFrames / fps).toFixed(1),
+                (primaryVoiceProblem.missingFrames / fps).toFixed(1),
               )}
               className="w-full max-w-3xl"
               action={
@@ -745,7 +745,7 @@ export function EditScreen({
             title={t.edit.conversationTitle}
             className="rounded-none border-0"
             headerActions={
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {allCuts.map((item) => (
                   <Button
                     key={item.id}
@@ -775,7 +775,21 @@ export function EditScreen({
       </div>
 
       {/* Bottom timeline */}
-      <div className="shrink-0 border-t border-border-subtle">
+      <div
+        className="shrink-0 border-t border-border-subtle"
+        onContextMenu={(event) => {
+          const targetClip = selectedClipId
+            ? cut.video.find((c) => c.id === selectedClipId)
+            : cut.video.find(
+                (c) =>
+                  playheadFrame >= c.startFrame && playheadFrame < c.startFrame + c.durationFrames,
+              );
+          if (targetClip) {
+            event.preventDefault();
+            onTimelineClipContextMenu(targetClip, fps, () => seekToFrame(targetClip.startFrame));
+          }
+        }}
+      >
         <Timeline
           ariaLabel={t.edit.timelineAriaLabel}
           tracks={tracks}

@@ -1,4 +1,6 @@
-import type { DesktopError, JobStage, ToolId } from "../api/contract.ts";
+import type { DesktopError, JobEvent, Tool } from "@magpiecut/core";
+
+export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
 export interface Messages {
   readonly app: {
@@ -6,7 +8,7 @@ export interface Messages {
     readonly savedLocally: string;
     readonly navAriaLabel: string;
     readonly settingsLabel: string;
-    readonly devScenarioLabel: string;
+    readonly versionLabel: (version: string) => string;
     readonly nav: {
       readonly film: string;
       readonly footage: string;
@@ -26,6 +28,7 @@ export interface Messages {
     readonly dismiss: string;
     readonly notifications: string;
     readonly working: string;
+    readonly loading: string;
     readonly cancelled: string;
     readonly off: string;
     readonly local: string;
@@ -35,8 +38,27 @@ export interface Messages {
     readonly livePhoto: string;
     readonly photo: string;
   };
+  readonly contextMenu: {
+    readonly openFilm: string;
+    readonly newFilm: string;
+    readonly inspectClip: string;
+    readonly describeClip: string;
+    readonly jumpToClip: string;
+    readonly trimShorter: string;
+    readonly trimLonger: string;
+    readonly removeClip: string;
+    readonly confirmRemoveTitle: string;
+    readonly confirmRemoveMessage: (label: string) => string;
+    readonly confirmRemoveAction: string;
+  };
+  readonly cloudDescribe: {
+    readonly title: (count: number) => string;
+    readonly description: (count: number, localCount: number) => string;
+    readonly downloadAndDescribe: (count: number) => string;
+    readonly skipCloud: (localCount: number) => string;
+  };
   readonly tools: {
-    readonly names: Record<ToolId, string>;
+    readonly names: Record<Tool, string>;
     readonly roles: {
       readonly scriptAndEdit: string;
       readonly describe: string;
@@ -86,9 +108,9 @@ export interface Messages {
     readonly promptPlaceholder: string;
     readonly promptHint: string;
     readonly promptAriaLabel: string;
-    readonly photosRowTitle: (albumCount: number) => string;
+    readonly photosRowTitle: (count: number) => string;
     readonly photosRowNone: string;
-    readonly photosRowSummary: (selected: number, total: number) => string;
+    readonly photosRowSubtitle: string;
     readonly changeSelection: string;
     readonly chooseFromPhotos: string;
     readonly diskRowTitle: (count: number) => string;
@@ -136,6 +158,8 @@ export interface Messages {
     readonly otherAlbums: string;
     readonly albumCount: (selected: number, total: number) => string;
     readonly albumSelectedSummary: (selected: number, total: number) => string;
+    readonly loadingAlbum: string;
+    readonly openAlbumHint: string;
     readonly deselectAlbum: string;
     readonly selectAlbum: string;
     readonly describedBadge: string;
@@ -187,7 +211,6 @@ export interface Messages {
     };
     readonly meta: {
       readonly recorded: string;
-      readonly location: string;
       readonly fileId: string;
       readonly source: string;
       readonly original: string;
@@ -250,8 +273,6 @@ export interface Messages {
       readonly onlyBasicNotice: string;
       readonly voicePickerLabel: string;
       readonly linesHeading: string;
-      readonly listenLine: string;
-      readonly previewingSilent: string;
       readonly rerecordVoice: string;
       readonly recordingVoice: string;
       readonly noVoiceLines: string;
@@ -282,7 +303,6 @@ export interface Messages {
     readonly finishHeading: string;
     readonly finishItems: readonly [string, string, string];
     readonly exportButton: string;
-    readonly exportingButton: string;
     readonly destinationHint: (filmName: string) => string;
   };
   readonly exportedDialog: {

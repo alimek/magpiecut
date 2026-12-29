@@ -1,4 +1,4 @@
-import { desktopMethods, JobEvent } from "@magpiecut/core";
+import { desktopMethods, JobEvent, MenuAction } from "@magpiecut/core";
 import type { DesktopApi } from "@magpiecut/core";
 import { Schema } from "effect";
 import { contextBridge, ipcRenderer } from "electron";
@@ -20,4 +20,12 @@ const onJobEvent: DesktopApi["onJobEvent"] = (listener) => {
     ipcRenderer.off("magpie:event", receive);
   };
 };
-contextBridge.exposeInMainWorld("magpie", { ...calls, onJobEvent });
+const onMenuAction: DesktopApi["onMenuAction"] = (listener) => {
+  const receive = (_: unknown, data: unknown) =>
+    listener(Schema.decodeUnknownSync(MenuAction)(data));
+  ipcRenderer.on("magpie:menu", receive);
+  return () => {
+    ipcRenderer.off("magpie:menu", receive);
+  };
+};
+contextBridge.exposeInMainWorld("magpie", { ...calls, onJobEvent, onMenuAction });

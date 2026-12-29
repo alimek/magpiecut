@@ -1,5 +1,5 @@
+import type { Tools } from "@magpiecut/core";
 import { Button, Dialog, ShieldIcon } from "@magpiecut/ui";
-import type { Tools } from "../api/contract.ts";
 import type { Messages } from "../i18n/index.ts";
 
 export interface ConsentDialogProps {

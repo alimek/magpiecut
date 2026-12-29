@@ -1,4 +1,5 @@
-import type { AssetDescription, AssetId } from "@magpiecut/core";
+import { thumbnailUrl } from "@magpiecut/core";
+import type { AssetDescription, AssetId, FootageItem } from "@magpiecut/core";
 import {
   Banner,
   Button,
@@ -12,7 +13,6 @@ import {
   TextField,
 } from "@magpiecut/ui";
 import { useMemo, useState } from "react";
-import type { FootageItem } from "../api/contract.ts";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs } from "../rules/edit-rules.ts";
 
@@ -25,9 +25,9 @@ export interface FootageScreenProps {
   readonly canPlan: boolean;
   readonly onCancelJob: () => void;
   readonly onDescribeRemaining: () => void;
+  readonly onAssetContextMenu: (asset: FootageItem, isDescribed: boolean) => void;
   readonly onAddFootage: () => void;
   readonly onBuildFilm: () => void;
-  readonly resolveThumbnailUrl: (assetId: AssetId) => string;
   readonly t: Messages;
 }
 
@@ -49,9 +49,9 @@ export function FootageScreen({
   canPlan,
   onCancelJob,
   onDescribeRemaining,
+  onAssetContextMenu,
   onAddFootage,
   onBuildFilm,
-  resolveThumbnailUrl,
   t,
 }: FootageScreenProps) {
   const [search, setSearch] = useState("");
@@ -243,12 +243,17 @@ export function FootageScreen({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(item.id)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setSelectedId(item.id);
+                      onAssetContextMenu(item, desc !== undefined);
+                    }}
                     className="flex flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <MediaThumbnail
                       media={
                         <img
-                          src={resolveThumbnailUrl(item.id)}
+                          src={thumbnailUrl(item.id)}
                           alt=""
                           className="size-full object-cover"
                         />
@@ -284,7 +289,7 @@ export function FootageScreen({
             <div className="flex flex-col gap-4">
               <div className="aspect-video w-full overflow-hidden rounded-lg bg-card">
                 <img
-                  src={resolveThumbnailUrl(selectedAsset.id)}
+                  src={thumbnailUrl(selectedAsset.id)}
                   alt=""
                   className="size-full object-cover"
                 />
@@ -370,7 +375,7 @@ export function FootageScreen({
           {planningJob ? (
             <div className="flex flex-col gap-2">
               <Progress
-                value={planningJob.done}
+                value={planningJob.total > 0 ? planningJob.done : null}
                 max={Math.max(1, planningJob.total)}
                 label={t.footage.buildingFilm}
                 tone="accent"

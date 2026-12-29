@@ -1,14 +1,24 @@
-import type { AssetDescription, AssetId, Brief, Project, ProjectId } from "@magpiecut/core";
+import { thumbnailUrl } from "@magpiecut/core";
+import type {
+  AssetDescription,
+  AssetId,
+  Brief,
+  FootageItem,
+  PhotosAccess,
+  Project,
+  ProjectId,
+  Tools,
+} from "@magpiecut/core";
 import {
   Banner,
   Button,
   FilmIcon,
+  LogoMark,
   PlusIcon,
   ScrollArea,
   SegmentedControl,
   SidebarRow,
 } from "@magpiecut/ui";
-import type { FootageItem, PhotosAccess, Tools } from "../api/contract.ts";
 import type { Messages } from "../i18n/index.ts";
 import { cutDurationFrames, formatFramesShort } from "../rules/edit-rules.ts";
 
@@ -21,10 +31,9 @@ export interface NewFilmScreenProps {
   readonly onFilmNameChange: (name: string) => void;
   readonly onBriefChange: (brief: Brief) => void;
   readonly onSelectProject: (projectId: ProjectId) => void;
+  readonly onFilmContextMenu: (projectId: ProjectId) => void;
   readonly onStartNewFilm: () => void;
   readonly selectedAssets: ReadonlyArray<FootageItem>;
-  readonly photosAlbumCount: number;
-  readonly photosTotalInAlbums: number;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly photosAccess: PhotosAccess;
   readonly onRequestPhotosAccess: () => void;
@@ -34,8 +43,6 @@ export interface NewFilmScreenProps {
   readonly onOpenSettings: () => void;
   readonly onPrimaryAction: () => void;
   readonly primaryBusy: boolean;
-  readonly isBridgeUnavailable: boolean;
-  readonly resolveThumbnailUrl: (assetId: AssetId) => string;
   readonly t: Messages;
 }
 
@@ -48,10 +55,9 @@ export function NewFilmScreen({
   onFilmNameChange,
   onBriefChange,
   onSelectProject,
+  onFilmContextMenu,
   onStartNewFilm,
   selectedAssets,
-  photosAlbumCount,
-  photosTotalInAlbums,
   descriptions,
   photosAccess,
   onRequestPhotosAccess,
@@ -61,8 +67,6 @@ export function NewFilmScreen({
   onOpenSettings,
   onPrimaryAction,
   primaryBusy,
-  isBridgeUnavailable,
-  resolveThumbnailUrl,
   t,
 }: NewFilmScreenProps) {
   const photosAssets = selectedAssets.filter((item) => item.source === "Photos");
@@ -111,7 +115,7 @@ export function NewFilmScreen({
         <ScrollArea ariaLabel={t.newFilm.sidebarHeading} className="min-h-0 flex-1">
           {projects.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-panel px-3 py-6 text-center">
-              <FilmIcon size={20} className="text-muted" />
+              <LogoMark size={36} />
               <p className="m-0 text-sm font-medium text-ink">{t.newFilm.emptyLibraryTitle}</p>
               <p className="m-0 text-xs text-secondary">{t.newFilm.emptyLibraryDescription}</p>
             </div>
@@ -125,26 +129,33 @@ export function NewFilmScreen({
                   : t.newFilm.noCutYet;
                 const coverId = project.assetIds[0];
                 return (
-                  <SidebarRow
+                  <div
                     key={project.id}
-                    title={project.name}
-                    subtitle={subtitle}
-                    selected={project.id === activeProjectId}
-                    onClick={() => onSelectProject(project.id)}
-                    thumbnail={
-                      coverId ? (
-                        <img
-                          src={resolveThumbnailUrl(coverId)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center bg-control text-muted">
-                          <FilmIcon size={14} />
-                        </div>
-                      )
-                    }
-                  />
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      onFilmContextMenu(project.id);
+                    }}
+                  >
+                    <SidebarRow
+                      title={project.name}
+                      subtitle={subtitle}
+                      selected={project.id === activeProjectId}
+                      onClick={() => onSelectProject(project.id)}
+                      thumbnail={
+                        coverId ? (
+                          <img
+                            src={thumbnailUrl(coverId)}
+                            alt=""
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex size-full items-center justify-center bg-control text-muted">
+                            <FilmIcon size={14} />
+                          </div>
+                        )
+                      }
+                    />
+                  </div>
                 );
               })}
             </div>
@@ -155,14 +166,6 @@ export function NewFilmScreen({
       {/* Main content */}
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-8 py-8">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-          {isBridgeUnavailable ? (
-            <Banner
-              tone="warning"
-              title={t.app.bridgeUnavailableTitle}
-              description={t.app.bridgeUnavailableDescription}
-            />
-          ) : null}
-
           {damagedCount > 0 ? (
             <Banner
               tone="warning"
@@ -223,8 +226,11 @@ export function NewFilmScreen({
             />
           ) : null}
 
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h1 className="m-0 text-2xl font-semibold text-ink">{t.newFilm.heading}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {projects.length === 0 ? <LogoMark size={32} /> : null}
+              <h1 className="m-0 text-2xl font-semibold text-ink">{t.newFilm.heading}</h1>
+            </div>
             <input
               type="text"
               value={filmName}
@@ -258,11 +264,7 @@ export function NewFilmScreen({
                       key={asset.id}
                       className="h-thumb-sm-h w-thumb-sm-w overflow-hidden rounded-xs bg-control"
                     >
-                      <img
-                        src={resolveThumbnailUrl(asset.id)}
-                        alt=""
-                        className="size-full object-cover"
-                      />
+                      <img src={thumbnailUrl(asset.id)} alt="" className="size-full object-cover" />
                     </div>
                   ))}
                   {photosAssets.length === 0 ? (
@@ -273,16 +275,13 @@ export function NewFilmScreen({
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-md font-medium text-ink">
-                    {photosAlbumCount > 0
-                      ? t.newFilm.photosRowTitle(photosAlbumCount)
+                    {photosAssets.length > 0
+                      ? t.newFilm.photosRowTitle(photosAssets.length)
                       : t.newFilm.photosRowNone}
                   </div>
                   <div className="truncate text-xs text-secondary">
                     {photosAssets.length > 0
-                      ? t.newFilm.photosRowSummary(
-                          photosAssets.length,
-                          Math.max(photosAssets.length, photosTotalInAlbums),
-                        )
+                      ? t.newFilm.photosRowSubtitle
                       : t.newFilm.noFootageSummary}
                   </div>
                 </div>
@@ -297,7 +296,7 @@ export function NewFilmScreen({
                 <div className="h-thumb-sm-h w-thumb-sm-w shrink-0 overflow-hidden rounded-xs bg-control">
                   {diskAssets[0] ? (
                     <img
-                      src={resolveThumbnailUrl(diskAssets[0].id)}
+                      src={thumbnailUrl(diskAssets[0].id)}
                       alt=""
                       className="size-full object-cover"
                     />

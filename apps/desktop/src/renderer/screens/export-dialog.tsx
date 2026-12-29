@@ -1,14 +1,13 @@
+import type { DesktopApi, ExportFormat, ExportOptions } from "@magpiecut/core";
 import { Banner, Button, Checkbox, Dialog, Progress, SegmentedControl } from "@magpiecut/ui";
 import { useState } from "react";
-import type {
-  ExportCodec,
-  ExportFormat,
-  ExportInfo,
-  ExportOptions,
-  ExportResolution,
-  JobStage,
-} from "../api/contract.ts";
 import type { Messages } from "../i18n/index.ts";
+import type { JobStage } from "../i18n/types.ts";
+
+export type ExportInfo = Extract<
+  Awaited<ReturnType<DesktopApi["getExportInfo"]>>,
+  { _tag: "Ok" }
+>["value"];
 
 export interface ExportDialogProps {
   readonly open: boolean;
@@ -40,8 +39,8 @@ export function ExportDialog({
   const [includeMp4, setIncludeMp4] = useState(true);
   const [includeDavinci, setIncludeDavinci] = useState(true);
   const [includeFinalcut, setIncludeFinalcut] = useState(false);
-  const [resolution, setResolution] = useState<ExportResolution>("2160p");
-  const [codec, setCodec] = useState<ExportCodec>("h265");
+  const [resolution, setResolution] = useState<ExportOptions["resolution"]>("2160p");
+  const [codec, setCodec] = useState<ExportOptions["codec"]>("h265");
 
   const selectedFormats: Array<ExportFormat> = [];
   if (includeMp4) {
@@ -63,6 +62,18 @@ export function ExportDialog({
 
   const resolutionDisplay = resolution === "2160p" ? "4K" : "1080p";
   const codecDisplay = codec === "h265" ? "H.265" : "H.264";
+
+  const handleExportClick = () => {
+    const first = selectedFormats[0];
+    if (!first) {
+      return;
+    }
+    onExport({
+      formats: [first, ...selectedFormats.slice(1)],
+      resolution,
+      codec,
+    });
+  };
 
   return (
     <Dialog
@@ -94,13 +105,7 @@ export function ExportDialog({
                 <Button
                   variant="primary"
                   disabled={selectedFormats.length === 0}
-                  onClick={() =>
-                    onExport({
-                      formats: selectedFormats,
-                      resolution,
-                      codec,
-                    })
-                  }
+                  onClick={handleExportClick}
                 >
                   {t.exportDialog.exportButton}
                 </Button>

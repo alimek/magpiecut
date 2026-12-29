@@ -1,5 +1,10 @@
 [files]
-extend-exclude = ["pnpm-lock.yaml", "CHANGELOG.md", "**/locales/pl.*"]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  "CHANGELOG.md",
+  "**/locales/pl.*",
+  "apps/desktop/src/renderer/i18n/pl.ts",
+]
 
 [default.extend-words]
 seeked = "seeked"
