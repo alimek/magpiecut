@@ -73,14 +73,16 @@ jobs:
           trap 'rm -f "$APPLE_API_KEY"' EXIT
           printf '%s' "$APPLE_API_KEY_BASE64" | base64 -D > "$APPLE_API_KEY"
           unset APPLE_API_KEY_BASE64
-          # Builder logs the certificate subject and hash, even on success.
-          if ! pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never >/dev/null 2>&1; then
-            echo "::error::Signing or notarization failed. Check the certificate, export password and team API key."
+          log="$RUNNER_TEMP/builder.log"
+          if ! pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never >"$log" 2>&1; then
+            echo "::error::Signing or notarization failed. See the end of the log below."
+            tail -n 80 "$log"
             exit 1
           fi
           app=release/mac-arm64/MagpieCut.app
           codesign --verify --deep --strict "$app"
           codesign --verify -R 'anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app/Contents/Resources/magpie-photos"
+          codesign --display --entitlements - --xml "$app" | grep -q photos-library
           xcrun stapler validate "$app"
       - name: Attach files before publishing the draft
         working-directory: apps/desktop/release

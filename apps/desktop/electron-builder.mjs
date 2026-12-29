@@ -29,7 +29,8 @@ export default {
     minimumSystemVersion: "14.0",
     icon: "build/icon.png",
     hardenedRuntime: true,
-    entitlements: "build/entitlements.mac.plist",
+    // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
+    entitlements: "build/entitlements.app.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     extendInfo: {
       NSPhotoLibraryUsageDescription:
