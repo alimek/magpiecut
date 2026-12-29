@@ -61,6 +61,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from "./components/segmented-control.tsx";
+export { Disclosure, type DisclosureProps } from "./components/disclosure.tsx";
 export { SidebarRow, type SidebarRowProps } from "./components/sidebar-row.tsx";
 export { Tabs, type TabItem, type TabsProps } from "./components/tabs.tsx";
 export {

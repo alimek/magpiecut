@@ -1,12 +1,18 @@
 # Export
 
-- **MP4.** The finished film with music, voice and titles, in H.264 or H.265, rendered on the Mac.
-- **Timeline** for DaVinci Resolve (the free version is enough) or Final Cut Pro, as FCPXML. Shots, voice, music, pictures and titles are separate clips, so the edit can go on there.
+The user picks one or both:
+
+- **Film to share.** An MP4 with music, voice and titles, rendered on the Mac. This is ticked at first.
+- **Project to finish in another app.** A timeline for DaVinci Resolve (the free version is enough) or Final Cut Pro, as FCPXML, for one app at a time. Shots, voice, music, pictures and titles are separate clips, so the edit can go on there.
 
 ## Rules
 
+- The film is made in the resolution most of the footage has: 4K when footage that covers a 4K frame is on screen for more than half of the film, otherwise 1080p. A sideways 4K video counts as 4K. The moving part of a Live Photo doesn't. The dialog says why, and More options changes the resolution and the codec. The codec is H.264, which plays everywhere, unless the user picks H.265.
+- Films go to `~/Movies/MagpieCut` until the user picks another folder with Change…. The app remembers it for the next exports. The interface only gets the folder as text to show.
+- If the chosen folder is gone or can't be written to, the dialog says so and Export waits. The app never makes a missing chosen folder again, because its disk may only be disconnected. It checks again when the user comes back to the window.
+- A damaged or incomplete video stops the export, and the message names every such file. The app checks that each MP4 and MOV reaches the end of the part the film uses. A film also stops at a picture that can't be decoded and names its file.
 - If an export fails, the reason is in the error log on this Mac. Help > Show Error Log in Finder opens it.
-- Each export gets its own folder, named after the film and its version. Exporting a version again makes another folder. The app builds everything in a private folder on the destination disk, removes it on failure or cancellation and publishes the finished folder in one rename.
+- Each export gets its own folder, named after the film and its version. Exporting a version again makes another folder. The app builds everything in a private folder on the destination disk, removes it on failure or cancellation and publishes the finished folder in one rename. After a crash it removes the unfinished export at the next start, in whichever folder it was. If that disk is away, it waits until a start when the disk is there.
 - Originals of the clips used are copied into the film's folder first. The dialog counts originals in iCloud. Only those specific items may download for this version. If another original leaves the Mac, reopen the dialog for a new count.
 - The copies stay only beside a timeline, which plays them. An export of the MP4 alone leaves just the film.
 - The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.
@@ -15,6 +21,7 @@
 
 ## Limits
 
+- A video of full length with damaged data inside is still copied into a project without a word. Only making a film decodes the whole picture.
 - Colour, transitions and effects are left for the editing app.
 - Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
 - Resolve kept the full fitted picture and the subject crop in our three test formats. Fitted pictures have black margins in Resolve. To match the MP4, add a blurred background, photo movement, graphic fades, title backings and music ducking. Check title size and placement.

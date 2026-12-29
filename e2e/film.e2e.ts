@@ -32,8 +32,7 @@ test("an exported film is where the app says it is", async ({ madeUp, screen }) 
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();
 
   await screen.getByRole("tab", en.app.nav.export).click();
-  await screen.getByRole("radio", "1080p").click();
-  await screen.getByRole("radio", "H.264").click();
+  await screen.getByRole("checkbox", new RegExp(en.exportDialog.projectTitle, "u")).click();
   await screen.getByRole("button", en.exportDialog.exportButton).click();
   const exported = screen.getByRole("dialog", en.exportedDialog.filmAndProjectReady);
   // An error message disappears after a while, so don't wait past it.

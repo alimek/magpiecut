@@ -22,6 +22,7 @@ import {
   findVoiceProblems,
   narrationUse,
   filmUse,
+  footageResolution,
   setRecording,
   correctVoiceLines,
 } from "@magpiecut/core";
@@ -46,8 +47,9 @@ import { app, clipboard, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
 import { editing } from "./ai";
-import { approvedDownloads, films, prepareCut } from "./film";
+import { approvedDownloads, films, prepareCut, safeName } from "./film";
 import type { ExportOffer } from "./film";
+import { exportFolder, shownPath } from "./export-folder";
 import { failure, jobs } from "./jobs";
 import { removeLeftovers } from "./leftovers";
 import { media, visible } from "./media";
@@ -105,10 +107,7 @@ export async function desktop(
   process.chdir(home);
   // Only one app instance owns this cache. Clear leftovers from a forced exit.
   const cache = join(home, "previews");
-  await Promise.all([
-    rm(cache, { recursive: true, force: true }),
-    removeLeftovers(home, join(app.getPath("videos"), "MagpieCut")),
-  ]);
+  await Promise.all([rm(cache, { recursive: true, force: true }), removeLeftovers(home)]);
   await mkdir(cache, { recursive: true });
   const scratch = await mkdtemp(join(cache, "session-"));
   const probe = ffprobePath().replace("/app.asar/", "/app.asar.unpacked/");
@@ -129,11 +128,13 @@ export async function desktop(
       );
     }),
   );
+  const folder = exportFolder(home, app.getPath("videos"));
   const film = films(
     library,
     scratch,
     resources,
-    app.getPath("videos"),
+    home,
+    folder,
     dirname(probe),
     source,
     store.checkFile,
@@ -253,6 +254,18 @@ export async function desktop(
       }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
     );
   const close = closing(currentWindow, () => send("magpie:close", null));
+  const showFolder = Effect.fnUntraced(function* (id: ProjectId) {
+    const { name } = yield* store.get(id);
+    const target = yield* folder.current;
+    const problem = yield* folder.check(target).pipe(
+      Effect.as(undefined),
+      Effect.catch((error) => Effect.succeed(error)),
+    );
+    return {
+      path: shownPath(join(target, safeName(name))),
+      ...(problem && problem !== "WriteFailed" && { problem }),
+    };
+  });
   // Only the exact set counted for this cut can be downloaded by the export dialog.
   let exportOffer: ExportOffer | undefined;
   const handlers: Handlers = {
@@ -529,6 +542,11 @@ export async function desktop(
           exportOffer = { id, version, token, downloads };
           return {
             usedItems: items.length,
+            resolution: footageResolution(
+              cut,
+              new Map(items.map((item) => [item.id, item])),
+              project,
+            ),
             downloadToken: token,
             cloudItems: downloads.size,
             truncatedVoiceIds: cut.voiceScript?.some((line) => line.recording)
@@ -551,9 +569,28 @@ export async function desktop(
           ) {
             return yield* Effect.fail("NotOnThisMac" as const);
           }
-          yield* film.run(selected, formats, report, publish, downloads);
+          const target = yield* folder.current;
+          yield* film.run(selected, target, formats, report, publish, downloads).pipe(
+            // A disk can go away while the film is being made.
+            Effect.catch((error) =>
+              folder.check(target).pipe(Effect.andThen(() => Effect.fail(error))),
+            ),
+          );
         }),
       ),
+    getExportFolder: showFolder,
+    chooseExportFolder: (id) =>
+      Effect.gen(function* () {
+        const defaultPath = yield* folder.current;
+        const { canceled, filePaths } = yield* io(() =>
+          dialog.showOpenDialog({ defaultPath, properties: ["openDirectory", "createDirectory"] }),
+        );
+        const [chosen] = filePaths;
+        if (!canceled && chosen) {
+          yield* folder.choose(chosen);
+        }
+        return yield* showFolder(id);
+      }),
     showInFinder: (id) =>
       Effect.gen(function* () {
         const folder = film.folders.get(id);

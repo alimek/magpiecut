@@ -66,6 +66,7 @@ export function jobs(
             ...("lineId" in fields && { lineId: fields.lineId }),
             ...("tool" in fields && { tool: fields.tool }),
             ...("reason" in fields && { reason: fields.reason }),
+            ...("filenames" in fields && { filenames: fields.filenames }),
             ...("items" in fields &&
               Array.isArray(fields.items) && {
                 assetIds: fields.items.map((item: unknown) =>

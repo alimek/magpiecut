@@ -15,15 +15,15 @@ The files of the logo and the app icon are in [docs/brand](../brand/README.md). 
 
 ## Screens
 
-| Screen                       | Figma                                                                           | Picture                                      | Feature                                     |
-| ---------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
-| New film                     | [36:420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-420)   | [1-new-film](1-new-film.png)                 | [Planning](../features/planning.md)         |
-| Picking from Photos          | [36:728](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-728)   | [2-pick-from-photos](2-pick-from-photos.png) | [Footage](../features/footage.md)           |
-| Footage and its descriptions | [36:3160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-3160) | [3-footage](3-footage.png)                   | [Descriptions](../features/descriptions.md) |
-| Editing, first version       | [40:3798](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-3798) | [4-edit-first-cut](4-edit-first-cut.png)     | [Planning](../features/planning.md)         |
-| Editing, after a correction  | [40:4851](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-4851) | [5-edit-revised-cut](5-edit-revised-cut.png) | [Corrections](../features/corrections.md)   |
-| Export                       | [40:5525](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-5525) | [6-export](6-export.png)                     | [Export](../features/export.md)             |
-| Exported                     | [40:6516](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6516) | [7-exported](7-exported.png)                 | [Export](../features/export.md)             |
+| Screen                       | Figma                                                                             | Picture                                      | Feature                                     |
+| ---------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
+| New film                     | [36:420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-420)     | [1-new-film](1-new-film.png)                 | [Planning](../features/planning.md)         |
+| Picking from Photos          | [36:728](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-728)     | [2-pick-from-photos](2-pick-from-photos.png) | [Footage](../features/footage.md)           |
+| Footage and its descriptions | [36:3160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-3160)   | [3-footage](3-footage.png)                   | [Descriptions](../features/descriptions.md) |
+| Editing, first version       | [40:3798](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-3798)   | [4-edit-first-cut](4-edit-first-cut.png)     | [Planning](../features/planning.md)         |
+| Editing, after a correction  | [40:4851](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-4851)   | [5-edit-revised-cut](5-edit-revised-cut.png) | [Corrections](../features/corrections.md)   |
+| Export                       | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126) | [6-export](6-export.png)                     | [Export](../features/export.md)             |
+| Exported                     | [40:6516](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6516)   | [7-exported](7-exported.png)                 | [Export](../features/export.md)             |
 
 These states have no picture here:
 
@@ -88,7 +88,7 @@ These states have no picture here:
 | Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
 | What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
-Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). The version list, corrections, job status and film list are in the app. Other rows note which parts are already available.
+Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). The version list, corrections, job status, film list and export are in the app. Other rows note which parts are already available.
 
 | State                                  | Figma                                                                             | What it settles                                                                                                           |
 | -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -108,7 +108,6 @@ Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). 
 | Before building the film               | [84:24822](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24822) | One line says which tool gets what and who pays                                                                           |
 | Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this, in a smaller dialog                                              |
 | Picking from Photos, limited access    | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already                                      |
-| Export, a film to share                | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126) | The film comes first. Resolution follows the footage and the codec is H.264, which plays everywhere                       |
 | Export, more options and a project     | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time                          |
 | Exported, only the film                | [84:25160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25160) | The finished window lists only what was made. The app has this already                                                    |
 | Exported, only a project               | [84:25177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25177) | The same, for Final Cut Pro. The app has this already                                                                     |
@@ -250,7 +249,7 @@ Drawn first, not in the code yet:
 | ToolLine      | [84:2765](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2765) | Which tool gets what, or why none can  | `tool-line.tsx`, to add in the app                                                   |
 | SourceFileRow | [84:2790](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2790) | One chosen file and its remove button  | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx) |
 | SourceFiles   | [84:2860](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2860) | The chosen files, closed or open       | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx) |
-| Disclosure    | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875) | Shows or hides more options            | `packages/ui`, to add                                                                |
+| Disclosure    | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875) | Shows or hides more options            | [`disclosure.tsx`](../../packages/ui/src/components/disclosure.tsx)                  |
 | FolderRow     | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882) | Where the export goes, with Change…    | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)     |
 
 Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.

@@ -1,6 +1,7 @@
 import type {
   DesktopError,
   ExportFormat,
+  ExportOptions,
   FramingReason,
   JobEvent,
   Tool,
@@ -13,6 +14,13 @@ import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rul
 import type { JobBlockReasonKind, SettingsJobRole } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
+
+interface ExportQuality {
+  readonly resolution: ExportOptions["resolution"];
+  readonly codec: ExportOptions["codec"];
+  /** The resolution is the one most of the footage has, not one the user chose. */
+  readonly likeFootage: boolean;
+}
 
 export interface Messages {
   readonly app: {
@@ -523,12 +531,17 @@ export interface Messages {
     readonly voiceWarningTitle: string;
     readonly voiceWarningDescription: string;
     readonly backToFix: string;
-    readonly mp4Title: string;
-    readonly mp4Description: (resolution: string, codec: string, contents: CutContents) => string;
-    readonly davinciTitle: string;
-    readonly davinciDescription: string;
-    readonly finalcutTitle: string;
-    readonly finalcutDescription: string;
+    readonly filmTitle: string;
+    /** Null while the footage is being checked. */
+    readonly filmDescription: (quality: ExportQuality | null, contents: CutContents) => string;
+    readonly moreOptions: string;
+    readonly codecNote: string;
+    readonly projectTitle: string;
+    readonly projectDescription: string;
+    readonly editorLabel: string;
+    readonly saveIn: string;
+    readonly changeFolder: string;
+    readonly changeFolderLabel: string;
     readonly resolutionLabel: string;
     readonly codecLabel: string;
     readonly includedHeading: string;
@@ -537,7 +550,6 @@ export interface Messages {
     readonly finishItems: readonly [string, string, string];
     readonly exportButton: string;
     readonly exportAnywayButton: string;
-    readonly destinationHint: (filmName: string) => string;
   };
   readonly filmUse: {
     readonly title: Record<FilmLimit["allows"], string>;
@@ -568,4 +580,8 @@ export interface Messages {
   };
   readonly jobStages: Record<JobStage, string>;
   readonly errors: Record<DesktopError, string>;
+  readonly unreadableFiles: {
+    readonly title: (filenames: ReadonlyArray<string>) => string;
+    readonly description: (count: number) => string;
+  };
 }

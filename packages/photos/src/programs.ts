@@ -3,7 +3,7 @@ import { Effect, Option, Schema, Stream } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { ChildProcess } from "effect/process";
 import type { PlatformError } from "effect/PlatformError";
-import { ProbeOutput, videoFacts } from "./disk-file.ts";
+import { breaksOffBefore, PacketOutput, ProbeOutput, videoFacts } from "./disk-file.ts";
 import {
   DownloadFailed,
   HelperFailed,
@@ -119,4 +119,36 @@ export const makeVideoProbe = (spawner: Spawner, ffprobePath: string) =>
       .pipe(Effect.mapError(processError("ffprobe")));
     const decoded = yield* Schema.decodeEffect(ProbeOutput)(output).pipe(Effect.option);
     return Option.getOrUndefined(decoded.pipe(Option.map(videoFacts)));
+  });
+
+/**
+ * Whether a video ends before a position it should reach. Reads only the last second before it.
+ * Says no about other formats than MP4 and MOV: those give the length of what is really there.
+ */
+export const makeCutShortCheck = (spawner: Spawner, ffprobePath: string) =>
+  Effect.fnUntraced(function* (path: string, untilMs: number) {
+    const until = untilMs / 1000;
+    const args = [
+      "-v",
+      "quiet",
+      "-of",
+      "json",
+      "-select_streams",
+      "V:0",
+      "-read_intervals",
+      `${Math.max(0, until - 1)}%${until}`,
+      "-show_entries",
+      "packet=pts_time,duration_time",
+      "-protocol_whitelist",
+      "file",
+      "-format_whitelist",
+      "mov",
+      "-i",
+      `file:${path}`,
+    ];
+    const output = yield* spawner
+      .string(command(ffprobePath, args, dirname(ffprobePath)))
+      .pipe(Effect.mapError(processError("ffprobe")));
+    const decoded = yield* Schema.decodeEffect(PacketOutput)(output).pipe(Effect.option);
+    return Option.isSome(decoded) && breaksOffBefore(untilMs, decoded.value);
   });
