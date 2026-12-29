@@ -2,7 +2,16 @@ import { Result, Schema } from "effect";
 import { findCutProblems } from "./cut-rules.ts";
 import type { CutProblem } from "./cut-rules.ts";
 import { Cut, ClipId, VideoClip } from "./cut.ts";
-
+import {
+  playbackRate,
+  Colour,
+  Movement,
+  SpeedPercent,
+  Transition,
+  ShotSound,
+  FadeFrames,
+} from "./effects.ts";
+import { layMusic, musicOf } from "./music.ts";
 import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
 
 type Placement = Pick<VideoClip, "startFrame" | "durationFrames">;
@@ -11,11 +20,22 @@ const { assetId, label, sourceInMs, durationFrames, livePart } = VideoClip.field
 const { framing, subject, readableText } = VideoClip.fields;
 const source = { assetId, label, sourceInMs, livePart, framing, subject, readableText };
 const index = Schema.Int;
+const effectEdits = [
+  Schema.TaggedStruct("SetSpeed", { id: ClipId, speedPercent: SpeedPercent }),
+  Schema.TaggedStruct("SetColour", { id: ClipId, colour: Schema.NullOr(Colour) }),
+  Schema.TaggedStruct("SetMovement", { id: ClipId, movement: Schema.NullOr(Movement) }),
+  Schema.TaggedStruct("SetSound", { id: ClipId, sound: Schema.NullOr(ShotSound) }),
+  Schema.TaggedStruct("SetTransition", { id: ClipId, transitionIn: Schema.NullOr(Transition) }),
+  Schema.TaggedStruct("SetFilmFades", { fadeInFrames: FadeFrames, fadeOutFrames: FadeFrames }),
+] as const;
+const effectTags = new Set<string>(effectEdits.map((edit) => edit.fields._tag.schema.literal));
+
 export const CutEdit = Schema.Union([
   Schema.TaggedStruct("Insert", {
     index,
     clip: Schema.Struct({ ...source, durationFrames, id: ClipId }),
   }),
+  ...effectEdits,
   Schema.TaggedStruct("Move", { id: ClipId, index }),
   Schema.TaggedStruct("Remove", { id: ClipId }),
   Schema.TaggedStruct("Trim", { id: ClipId, sourceInMs, durationFrames }),
@@ -29,9 +49,18 @@ export type EditContext = Pick<Cut, "createdAt" | "instruction" | "id"> & {
   readonly frameRate: FrameRate;
 };
 
+type EffectTag = (typeof effectEdits)[number]["Type"]["_tag"];
+const isEffect = (tag: CutEdit["_tag"]): tag is EffectTag => effectTags.has(tag);
+
 export type EditError =
   | { readonly _tag: "InvalidEdit" }
-  | { readonly _tag: "InvalidVideo"; readonly problems: ReadonlyArray<CutProblem> };
+  | { readonly _tag: "InvalidEffect"; readonly effect: EffectTag }
+  | {
+      readonly _tag: "InvalidVideo" | "MissingHandle";
+      readonly problems: ReadonlyArray<CutProblem>;
+      /** Proposed order, so an error can identify a shot even after a move or insertion. */
+      readonly proposed: Pick<Cut, "video" | "fadeInFrames" | "fadeOutFrames">;
+    };
 
 const end = (item: Placement) => item.startFrame + item.durationFrames;
 const byStart = (a: Placement, b: Placement) => a.startFrame - b.startFrame;
@@ -61,6 +90,9 @@ function resizeScene(video: Array<VideoClip>, scene: Placement, length: number):
 // Mutate only the working copy. Return the original timeline boundary where
 // the change in length takes effect, or undefined for an invalid edit.
 function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undefined {
+  if (edit._tag === "SetFilmFades") {
+    return 0;
+  }
   if (edit._tag === "Insert") {
     if (
       !validIndex(edit.index, video.length + 1) ||
@@ -85,6 +117,39 @@ function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undef
     return undefined;
   }
   switch (edit._tag) {
+    case "SetSpeed": {
+      const { speedPercent = 100, ...rest } = clip;
+      video[index] = {
+        ...rest,
+        durationFrames: Math.max(
+          1,
+          Math.round((clip.durationFrames * speedPercent) / edit.speedPercent),
+        ),
+        ...(edit.speedPercent !== 100 && { speedPercent: edit.speedPercent }),
+      };
+      break;
+    }
+    case "SetColour": {
+      const { colour: _old, ...rest } = clip;
+      video[index] = edit.colour === null ? rest : { ...rest, colour: edit.colour };
+      break;
+    }
+    case "SetMovement": {
+      const { movement: _old, ...rest } = clip;
+      video[index] = edit.movement === null ? rest : { ...rest, movement: edit.movement };
+      break;
+    }
+    case "SetSound": {
+      const { sound: _old, ...rest } = clip;
+      video[index] = edit.sound === null ? rest : { ...rest, sound: edit.sound };
+      break;
+    }
+    case "SetTransition": {
+      const { transitionIn: _old, ...rest } = clip;
+      video[index] =
+        edit.transitionIn === null ? rest : { ...rest, transitionIn: edit.transitionIn };
+      break;
+    }
     case "Move":
       if (!validIndex(edit.index, video.length)) {
         return undefined;
@@ -99,11 +164,25 @@ function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undef
       video[index] = { ...clip, sourceInMs: edit.sourceInMs, durationFrames: edit.durationFrames };
       break;
     case "Replace": {
-      const { id, startFrame, durationFrames: length } = clip;
+      const {
+        id,
+        startFrame,
+        durationFrames: length,
+        speedPercent,
+        colour,
+        movement,
+        sound,
+      } = clip;
+      const same = clip.assetId === edit.source.assetId && clip.livePart === edit.source.livePart;
       video[index] = {
         id,
         startFrame,
         durationFrames: length,
+        ...(clip.transitionIn && { transitionIn: clip.transitionIn }),
+        ...(same && speedPercent && { speedPercent }),
+        ...(same && colour && { colour }),
+        ...(same && movement && { movement }),
+        ...(same && sound && { sound }),
         ...edit.source,
       };
       break;
@@ -119,6 +198,10 @@ export function editCut(
   edit: CutEdit,
   context: EditContext,
 ): Result.Result<Cut, EditError> {
+  const tag = edit._tag;
+  if (!Schema.is(CutEdit)(edit)) {
+    return isEffect(tag) ? Result.fail({ _tag: "InvalidEffect", effect: tag }) : invalid;
+  }
   const original = cut.video.toSorted(byStart);
   const shots = [...original];
   if (context.id === cut.id || new Set(original.map((item) => item.id)).size !== original.length) {
@@ -134,14 +217,34 @@ export function editCut(
     return invalid;
   }
   let length = 0;
-  const video = shots.map((clip) => {
+  // A transition belongs to the pair. Breaking that pair removes it.
+  const predecessors = new Map(original.map((clip, i) => [clip.id, original[i - 1]?.id]));
+  const video = shots.map((clip, i) => {
     const startFrame = length;
     length += clip.durationFrames;
+    if (clip.transitionIn && predecessors.get(clip.id) !== shots[i - 1]?.id) {
+      const { transitionIn: _removed, ...rest } = clip;
+      return { ...rest, startFrame };
+    }
     return { ...clip, startFrame };
   });
-  const problems = findCutProblems({ video }, context.assets, context.frameRate);
+  const fades =
+    edit._tag === "SetFilmFades"
+      ? { fadeInFrames: edit.fadeInFrames, fadeOutFrames: edit.fadeOutFrames }
+      : {};
+  const proposed = {
+    video,
+    fadeInFrames: cut.fadeInFrames ?? 0,
+    fadeOutFrames: cut.fadeOutFrames ?? 0,
+    ...fades,
+  };
+  const problems = findCutProblems(proposed, context.assets, context.frameRate);
   if (problems.length) {
-    return Result.fail({ _tag: "InvalidVideo", problems });
+    return Result.fail({
+      _tag: problems.some((p) => p._tag === "MissingHandle") ? "MissingHandle" : "InvalidVideo",
+      problems,
+      proposed,
+    });
   }
   if (
     video.some((clip) => {
@@ -155,6 +258,17 @@ export function editCut(
     return invalid;
   }
 
+  const version = {
+    id: context.id,
+    createdAt: context.createdAt,
+    instruction: context.instruction,
+    parentVersion: cut.version,
+    manual: true,
+    version: cut.version + 1,
+  };
+  if (isEffect(tag) && tag !== "SetSpeed") {
+    return Result.succeed({ ...cut, ...version, ...fades, video });
+  }
   const positions = new Map(video.map((clip) => [clip.id, clip]));
   function fit<T extends Placement>(item: T, startFrame: number) {
     const durationFrames = Math.min(item.durationFrames, length - startFrame);
@@ -168,7 +282,14 @@ export function editCut(
       return [];
     }
     const moved = positions.get(host.id);
-    const offset = item.startFrame - host.startFrame;
+    const elapsed = item.startFrame - host.startFrame;
+    const offset =
+      moved && edit._tag === "SetSpeed" && host.id === edit.id
+        ? Math.min(
+            moved.durationFrames - 1,
+            Math.round((elapsed * playbackRate(host)) / playbackRate(moved)),
+          )
+        : elapsed;
     return moved && offset < moved.durationFrames ? fit(item, moved.startFrame + offset) : [];
   }
 
@@ -216,20 +337,18 @@ export function editCut(
     }
     return frame >= at ? frame + delta : Math.min(frame, at + delta);
   };
+  const song = delta ? musicOf(cut) : undefined;
   const next: Cut = {
     ...cut,
-    id: context.id,
-    createdAt: context.createdAt,
-    instruction: context.instruction,
-    parentVersion: cut.version,
-    manual: true,
-    version: cut.version + 1,
+    ...version,
     video,
     titles,
     voice,
     ...(voiceScript && { voiceScript }),
     graphics: cut.graphics.flatMap(follow).toSorted(byStart),
-    music: cut.music.flatMap((item) => fit(item, item.startFrame)),
+    music: song
+      ? layMusic(song, length, context.frameRate)
+      : cut.music.flatMap((item) => fit(item, item.startFrame)),
     scenes: cut.scenes.flatMap((scene) => {
       const startFrame = ripple(scene.startFrame);
       const stop = ripple(end(scene));

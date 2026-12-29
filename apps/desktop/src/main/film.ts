@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir, readdir, rename, rm, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { AudioProvider } from "@magpiecut/audio";
-import { AssetId, exportSize, framesToMs, narrationUse, filmUse } from "@magpiecut/core";
+import { AssetId, exportSize, sourceRange, narrationUse, filmUse } from "@magpiecut/core";
 import type {
   Cut,
   ExportOptions,
@@ -355,15 +355,31 @@ export function films(
     frameRate: Project["frameRate"],
     names: ReadonlyMap<AssetId, string>,
   ) {
+    const ends = new Map<AssetId, number>();
+    const durations = new Map(media.map((item) => [item.assetId, item.durationMs]));
+    const shots = cut.video.toSorted((a, b) => a.startFrame - b.startFrame);
+    for (const [index, clip] of shots.entries()) {
+      const duration = durations.get(clip.assetId);
+      if (duration === undefined) {
+        continue;
+      }
+      const { stop, problems } = sourceRange(clip, shots[index + 1], frameRate, duration);
+      if (problems.some((problem) => problem._tag === "MissingHandle")) {
+        return yield* Effect.fail("MissingHandle" as const);
+      }
+      if (problems.length) {
+        return yield* Effect.fail(
+          unreadable([names.get(clip.assetId) ?? ""], "The video ends before the shot"),
+        );
+      }
+      ends.set(clip.assetId, Math.max(ends.get(clip.assetId) ?? 0, stop));
+    }
     const broken = yield* Effect.filter(
       media,
       ({ assetId, durationMs, path }) => {
-        const ends = cut.video
-          .filter((clip) => clip.assetId === assetId)
-          .map((clip) => clip.sourceInMs + framesToMs(clip.durationFrames, frameRate));
         return durationMs === undefined
           ? Effect.succeed(false)
-          : library.isCutShort(path, Math.min(durationMs, Math.max(0, ...ends)));
+          : library.isCutShort(path, Math.min(durationMs, ends.get(assetId) ?? 0));
       },
       { concurrency: 4 },
     );

@@ -737,7 +737,8 @@ export const pl: Messages = {
     moreOptions: "Więcej opcji",
     codecNote: "H.264 odtworzysz wszędzie. H.265 daje mniejszy plik.",
     projectTitle: "Projekt do dokończenia w innej aplikacji",
-    projectDescription: "Oś czasu do DaVinci Resolve lub Final Cut Pro, z kopiami użytych ujęć.",
+    projectDescription:
+      "Oś czasu do DaVinci Resolve lub Final Cut Pro, z kopiami użytych ujęć. Tylko MP4 zawiera korekcję koloru, rozmyte tło, przejścia dźwiękowe i ściszanie pod lektorem. Po imporcie sprawdź przejścia i klatki kluczowe.",
     editorLabel: "Dla",
     saveIn: "Zapis w",
     changeFolder: "Zmień…",
@@ -852,6 +853,8 @@ export const pl: Messages = {
   errors: {
     InvalidRequest: "Nieprawidłowe żądanie.",
     InvalidEdit: "Nie udało się zastosować tej zmiany w montażu.",
+    MissingHandle:
+      "Do tego przejścia brakuje zapasu materiału przy cięciu. Skróć przejście lub przytnij ujęcia.",
     InvalidVideo: "Ta zmiana spowodowałaby nieprawidłową ścieżkę wideo.",
     VoiceMissing: "Wybrany głos systemowy nie jest dostępny na tym Macu.",
     NothingSpoken: "Nagranie lektora nie zawierało mowy.",

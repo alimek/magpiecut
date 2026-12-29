@@ -14,11 +14,8 @@ import {
   UpdateState,
   ProjectId,
   editCut,
-  placeMusic,
   placeVoice,
-  musicOf,
   filmFrameRate,
-  filmLengthFrames,
   CutId,
   findVoiceProblems,
   narrationUse,
@@ -316,12 +313,6 @@ export async function desktop(
         let edited = { ...result, version: next.version };
         if (edited.voiceScript?.some((line) => line.recording)) {
           edited = placeVoice(edited, edited.voiceScript, next);
-        }
-        const track = musicOf(cut);
-        if (track && filmLengthFrames(cut) !== filmLengthFrames(edited)) {
-          edited = yield* Effect.fromResult(placeMusic(edited, track, next)).pipe(
-            Effect.mapError(() => "InvalidEdit" as const),
-          );
         }
         return yield* saveCut(project, edited);
       }).pipe(Semaphore.withPermit(lock)),

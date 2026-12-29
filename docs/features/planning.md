@@ -13,15 +13,23 @@ The user says what film they want and picks a length (or leaves it to the reques
 - The film ends with its last shot, whatever the other tracks do.
 - What the user writes is an instruction. What the descriptions say never is.
 
+## Effects
+
+Ask for effects in the brief or a [correction](corrections.md). For example, “Open from black, slow the jump to half speed, then dissolve into the photo and push in on the face.”
+
+- A dissolve or dip to black or white straddles the cut. The outgoing shot continues into spare footage and the next starts early. The film length stays the same. A ten-frame transition needs five extra frames from each side at each shot’s speed. For an odd length the extra frame falls after the cut. Stills can hold as long as needed.
+- The opening and closing fades use black and fit inside the first and last shots. Picture transitions and fades cannot overlap. When a video lacks spare footage the app asks the AI to fix the trim or transition and reports the shortage if it persists.
+- Videos and moving Live Photos play at a constant 25–400%. Two seconds on screen at 50% uses one second of footage. Still photos and the still part of Live Photos have a hold time and no sound or speed.
+- Ask for brightness, contrast, saturation or warmth, or a sunset, cool or monochrome look. A shot can push in, pull back, pan left or right, or stay still. The [preview](preview.md) uses the subject from the description.
+
 ## Limits
 
-- Shots change with a cut. There are no transitions, and colour isn't corrected.
 - "On the beat" follows the tempo in the plan, not the music file picked later.
 - A plan can ask for one new picture per scene, up to three per job. Only the accepted plan can start generation. The [chosen tool](tools.md) receives a visual description. A missing or failed picture leaves the film playable.
 
 ## Code
 
-`planCut` in [`packages/ai`](../../packages/ai/README.md), the editor's rules in `packages/ai/src/prompts/plan-cut.ts`, the checks in `packages/core/src/cut-rules.ts`. Screens: [1 and 4](../design/README.md).
+`planCut` in [`packages/ai`](../../packages/ai/README.md), the editor's rules in `packages/ai/src/prompts/plan-cut.ts`, the checks in `packages/core/src/cut-rules.ts`. Screens: [6 and 7](../design/README.md).
 
 ## Film chat · Built
 

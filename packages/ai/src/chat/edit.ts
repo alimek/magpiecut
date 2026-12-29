@@ -12,6 +12,7 @@ import {
 } from "@magpiecut/core";
 import type { Cut, CutEdit, FilmChange, VoiceLine } from "@magpiecut/core";
 import { Result } from "effect";
+import { explainCutProblems } from "../draft.ts";
 import type { DraftContext } from "../draft.ts";
 
 export function filmView(cut: Cut | undefined, context: DraftContext) {
@@ -22,11 +23,30 @@ export function filmView(cut: Cut | undefined, context: DraftContext) {
   const ms = (frames: number) => Math.round(framesToMs(frames, context.frameRate));
   return {
     durationMs: ms(filmLengthFrames(cut)),
+    fades:
+      cut.fadeInFrames || cut.fadeOutFrames
+        ? { fadeInMs: ms(cut.fadeInFrames ?? 0), fadeOutMs: ms(cut.fadeOutFrames ?? 0) }
+        : null,
     shots: cut.video.map((shot, index) => ({
       index,
       item: (refs.get(shot.assetId) ?? "missing") + (shot.livePart === "video" ? "-video" : ""),
       label: shot.label,
       framing: shot.framing,
+      framesPerSecond: context.descriptions.get(shot.assetId)?.framesPerSecond,
+      speedPercent: shot.speedPercent ?? null,
+      colour: shot.colour ?? null,
+      movement: shot.movement ?? null,
+      transitionIn: shot.transitionIn
+        ? { kind: shot.transitionIn.kind, durationMs: ms(shot.transitionIn.durationFrames) }
+        : null,
+      sound: shot.sound
+        ? {
+            gainDb: shot.sound.gainDb,
+            muted: shot.sound.muted,
+            fadeInMs: ms(shot.sound.fadeInFrames),
+            fadeOutMs: ms(shot.sound.fadeOutFrames),
+          }
+        : null,
       startMs: shot.sourceInMs,
       durationMs: ms(shot.durationFrames),
       atMs: ms(shot.startFrame),
@@ -61,6 +81,10 @@ export function applyChanges(
   const assets = new Map([...footage.values()].map((asset) => [asset.id, asset]));
   const frames = (ms: number) => msToFrames(ms, frameRate);
   const duration = (ms: number) => Math.max(1, frames(ms));
+  const fades = (value: { fadeInMs: number; fadeOutMs: number } | null) => ({
+    fadeInFrames: value?.fadeInMs ? duration(value.fadeInMs) : 0,
+    fadeOutFrames: value?.fadeOutMs ? duration(value.fadeOutMs) : 0,
+  });
   let cut: Cut = current ?? {
     id,
     createdAt,
@@ -126,9 +150,11 @@ export function applyChanges(
       cut = { ...cut, voiceScript };
       continue;
     }
-    const clip = cut.video[change.index ?? -1];
+    const clip = "index" in change ? cut.video[change.index ?? -1] : undefined;
     let edit: CutEdit;
-    if (change._tag === "add" || change._tag === "replace") {
+    if (change._tag === "fades") {
+      edit = { _tag: "SetFilmFades", ...fades(change.fades) };
+    } else if (change._tag === "add" || change._tag === "replace") {
       const moving = change.item.endsWith("-video");
       const asset = footage.get(moving ? change.item.slice(0, -6) : change.item);
       if (!asset || (moving && asset.kind !== "livePhoto")) {
@@ -166,6 +192,37 @@ export function applyChanges(
         return "Unknown shot index. Check read_film.";
       }
       switch (change._tag) {
+        case "speed":
+          edit = { _tag: "SetSpeed", id: clip.id, speedPercent: change.speedPercent ?? 100 };
+          break;
+        case "colour":
+          edit = { _tag: "SetColour", id: clip.id, colour: change.colour };
+          break;
+        case "movement":
+          edit = { _tag: "SetMovement", id: clip.id, movement: change.movement };
+          break;
+        case "sound": {
+          const { sound } = change;
+          edit = {
+            _tag: "SetSound",
+            id: clip.id,
+            sound: sound && { gainDb: sound.gainDb, muted: sound.muted, ...fades(sound) },
+          };
+          break;
+        }
+        case "transition": {
+          const { transitionIn } = change;
+          const durationFrames = frames(transitionIn?.durationMs ?? 0);
+          if (transitionIn && durationFrames < 2) {
+            return `Change ${step + 1} failed. A transition needs at least two frames. Try ${Math.ceil(framesToMs(2, frameRate))} ms or longer.`;
+          }
+          edit = {
+            _tag: "SetTransition",
+            id: clip.id,
+            transitionIn: transitionIn && { kind: transitionIn.kind, durationFrames },
+          };
+          break;
+        }
         case "move":
           edit = { _tag: "Move", id: clip.id, index: change.to };
           break;
@@ -190,7 +247,14 @@ export function applyChanges(
       id: CutId.make(key),
     });
     if (Result.isFailure(result)) {
-      return `Change ${step + 1} failed. Check index, source duration and that a shot remains.`;
+      const error = result.failure;
+      const reason =
+        "problems" in error
+          ? explainCutProblems(error.problems, error.proposed, footage, frameRate, "chat")
+              .map(({ message }) => message)
+              .join(" ")
+          : "Check the index and the source range.";
+      return `Change ${step + 1} failed. ${reason}`;
     }
     cut = result.success;
   }

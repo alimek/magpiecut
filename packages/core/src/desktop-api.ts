@@ -58,6 +58,7 @@ export const DesktopError = S.Literals([
   "InvalidRequest",
   "InvalidEdit",
   "InvalidVideo",
+  "MissingHandle",
   "VoiceMissing",
   "NothingSpoken",
   "VoiceLineRejected",

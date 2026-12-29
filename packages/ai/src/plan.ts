@@ -80,6 +80,7 @@ const footageNotes = (footage: Footage, { descriptions }: PlanOptions) =>
       height: asset.height,
       shape: asset.width >= asset.height ? "landscape" : "portrait",
       ...(description && {
+        framesPerSecond: description.framesPerSecond,
         details: description.details,
         subject: description.subject,
         readableText: description.readableText,
@@ -174,6 +175,7 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
   }
   return yield* new CutNotPlanned({
     message: `The AI tool could not plan a film that works in ${MAX_ATTEMPTS} attempts.`,
+    missingHandle: problems.some((problem) => problem.missingHandle),
     problems: problems.map(({ message }) => message),
   });
 });
@@ -267,13 +269,13 @@ export const planCut = Effect.fnUntraced(function* (tool: AiTool, options: PlanO
   if (footage.size === 0) {
     return yield* noFootage;
   }
-  const { brief } = options;
+  const { brief, frameRate } = options;
   const { cut, draft } = yield* askForCut(tool, options, {
     answer: Draft,
     footage,
     instruction: brief.prompt,
     ...(brief.lengthSeconds === undefined ? null : { lengthSeconds: brief.lengthSeconds }),
-    prompt: `${planCutPrompt.text}\n\nData:\n${JSON.stringify({ brief, footage: footageNotes(footage, options) })}`,
+    prompt: `${planCutPrompt.text}\n\nData:\n${JSON.stringify({ brief, frameRate, footage: footageNotes(footage, options) })}`,
   });
   return yield* illustrate(cut, draft, options);
 });
@@ -287,6 +289,7 @@ export const reviseCut = Effect.fnUntraced(function* (tool: AiTool, options: Rev
   }
   const data = {
     brief,
+    frameRate,
     currentCut: draftFromCut(from, footage, frameRate),
     footage: footageNotes(footage, options),
     instruction,

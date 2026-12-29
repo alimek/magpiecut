@@ -731,7 +731,7 @@ export const en: Messages = {
     codecNote: "H.264 plays everywhere. H.265 makes a smaller file.",
     projectTitle: "Project to finish in another app",
     projectDescription:
-      "A timeline for DaVinci Resolve or Final Cut Pro, with copies of the shots used.",
+      "A timeline for DaVinci Resolve or Final Cut Pro, with copies of the shots used. Only the MP4 includes colour adjustments, blurred margins, sound crossfades and ducking. Check transitions and keyframes after import.",
     editorLabel: "For",
     saveIn: "Save in",
     changeFolder: "Change…",
@@ -843,6 +843,8 @@ export const en: Messages = {
   errors: {
     InvalidRequest: "The request was not valid.",
     InvalidEdit: "That edit could not be applied to this cut.",
+    MissingHandle:
+      "This transition needs more spare footage on either side of the cut. Try a shorter transition or trim the shots.",
     InvalidVideo: "That change would leave the video timeline invalid.",
     VoiceMissing: "The chosen system voice is not available on this Mac.",
     NothingSpoken: "The voice-over recording produced no speech.",

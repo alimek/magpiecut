@@ -25,6 +25,20 @@ export function sourceTime(ms: number, source: FrameRate, offset = 0, film = sou
   );
 }
 
+// Speed changes start at the requested millisecond, including between film frames.
+// Only elapsed time, never the trim, is multiplied by the playback speed.
+export function retimedTime(
+  ms: number,
+  offset: number,
+  film: FrameRate,
+  speedPercent: number,
+  conform = false,
+) {
+  const clock = BigInt(film.numerator) * (conform ? 25_025n : 1n);
+  const elapsed = BigInt(offset) * BigInt(film.denominator) * (conform ? 24_000n : 1n);
+  return seconds(BigInt(ms) * clock + elapsed * BigInt(speedPercent) * 10n, 1000n * clock);
+}
+
 // Resolve plays 23.976 footage frame-for-frame in a 25 fps sequence.
 // Counter that automatic conform with a linear map on the sequence clock.
 export function resolveConformDuration(frames: number, source: FrameRate, film: FrameRate) {
@@ -34,5 +48,5 @@ export function resolveConformDuration(frames: number, source: FrameRate, film: 
   ) {
     return undefined;
   }
-  return seconds(BigInt(frames) * 24_000n, 25n * 25n * 1001n);
+  return retimedTime(0, frames, film, 100, true);
 }
