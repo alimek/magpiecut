@@ -14,6 +14,7 @@ import {
 import { cx } from "../internal/cx.ts";
 import {
   clampZoom,
+  clipsToDraw,
   computeRulerTicks,
   formatTimecode,
   frameToPixel,
@@ -352,7 +353,42 @@ interface DraftSummary {
   readonly end: number;
 }
 
+/** Scrolling draws the next clips in steps of this width, not on every pixel. */
+const SLICE_WIDTH = 600;
+
+/** The frames on screen and a slice around them. A long film only draws the clips in there. */
+function useFramesInView(pixelsPerFrame: number) {
+  const [slices, setSlices] = useState({ first: 0, last: 2 });
+  const scrollerRef = useCallback((scroller: HTMLDivElement | null) => {
+    if (!scroller) {
+      return;
+    }
+    const update = () => {
+      const { clientWidth, scrollLeft } = scroller;
+      const first = Math.floor(scrollLeft / SLICE_WIDTH) - 1;
+      const last = Math.ceil((scrollLeft + clientWidth) / SLICE_WIDTH) + 1;
+      setSlices((shown) =>
+        shown.first === first && shown.last === last ? shown : { first, last },
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    scroller.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", update);
+    };
+  }, []);
+  return {
+    firstFrame: (slices.first * SLICE_WIDTH) / pixelsPerFrame,
+    lastFrame: (slices.last * SLICE_WIDTH) / pixelsPerFrame,
+    scrollerRef,
+  };
+}
+
 interface TimelineTracksLayerProps {
+  readonly firstFrame: number;
+  readonly lastFrame: number;
   readonly tracks: ReadonlyArray<TimelineTrack>;
   readonly clips: ReadonlyArray<TimelineClip>;
   readonly onClipsChange?: (clips: Array<TimelineClip>) => void;
@@ -385,6 +421,8 @@ function DraftObserver({
  * or playback never re-renders clips or their thumbnails.
  */
 const TimelineTracksLayer = memo(function TimelineTracksLayer({
+  firstFrame,
+  lastFrame,
   tracks,
   clips,
   onClipsChange,
@@ -440,7 +478,12 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
           <>
             <DraftObserver draft={draftSummary} onDraftChange={onDraftChange} />
             {tracks.map((track, idx) => {
-              const trackClips = liveClips.filter((clip) => clip.track === track.id);
+              const trackClips = clipsToDraw(
+                liveClips.filter((clip) => clip.track === track.id),
+                firstFrame,
+                lastFrame,
+                [selectedClipId, state.draft?.id],
+              );
               return (
                 <div
                   key={track.id}
@@ -516,7 +559,14 @@ export function Timeline({
 
   // Exact film width in pixels so clips, ruler ticks, playhead and scrubbing share one scale.
   const stageWidth = Math.max(1, Math.round(frameToPixel(totalFrames, ppf)));
-  const ticks = useMemo(() => computeRulerTicks(totalFrames, fps, ppf), [totalFrames, fps, ppf]);
+  const { firstFrame, lastFrame, scrollerRef } = useFramesInView(ppf);
+  const ticks = useMemo(
+    () =>
+      computeRulerTicks(totalFrames, fps, ppf).filter(
+        ({ frame }) => frame >= firstFrame && frame <= lastFrame,
+      ),
+    [totalFrames, fps, ppf, firstFrame, lastFrame],
+  );
 
   const setZoom = (next: number) => {
     const clamped = clampZoom(next);
@@ -682,7 +732,10 @@ export function Timeline({
           ))}
         </div>
 
-        <div className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden bg-lane">
+        <div
+          ref={scrollerRef}
+          className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden bg-lane"
+        >
           <div className="relative min-w-full bg-lane" style={{ width: `${stageWidth}px` }}>
             <div className="relative h-ruler min-w-full border-b border-border-subtle bg-sidebar">
               <div
@@ -732,6 +785,8 @@ export function Timeline({
             </div>
 
             <TimelineTracksLayer
+              firstFrame={firstFrame}
+              lastFrame={lastFrame}
               tracks={tracks}
               clips={clips}
               {...(onClipsChange !== undefined ? { onClipsChange } : null)}

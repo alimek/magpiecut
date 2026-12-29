@@ -100,3 +100,37 @@ export function clampZoom(
 ): number {
   return Math.max(minPixelsPerFrame, Math.min(maxPixelsPerFrame, pixelsPerFrame));
 }
+
+interface PlacedClip {
+  readonly id: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * The clips of one track worth drawing: those between two frames and the ones in use. The nearest
+ * clip on each side stays too, or Tab could not reach what is out of view.
+ */
+export function clipsToDraw<Clip extends PlacedClip>(
+  clips: ReadonlyArray<Clip>,
+  firstFrame: number,
+  lastFrame: number,
+  idsInUse: ReadonlyArray<string | null | undefined>,
+): ReadonlyArray<Clip> {
+  let previous: Clip | undefined;
+  let next: Clip | undefined;
+  for (const clip of clips) {
+    if (clip.end <= firstFrame && (!previous || clip.start > previous.start)) {
+      previous = clip;
+    } else if (clip.start >= lastFrame && (!next || clip.start < next.start)) {
+      next = clip;
+    }
+  }
+  return clips.filter(
+    (clip) =>
+      (clip.end > firstFrame && clip.start < lastFrame) ||
+      clip === previous ||
+      clip === next ||
+      idsInUse.includes(clip.id),
+  );
+}

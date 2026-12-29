@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 import { AssetId } from "@magpiecut/core";
@@ -53,6 +53,9 @@ async function serve(file: string, request: Request) {
   return new Response(body, { status: range === null ? 200 : 206, headers });
 }
 
+/** Work the app waits for before it quits. */
+type Track = <A>(work: Promise<A>) => Promise<A>;
+
 export function media(store: Store, library: MediaLibrary["Service"], scratch: string) {
   const files = new Map<string, string>();
   const url = (file: string) => {
@@ -75,7 +78,8 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
   });
   const thumbnails = new Map<AssetId, string>();
   const slots = Semaphore.makeUnsafe(4);
-  const pending = new Map<AssetId, Promise<string | undefined>>();
+  type Task = { file: Promise<string | undefined>; stop: AbortController; viewers: number };
+  const tasks = new Map<AssetId, Task>();
   const thumbnail = Effect.fnUntraced(function* (id: AssetId) {
     const cached = thumbnails.get(id);
     if (cached) {
@@ -90,7 +94,51 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     thumbnails.set(id, file);
     return file;
   });
-  const handle = async (request: Request, signal: AbortSignal) => {
+  const start = (id: AssetId, signal: AbortSignal, track: Track) => {
+    const stop = new AbortController();
+    const work = Effect.runPromiseExit(thumbnail(id).pipe(Semaphore.withPermit(slots)), {
+      signal: AbortSignal.any([signal, stop.signal]),
+    });
+    const file = track(work).then((result) => {
+      forget(id, task);
+      return Exit.isSuccess(result) ? result.value : undefined;
+    });
+    const task: Task = { file, stop, viewers: 0 };
+    tasks.set(id, task);
+    return task;
+  };
+  const forget = (id: AssetId, task: Task) => {
+    if (tasks.get(id) === task) {
+      tasks.delete(id);
+    }
+  };
+  /**
+   * Answers before the picture is ready. Electron says that the window no longer wants a picture
+   * only through a body it is already reading.
+   */
+  const serveThumbnail = (id: AssetId, signal: AbortSignal, track: Track) => {
+    const task = tasks.get(id) ?? start(id, signal, track);
+    task.viewers++;
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const file = await task.file;
+        if (!file) {
+          throw new Error("No thumbnail");
+        }
+        controller.enqueue(await readFile(file));
+        controller.close();
+      },
+      cancel() {
+        task.viewers--;
+        if (task.viewers === 0) {
+          forget(id, task);
+          task.stop.abort();
+        }
+      },
+    });
+    return new Response(body, { headers: { "Content-Type": "image/jpeg" } });
+  };
+  const handle = async (request: Request, signal: AbortSignal, track: Track) => {
     const { hostname, pathname } = new URL(request.url);
     const key = pathname.slice(1);
     if (hostname === "placeholder" && key === "video") {
@@ -99,18 +147,11 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
         { headers: { "Content-Type": "image/svg+xml" } },
       );
     }
+    if (request.method === "GET" && hostname === "thumbnail" && /^[a-f0-9]{64}$/u.test(key)) {
+      return serveThumbnail(AssetId.make(key), signal, track);
+    }
     if (["GET", "HEAD"].includes(request.method)) {
-      let file = hostname === "play" ? files.get(key) : undefined;
-      if (hostname === "thumbnail" && /^[a-f0-9]{64}$/u.test(key)) {
-        const id = AssetId.make(key);
-        const task =
-          pending.get(id) ??
-          Effect.runPromiseExit(thumbnail(id).pipe(Semaphore.withPermit(slots)), { signal })
-            .then((result) => (Exit.isSuccess(result) ? result.value : undefined))
-            .finally(() => pending.delete(id));
-        pending.set(id, task);
-        file = await task;
-      }
+      const file = hostname === "play" ? files.get(key) : undefined;
       if (file) {
         return serve(file, request).catch(() => new Response(null, { status: 404 }));
       }

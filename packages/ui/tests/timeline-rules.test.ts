@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   clampZoom,
+  clipsToDraw,
   computeRulerTicks,
   formatTimecode,
   frameToPixel,
@@ -47,5 +48,18 @@ describe("timeline rules", () => {
     expect(clampZoom(0.01)).toBe(0.2);
     expect(clampZoom(50)).toBe(12);
     expect(clampZoom(2.5)).toBe(2.5);
+  });
+
+  it("draws the clips in view, the ones in use and the nearest on each side", () => {
+    const clips = [4, 0, 2, 1, 3, 6, 5].map((n) => ({
+      end: n * 100 + 100,
+      id: `shot-${n}`,
+      start: n * 100,
+    }));
+    const drawn = (...inUse: Array<string | null>) =>
+      clipsToDraw(clips, 250, 400, inUse).map((clip) => clip.id);
+
+    expect(drawn(null)).toEqual(["shot-4", "shot-2", "shot-1", "shot-3"]);
+    expect(drawn("shot-6")).toContain("shot-6");
   });
 });

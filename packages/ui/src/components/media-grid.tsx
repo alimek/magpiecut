@@ -247,6 +247,19 @@ const MediaGridParts = createParts(mediaGridPrimitive, {
   cell: "div",
 });
 
+/**
+ * A picture that left the page still loads. Without its address it stops, so the pictures on screen
+ * don't wait for the ones scrolled past.
+ */
+const stopPicturesWhenGone = (row: HTMLDivElement) => () =>
+  queueMicrotask(() => {
+    if (!row.isConnected) {
+      for (const picture of row.querySelectorAll("img")) {
+        picture.removeAttribute("src");
+      }
+    }
+  });
+
 export function MediaGrid({
   items,
   selectedIds,
@@ -394,6 +407,7 @@ export function MediaGrid({
                 return (
                   <div
                     key={virtualRow.index}
+                    ref={stopPicturesWhenGone}
                     role="row"
                     aria-rowindex={virtualRow.index + 1}
                     className="absolute inset-x-0 top-0 grid gap-3"
