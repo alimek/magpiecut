@@ -35,7 +35,7 @@ export default {
     target: ["dmg", "zip"],
     category: "public.app-category.video",
     minimumSystemVersion: "14.0",
-    icon: "build/icon.png",
+    icon: "build/icon.icns",
     hardenedRuntime: true,
     // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
     entitlements: "build/entitlements.app.plist",
