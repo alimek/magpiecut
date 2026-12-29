@@ -67,6 +67,7 @@ import { ExportDialog } from "./screens/export-dialog.tsx";
 import type { ExportInfoState } from "./screens/export-dialog.tsx";
 import { ExportedDialog } from "./screens/exported-dialog.tsx";
 import { FootageScreen } from "./screens/footage-screen.tsx";
+import { jobLabel } from "./rules/job-label.ts";
 import { NewFilmScreen } from "./screens/new-film-screen.tsx";
 import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
@@ -879,7 +880,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api, t, proj, edit],
   );
 
-  const busyReason = jobs.activeJob ? t.common.busyReason(t.jobStages[jobs.activeJob.stage]) : null;
+  const busyReason = jobs.activeJob
+    ? t.common.busyReason(jobLabel(jobs.activeJob.kind, jobs.activeJob.stage, t))
+    : null;
 
   const updateNoticeNode = (() => {
     if (!updates.visible) {
