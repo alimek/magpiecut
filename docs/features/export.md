@@ -24,7 +24,7 @@ The user picks one or both:
 - A video of full length with damaged data inside is still copied into a project without a word. Only making a film decodes the whole picture.
 - FCPXML includes editable dissolves and dips, film fades, speed maps, movement keyframes, shot gain, mute and sound fades. The new effect fields have passed the FCPXML 1.10 DTD check. Their import in Resolve and Final Cut remains untested. Check dip colours, keyframes, fades and timing after import.
 - Only the MP4 includes colour adjustments and looks, blurred margins, automatic audio crossfades and ducking, graphic fades and title shading. Film fades in the timeline affect the first and last shots. The MP4 also fades any overlays.
-- Photos may only report a Live Photo movie’s exact length when it is copied. Export checks the full source range, including the extra footage used by transitions.
+- Photos only tells how long the moving part of a Live Photo is once it is copied, usually 1.5 to 3 seconds. When a shot asks for more, export starts it earlier and then plays it slower, down to 7%, until it fits with its transitions. The preview does the same down to 25% for the ones it has already copied. Before that, the picture may stand still at the end of the shot.
 - Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
 - Resolve kept the full fitted picture and the subject crop in our three test formats. Fitted pictures have black margins in Resolve. That test predates movement keyframes. Check title size and placement.
 - Final Cut Pro has not been tested yet ([issue 90](https://github.com/alimek/magpiecut/issues/90)).

@@ -6,7 +6,7 @@ The chat occupies 480 pixels on the left. Details take 280 pixels beside the pic
 
 ## Rules
 
-- When Photos has no local preview of a cloud still, the player marks it as missing. Downloading the missing items also prepares stills.
+- When Photos has no local preview of a cloud still, the player marks it as missing. Downloading the missing items also prepares stills. Each finished item is kept, also when another one fails or the download is stopped, and the app names the files it could not use.
 - The film is shown as the largest frame of its shape that fits between the notices and the controls, in the middle of the stage.
 - **Fit** shows the whole picture over a soft, blurred copy. The app chooses this for important text or when filling would remove more than a quarter of the picture.
 - A film that opens from black shows its first clear picture until it is played. Selecting a shot while the film is paused moves the playhead to it, past any transition.

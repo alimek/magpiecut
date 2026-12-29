@@ -106,6 +106,27 @@ struct NotPictureMessage: Encodable {
   let path: String
 }
 
+struct VideoMessage: Encodable {
+  struct FrameRate: Encodable {
+    let numerator: Int
+    let denominator: Int
+  }
+  let type = "video"
+  let path: String
+  let width: Int
+  let height: Int
+  let durationMs: Int
+  let frameRate: FrameRate?
+  let hasAudio: Bool
+  let capturedAt: String?
+}
+
+struct NotVideoMessage: Encodable {
+  let type = "notVideo"
+  let path: String
+  let reason: String
+}
+
 /// Writes one line at once, so lines from concurrent work never mix.
 func emit(_ message: some Encodable) {
   let encoder = JSONEncoder()

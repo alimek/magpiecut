@@ -1,3 +1,4 @@
+import { FrameRate } from "@magpiecut/core";
 import { Schema } from "effect";
 
 const Identifiers = Schema.Struct({
@@ -94,6 +95,24 @@ const PictureMessage = Schema.Struct({
 });
 export type PictureFile = typeof PictureMessage.Type;
 
+const VideoMessage = Schema.Struct({
+  capturedAt: Schema.optionalKey(Schema.String),
+  durationMs: Schema.Int.check(Schema.isGreaterThan(0)),
+  frameRate: Schema.optionalKey(FrameRate),
+  hasAudio: Schema.Boolean,
+  height: Schema.Int,
+  path: Schema.String,
+  type: Schema.Literal("video"),
+  width: Schema.Int,
+});
+export type VideoFile = typeof VideoMessage.Type;
+
+const NotVideoMessage = Schema.Struct({
+  path: Schema.String,
+  reason: Schema.String,
+  type: Schema.Literal("notVideo"),
+});
+
 const NotPictureMessage = Schema.Struct({
   path: Schema.String,
   type: Schema.Literal("notPicture"),
@@ -130,6 +149,8 @@ export const HelperMessage = Schema.fromJsonString(
     SampleMessage,
     PictureMessage,
     NotPictureMessage,
+    VideoMessage,
+    NotVideoMessage,
     ErrorMessage,
   ]),
 );

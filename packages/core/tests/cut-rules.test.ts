@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AssetId, ClipId, findCutProblems } from "../src/index.ts";
+import { AssetId, ClipId, findCutProblems, fitToSource } from "../src/index.ts";
 import type { FrameRate, MediaAsset, VideoClip } from "../src/index.ts";
 
 const pal: FrameRate = { denominator: 1, numerator: 25 };
@@ -129,4 +129,44 @@ it("only the movie part of a Live Photo has a speed and sound", () => {
     { _tag: "StillHasSound", id: shot.id },
   ]);
   expect(findCutProblems({ video: [{ ...shot, livePart: "video" }] }, live, pal)).toEqual([]);
+});
+
+const moving = (durationFrames: number, sourceInMs = 0) => ({
+  ...clip(road, 0, durationFrames, sourceInMs),
+  livePart: "video" as const,
+});
+
+describe("fitting a moving Live Photo to its real length", () => {
+  it("leaves a shot that fits alone", () => {
+    const shot = moving(25, 500);
+
+    expect(fitToSource(shot, undefined, pal, 1500, 7)).toEqual(shot);
+  });
+
+  it("starts earlier before it slows the shot down", () => {
+    expect(fitToSource(moving(25, 1000), undefined, pal, 1500, 7)).toEqual(moving(25, 500));
+    expect(fitToSource(moving(50, 1000), undefined, pal, 1500, 7)).toEqual({
+      ...moving(50),
+      speedPercent: 75,
+    });
+  });
+
+  it("keeps footage for the transitions on both sides", () => {
+    const transitionIn = { kind: "dissolve" as const, durationFrames: 10 };
+    const first = clip(cabin, 0, 50);
+    const shot = { ...moving(40, 200), startFrame: 50, transitionIn };
+    const last = { ...clip(cabin, 90, 50), transitionIn };
+    const fitted = fitToSource(shot, last, pal, 1500, 7);
+    const sources = new Map([asset(road, 1500), asset(cabin)]);
+
+    // 50 frames with both handles last 2 seconds, and the first 5 play before the cut.
+    expect(fitted).toEqual({ ...shot, sourceInMs: 150, speedPercent: 75 });
+    expect(findCutProblems({ video: [first, fitted, last] }, sources, pal)).toEqual([]);
+  });
+
+  it("gives up when even the slowest speed needs more than there is", () => {
+    const shot = moving(1000);
+
+    expect(fitToSource(shot, undefined, pal, 1500, 25)).toEqual(shot);
+  });
 });
