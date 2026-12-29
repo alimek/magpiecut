@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { DesktopError } from "@magpiecut/core";
-import type { JobEvent } from "@magpiecut/core";
+import { DesktopError, JobEvent } from "@magpiecut/core";
+
 import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
 
 export function failure(cause: Cause.Cause<unknown>): DesktopError {
@@ -42,7 +42,36 @@ export function jobs(send: (event: JobEvent) => void) {
         } else if (Cause.hasInterrupts(exit.cause)) {
           send({ _tag: "Cancelled", jobId, kind });
         } else {
-          send({ _tag: "Failed", jobId, kind, error: failure(exit.cause) });
+          const detail = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+          const fields = typeof detail === "object" && detail !== null ? detail : {};
+          const event = { _tag: "Failed" as const, jobId, kind, error: failure(exit.cause) };
+          const message =
+            event.error === "ToolFailed" &&
+            "message" in fields &&
+            typeof fields.message === "string"
+              ? fields.message
+              : "";
+          const extras = {
+            ...(/not (?:logged|signed) in|authentication required|please (?:log|sign) in/iu.test(
+              message,
+            ) && { reason: "signedOut" }),
+            ...(/(?:rate|usage) limit (?:reached|exceeded)|quota exceeded|out of credits/iu.test(
+              message,
+            ) && { reason: "limitReached" }),
+            ...event,
+            ...("lineId" in fields && { lineId: fields.lineId }),
+            ...("tool" in fields && { tool: fields.tool }),
+            ...("reason" in fields && { reason: fields.reason }),
+            ...("items" in fields &&
+              Array.isArray(fields.items) && {
+                assetIds: fields.items.map((item: unknown) =>
+                  typeof item === "object" && item !== null && "assetId" in item
+                    ? item.assetId
+                    : null,
+                ),
+              }),
+          };
+          send(Schema.is(JobEvent)(extras) ? extras : event);
         }
       });
       return jobId;

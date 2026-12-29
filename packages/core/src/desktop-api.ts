@@ -123,6 +123,8 @@ export const JobEvent = S.Union([
         "tooShort",
         "unreadable",
         "unsupportedType",
+        "signedOut",
+        "limitReached",
       ]),
     ),
     assetIds: S.optionalKey(S.Array(AssetId)),

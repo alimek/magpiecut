@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "AudioHelper",
-  platforms: [.macOS(.v14)],
+  platforms: [.macOS(.v15)],
   products: [.executable(name: "magpie-audio", targets: ["AudioHelper"])],
   targets: [
     .executableTarget(

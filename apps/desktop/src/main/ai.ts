@@ -1,42 +1,90 @@
+import { findVoiceProblems } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { describeFootage, findTools, needsDescription, planCut, reviseCut } from "@magpiecut/ai";
 import type { AiTool, ToolInfo } from "@magpiecut/ai";
-import type { DescriptionQuality, MediaAsset, Project, Tools } from "@magpiecut/core";
+import type {
+  DescriptionQuality,
+  MediaAsset,
+  Project,
+  Tools,
+  ToolRole,
+  Tool,
+} from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
 import { Effect, Stream } from "effect";
 import type { Publish, Report } from "./jobs";
 import { publicCut } from "./storage";
-import type { Store } from "./storage";
+import type { Store, Preferences } from "./storage";
 
-const models = {
-  claude: { describe: "haiku", plan: "sonnet" },
-  codex: { describe: "gpt-5.4-mini", plan: "gpt-5.4" },
-  antigravity: { describe: "gemini-3-flash", plan: "gemini-3.1-pro" },
-};
-
-export function assignments(installed: ReadonlyArray<ToolInfo>): Tools {
-  const choose = (role: "describe" | "plan") => {
-    const match = installed.find(
-      (info) => info.canAnswerAsJson && (role === "plan" || info.canLookAtPictures),
+function model(info: ToolInfo, role: "describe" | "plan") {
+  const cheap = role === "describe";
+  if (info.id === "claude") {
+    return cheap ? "haiku" : "opus";
+  }
+  const families =
+    info.id === "codex"
+      ? cheap
+        ? [/-luna$/u, /-mini$/u, /-sol$/u]
+        : [/-astra$/u]
+      : cheap
+        ? [/hydrogen-low$/u, /flash/u, /carbon-low$/u]
+        : [/neon-high$/u, /neon/u];
+  for (const family of families) {
+    const found = info.models?.find((name) => family.test(name));
+    if (found) {
+      return found;
+    }
+  }
+  return "default";
+}
+export function assignments(
+  installed: ReadonlyArray<ToolInfo>,
+  preferences: Preferences = {},
+): Tools {
+  const available = (role: typeof ToolRole.Type) => {
+    const allowed = installed.filter((info) =>
+      role === "pictures"
+        ? info.canMakePictures
+        : info.canAnswerAsJson && (role === "plan" || info.canLookAtPictures),
     );
-    return match ? { tool: match.id, model: models[match.id][role] } : null;
+    return allowed.find((info) => info.id === preferences[role]) ?? allowed[0];
+  };
+  const choose = (role: "describe" | "plan") => {
+    const match = available(role);
+    return match ? { tool: match.id, model: model(match, role) } : null;
   };
   return {
     installed,
     describe: choose("describe"),
     plan: choose("plan"),
-    pictures: installed.find((info) => info.canMakePictures)?.id ?? null,
+    pictures: available("pictures")?.id ?? null,
   };
 }
 export function editing(store: Store, library: MediaLibrary["Service"], scratch: string) {
   let tools: ReadonlyArray<AiTool> | undefined;
   const getTools = Effect.gen(function* () {
     tools = yield* findTools;
-    return assignments(tools.map((tool) => tool.info));
+    return assignments(
+      tools.map((t) => t.info),
+      yield* store.preferences,
+    );
+  });
+  const chooseTool = Effect.fnUntraced(function* (
+    role: typeof ToolRole.Type,
+    id: typeof Tool.Type,
+  ) {
+    const next = { ...(yield* store.preferences), [role]: id };
+    yield* store.savePreferences(next);
+    return yield* getTools;
   });
   const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
-    const choices = tools ? assignments(tools.map((tool) => tool.info)) : yield* getTools;
+    const choices = tools
+      ? assignments(
+          tools.map((t) => t.info),
+          yield* store.preferences,
+        )
+      : yield* getTools;
     const assignment = choices[role];
     const tool = tools?.find((item) => item.info.id === assignment?.tool);
     if (!assignment || !tool) {
@@ -79,7 +127,14 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
       return;
     }
     const { tool, model } = yield* select("describe");
-    yield* describeFootage(tool, { assets, existing, loadFrames, model, quality, language }).pipe(
+    yield* describeFootage(tool, {
+      assets,
+      existing,
+      loadFrames,
+      ...(model !== "default" && { model }),
+      quality,
+      language,
+    }).pipe(
       Stream.runForEach((description) =>
         Effect.gen(function* () {
           yield* store.saveDescription(description);
@@ -99,7 +154,7 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
     report("planning", 0, 1);
     const { tool, model } = yield* select("plan");
     const descriptions = yield* store.descriptions(assets.map((asset) => asset.id));
-    const options = { ...project, assets, descriptions, model };
+    const options = { ...project, assets, descriptions, ...(model !== "default" && { model }) };
     const from = project.cuts.find((cut) => cut.version === revision?.version);
     if (revision && !from) {
       return yield* Effect.fail("CutMissing" as const);
@@ -109,8 +164,13 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
         ? yield* reviseCut(tool, { ...options, from, instruction: revision.instruction })
         : { cut: yield* planCut(tool, options), changes: [] };
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
-    publish({ _tag: "CutReady", cut: publicCut(cut), changes });
+    publish({
+      _tag: "CutReady",
+      cut: publicCut(cut),
+      voiceProblems: findVoiceProblems(cut, project.frameRate),
+      changes,
+    });
     report("planning", 1, 1);
   });
-  return { getTools, describe, plan };
+  return { chooseTool, getTools, describe, plan };
 }

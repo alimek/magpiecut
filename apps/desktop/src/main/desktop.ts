@@ -1,8 +1,20 @@
+import { AudioProvider, recordVoiceOver, addMusic, MUSIC_EXTENSIONS } from "@magpiecut/audio";
+import {
+  desktopMethods,
+  JobEvent,
+  ProjectId,
+  editCut,
+  placeMusic,
+  placeVoice,
+  musicOf,
+  filmLengthFrames,
+  CutId,
+  findVoiceProblems,
+} from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { desktopMethods, JobEvent, ProjectId } from "@magpiecut/core";
-import type { AssetId, DesktopApi, Project } from "@magpiecut/core";
+import type { Cut, AssetId, DesktopApi, Project } from "@magpiecut/core";
 import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
@@ -12,7 +24,7 @@ import { editing } from "./ai";
 import { films, prepareCut } from "./film";
 import { failure, jobs } from "./jobs";
 import { media, visible } from "./media";
-import { io, publicProject, storage, usedIds } from "./storage";
+import { io, publicCut, publicProject, storage, usedIds } from "./storage";
 
 type Calls = Omit<DesktopApi, "onJobEvent">;
 type Handlers = {
@@ -21,6 +33,13 @@ type Handlers = {
   ) => Effect.Effect<Extract<Awaited<ReturnType<Calls[K]>>, { _tag: "Ok" }>["value"], unknown>;
 };
 
+const newVersion = (project: Project, instruction: string) => ({
+  id: CutId.make(randomUUID()),
+  version: Math.max(0, ...project.cuts.map((item) => item.version)) + 1,
+  frameRate: project.frameRate,
+  instruction,
+  createdAt: new Date().toISOString(),
+});
 export async function desktop(
   resources: string,
   helperPath: string,
@@ -42,7 +61,19 @@ export async function desktop(
   const store = storage(home);
   const source = media(store, library, scratch);
   const ai = editing(store, library, scratch);
-  const film = films(library, scratch, resources, dirname(probe), source.url);
+  const film = films(
+    library,
+    scratch,
+    resources,
+    app.getPath("videos"),
+    dirname(probe),
+    source.url,
+  );
+  const audio = AudioProvider.macOS({
+    helperPath: app.isPackaged
+      ? join(resources, "magpie-audio")
+      : join(resources, "../../native/audio-helper/.build/release/magpie-audio"),
+  });
   const job = jobs((event) => {
     const target = current();
     if (target && !target.isDestroyed() && target.getURL() === page) {
@@ -57,7 +88,7 @@ export async function desktop(
     }
     return found;
   });
-  const select = Effect.fnUntraced(function* (id: ProjectId, version: number, refresh = false) {
+  const versionOf = Effect.fnUntraced(function* (id: ProjectId, version: number) {
     const project = yield* store.get(id);
     const cut = project.cuts.find((item) => item.version === version);
     if (!cut) {
@@ -66,9 +97,17 @@ export async function desktop(
     return {
       project,
       cut,
-      assets: yield* assets(usedIds(cut), refresh),
+
       directory: store.directory(id),
     };
+  });
+  const select = Effect.fnUntraced(function* (id: ProjectId, version: number, refresh = false) {
+    const base = yield* versionOf(id, version);
+    return { ...base, assets: yield* assets(usedIds(base.cut), refresh) };
+  });
+  const saveCut = Effect.fnUntraced(function* (project: Project, cut: Cut) {
+    yield* store.write({ ...project, cuts: [...project.cuts, cut] });
+    return publicCut(cut);
   });
   const plan = (id: ProjectId, revision?: { version: number; instruction: string }) =>
     job.start(revision ? "revise" : "plan", (report, publish) =>
@@ -80,6 +119,100 @@ export async function desktop(
       }).pipe(Semaphore.withPermit(lock)),
     );
   const handlers: Handlers = {
+    chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
+    listVoices: (language) =>
+      Effect.flatMap(AudioProvider, (provider) => provider.listVoices(language)).pipe(
+        Effect.provide(audio),
+      ),
+    prepareMedia: (id, version) =>
+      job.start("prepare", (report) =>
+        select(id, version, true).pipe(
+          Effect.flatMap((selected) => film.prepare(selected, report)),
+        ),
+      ),
+    getRecordingUrl: (id, version, lineId) =>
+      Effect.gen(function* () {
+        const { cut, directory } = yield* versionOf(id, version);
+        const path =
+          cut.voiceScript?.find((line) => line.id === lineId)?.recording?.path ??
+          cut.voice.find((line) => line.id === lineId)?.path;
+        if (!path) {
+          return yield* Effect.fail("MediaGone" as const);
+        }
+        return yield* film.recording(directory, path);
+      }),
+    editCut: (id, version, edit) =>
+      Effect.gen(function* () {
+        const { cut, project } = yield* versionOf(id, version);
+        const items = yield* source.get([...project.assetIds, ...usedIds(cut)]);
+        const next = newVersion(project, edit._tag);
+        const result = yield* Effect.fromResult(
+          editCut(cut, edit, { ...next, assets: new Map(items.map((item) => [item.id, item])) }),
+        );
+        let edited = { ...result, version: next.version };
+        if (edited.voiceScript?.some((line) => line.recording)) {
+          edited = placeVoice(edited, edited.voiceScript, next);
+        }
+        const track = musicOf(cut);
+        if (track && filmLengthFrames(cut) !== filmLengthFrames(edited)) {
+          edited = yield* Effect.fromResult(placeMusic(edited, track, next)).pipe(
+            Effect.mapError(() => "InvalidEdit" as const),
+          );
+        }
+        return yield* saveCut(project, edited);
+      }).pipe(Semaphore.withPermit(lock)),
+    recordVoiceOver: (id, version, voiceId, corrections) =>
+      job.start("voice", (report, publish) =>
+        Effect.gen(function* () {
+          const { cut, project, directory } = yield* versionOf(id, version);
+          const result = yield* recordVoiceOver({
+            cut,
+            newVersion: newVersion(project, "voice"),
+            voiceId,
+            corrections,
+            projectFolder: directory,
+            onProgress: ({ done, total }) => report("recording", done, total),
+          });
+          publish({
+            _tag: "CutReady",
+            changes: [],
+            cut: yield* saveCut(project, result.cut),
+            voiceProblems: result.problems,
+          });
+        }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
+      ),
+    pickMusic: (id, version) =>
+      Effect.gen(function* () {
+        const dialogResult = yield* io(() =>
+          dialog.showOpenDialog({
+            properties: ["openFile"],
+            filters: [{ name: "Music", extensions: [...MUSIC_EXTENSIONS] }],
+          }),
+        );
+        const file = dialogResult.filePaths[0];
+        if (!file || dialogResult.canceled) {
+          return null;
+        }
+        return yield* job.start("music", (report, publish) =>
+          Effect.gen(function* () {
+            report("music", 0, 1);
+            const { cut, project, directory } = yield* versionOf(id, version);
+            const mixed = yield* addMusic({
+              cut,
+              file,
+              newVersion: newVersion(project, "music"),
+              projectFolder: directory,
+            });
+            publish({
+              _tag: "CutReady",
+              changes: [],
+              cut: yield* saveCut(project, mixed),
+              voiceProblems: findVoiceProblems(mixed, project.frameRate),
+            });
+            report("music", 1, 1);
+          }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
+        );
+      }),
     photosAccess: () => library.photosAccess,
     requestPhotosAccess: () => library.requestPhotosAccess,
     listAlbums: () =>
@@ -141,10 +274,12 @@ export async function desktop(
     getPreview: (id, version) => select(id, version).pipe(Effect.flatMap(film.preview)),
     getExportInfo: (id, version) =>
       select(id, version, true).pipe(
-        Effect.map(({ assets: items, cut }) => ({
+        Effect.map(({ assets: items, cut, project }) => ({
           usedItems: items.length,
           cloudItems: items.filter((item) => item.availability === "cloudOnly").length,
-          truncatedVoiceIds: prepareCut(cut).truncatedVoiceIds,
+          truncatedVoiceIds: cut.voiceScript?.some((line) => line.recording)
+            ? findVoiceProblems(cut, project.frameRate).map((problem) => problem.lineId)
+            : prepareCut(cut).truncatedVoiceIds,
         })),
       ),
     exportCut: (id, version, formats) =>

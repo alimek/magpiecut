@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { AssetDescription, AssetId, Project } from "@magpiecut/core";
+import { Tool, AssetDescription, AssetId, Project } from "@magpiecut/core";
 import type { ProjectId, MediaAsset, Cut } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
@@ -51,6 +51,11 @@ const mask = <A extends { readonly path: string }>(clip: A) => ({
 export const publicCut = (cut: Cut): Cut => {
   return {
     ...cut,
+    ...(cut.voiceScript && {
+      voiceScript: cut.voiceScript.map((line) =>
+        line.recording ? { ...line, recording: mask(line.recording) } : line,
+      ),
+    }),
     graphics: cut.graphics.map(mask),
     music: cut.music.map(mask),
     voice: cut.voice.map(mask),
@@ -65,6 +70,12 @@ const references = (project: Project) => [
   ...new Set([...project.assetIds, ...project.cuts.flatMap(usedIds)]),
 ];
 
+const Preferences = S.Struct({
+  describe: S.optionalKey(Tool),
+  plan: S.optionalKey(Tool),
+  pictures: S.optionalKey(Tool),
+});
+export type Preferences = typeof Preferences.Type;
 export function storage(root: string) {
   const sources = new Map<AssetId, AssetId>();
   const assets = new Map<AssetId, MediaAsset>();
@@ -135,17 +146,30 @@ export function storage(root: string) {
     const found = new Map<AssetId, AssetDescription>();
     for (const id of new Set(ids)) {
       yield* original(id);
-      const file = yield* read(join(root, "descriptions", opaque(id) + ".json"), Description);
+      const path = join(root, "descriptions", opaque(id) + ".json");
+      const file = yield* read(path, Description).pipe(
+        Effect.flatMap((item) =>
+          item && item.description.assetId !== id
+            ? Effect.fail("DamagedFile" as const)
+            : Effect.succeed(item),
+        ),
+        Effect.catch((error) =>
+          error === "DamagedFile"
+            ? io(() => rename(path, path + "." + randomUUID() + ".damaged"))
+            : Effect.fail(error),
+        ),
+      );
       if (file) {
-        if (file.description.assetId !== id) {
-          return yield* Effect.fail("DamagedFile" as const);
-        }
         found.set(id, file.description);
       }
     }
     return found;
   });
   return {
+    preferences: read(join(root, "tools.json"), Preferences).pipe(
+      Effect.map((value) => value ?? Preferences.make({})),
+    ),
+    savePreferences: (value: Preferences) => save(root, "tools.json", value),
     directory,
     assets,
     original,

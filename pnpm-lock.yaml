@@ -265,6 +265,9 @@ importers:
       '@magpiecut/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@magpiecut/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@magpiecut/core':
         specifier: workspace:*
         version: link:../../packages/core

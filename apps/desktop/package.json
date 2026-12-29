@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@magpiecut/ai": "workspace:*",
+    "@magpiecut/audio": "workspace:*",
     "@magpiecut/core": "workspace:*",
     "@magpiecut/fcpxml": "workspace:*",
     "@magpiecut/photos": "workspace:*",

@@ -6,7 +6,7 @@ import { extname, join } from "node:path";
 import { AssetId } from "@magpiecut/core";
 import type { MediaAsset } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Semaphore } from "effect";
 import type { Store } from "./storage";
 
 const mime = new Map(
@@ -74,6 +74,8 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     return unique.flatMap((id) => store.assets.get(id) ?? []);
   });
   const thumbnails = new Map<AssetId, string>();
+  const slots = Semaphore.makeUnsafe(4);
+  const pending = new Map<AssetId, Promise<string | undefined>>();
   const thumbnail = Effect.fnUntraced(function* (id: AssetId) {
     const cached = thumbnails.get(id);
     if (cached) {
@@ -91,13 +93,23 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
   const handle = async (request: Request, signal: AbortSignal) => {
     const { hostname, pathname } = new URL(request.url);
     const key = pathname.slice(1);
+    if (hostname === "placeholder" && key === "video") {
+      return new Response(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="black"/></svg>',
+        { headers: { "Content-Type": "image/svg+xml" } },
+      );
+    }
     if (["GET", "HEAD"].includes(request.method)) {
       let file = hostname === "play" ? files.get(key) : undefined;
       if (hostname === "thumbnail" && /^[a-f0-9]{64}$/u.test(key)) {
-        const result = await Effect.runPromiseExit(thumbnail(AssetId.make(key)), { signal });
-        if (Exit.isSuccess(result)) {
-          file = result.value;
-        }
+        const id = AssetId.make(key);
+        const task =
+          pending.get(id) ??
+          Effect.runPromiseExit(thumbnail(id).pipe(Semaphore.withPermit(slots)), { signal })
+            .then((result) => (Exit.isSuccess(result) ? result.value : undefined))
+            .finally(() => pending.delete(id));
+        pending.set(id, task);
+        file = await task;
       }
       if (file) {
         return serve(file, request).catch(() => new Response(null, { status: 404 }));

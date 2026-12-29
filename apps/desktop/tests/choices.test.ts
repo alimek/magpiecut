@@ -1,7 +1,7 @@
 import { ClipId, CutId, AssetId } from "@magpiecut/core";
 import { describe, it, expect } from "vite-plus/test";
 import { assignments } from "../src/main/ai";
-import { prepareCut } from "../src/main/film";
+import { prepareCut, safeName } from "../src/main/film";
 
 describe("choosing local tools", () => {
   it("leaves roles unassigned on a Mac with no tools", () => {
@@ -18,7 +18,7 @@ describe("choosing local tools", () => {
     };
     expect(assignments([tool])).toMatchObject({
       describe: { tool: "claude", model: "haiku" },
-      plan: { tool: "claude", model: "sonnet" },
+      plan: { tool: "claude", model: "opus" },
       pictures: null,
     });
   });
@@ -59,4 +59,29 @@ it("keeps both parts of a Live Photo distinct and warns before trimming voice", 
   expect(prepared.truncatedVoiceIds).toEqual([voice.id]);
   expect(prepared.cut.voice[0]?.durationFrames).toBe(10);
   expect(voice.durationFrames).toBe(20);
+});
+
+it("honors role preferences while a compatible tool remains installed", () => {
+  const capabilities = {
+    name: "Tool",
+    version: "1",
+    canLookAtPictures: true,
+    canAnswerAsJson: true,
+    canMakePictures: false,
+  };
+  const claude = { ...capabilities, id: "claude" as const };
+  const codex = { ...capabilities, id: "codex" as const, models: ["gpt-7-astra", "gpt-7-luna"] };
+  const preference = { plan: "codex", describe: "codex" } as const;
+  expect(assignments([claude, codex], preference)).toMatchObject({
+    plan: { model: "gpt-7-astra" },
+    describe: { model: "gpt-7-luna" },
+  });
+  expect(assignments([claude], preference).plan?.tool).toBe("claude");
+  expect(assignments([{ ...codex, models: [] }]).plan?.model).toBe("default");
+});
+
+it("keeps the export inside one visible film folder", () => {
+  expect(safeName("..")).toBe("Film");
+  expect(safeName("../Trip:2026")).toBe("-Trip-2026");
+  expect(safeName("Łódź")).toBe("Łódź");
 });

@@ -17,7 +17,7 @@ _Design mock-up with generated pictures._
 
 ## Requirements
 
-- macOS 14 or later
+- macOS 15 or later
 - At least one AI command-line tool, installed and signed in with your own account: Claude Code, Codex or Antigravity
 
 ## Development

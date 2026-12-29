@@ -97,14 +97,14 @@ function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undef
     case "Trim":
       video[index] = { ...clip, sourceInMs: edit.sourceInMs, durationFrames: edit.durationFrames };
       break;
-    case "Replace":
+    case "Replace": {
+      const { livePart: _old, ...base } = clip;
       video[index] = {
-        ...clip,
-        assetId: edit.source.assetId,
-        label: edit.source.label,
-        sourceInMs: edit.source.sourceInMs,
+        ...base,
+        ...edit.source,
       };
       break;
+    }
   }
   return end(clip);
 }
@@ -136,9 +136,13 @@ export function editCut(
     return Result.fail({ _tag: "InvalidVideo", problems });
   }
   if (
-    video.some(
-      (clip) => context.assets.get(clip.assetId)?.kind === "photo" && clip.sourceInMs !== 0,
-    )
+    video.some((clip) => {
+      const kind = context.assets.get(clip.assetId)?.kind;
+      return (
+        (kind === "livePhoto") !== (clip.livePart !== undefined) ||
+        ((kind === "photo" || clip.livePart === "photo") && clip.sourceInMs !== 0)
+      );
+    })
   ) {
     return invalid;
   }
