@@ -311,10 +311,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         if (event.error === "MusicUnusable" && event.reason === "tooShort") {
           toaster.show(t.edit.audioPanel.musicTooShort, { tone: "error" });
         } else if (
+          activeTab === "footage" &&
           event.kind === "describe" &&
           (event.error === "ToolFailed" || event.error === "ToolTimedOut")
         ) {
-          // The Footage screen shows the paused banner with "Choose what's next".
+          // The banner on this screen says it, with "Choose what's next".
           void reloadTools();
         } else {
           showJobError(event.error);

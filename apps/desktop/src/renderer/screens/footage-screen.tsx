@@ -31,11 +31,7 @@ import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
 import type { JobProgress } from "../hooks/use-jobs.ts";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs, formatElapsedSeconds } from "../rules/edit-rules.ts";
-import {
-  nextSelectionAfterRemove,
-  resolveInspectorSelection,
-  shouldHandleDeleteShortcut,
-} from "../rules/footage-rules.ts";
+import { nextSelectionAfterRemove, resolveInspectorSelection } from "../rules/footage-rules.ts";
 import { buildPausedJobModel, getJobBlockReason } from "../rules/tool-rules.ts";
 
 export interface FootageScreenProps {
@@ -67,12 +63,6 @@ export interface FootageScreenProps {
 }
 
 type FootageFilter = "all" | "video" | "photo" | "skipped";
-
-function isHtmlElementTarget(target: EventTarget | null): target is HTMLElement {
-  return (
-    typeof target === "object" && target !== null && "tagName" in target && "dataset" in target
-  );
-}
 
 function isSkippedAsset(desc: AssetDescription | undefined): boolean {
   if (!desc || desc.moments.length === 0) {
@@ -247,35 +237,17 @@ export function FootageScreen({
     if (event.key !== "Delete" && event.key !== "Backspace") {
       return;
     }
-    if (
-      !isHtmlElementTarget(event.target) ||
-      !shouldHandleDeleteShortcut(
-        event.target.tagName,
-        event.target.isContentEditable,
-        pausedDialogOpen,
-      )
-    ) {
-      return;
+    const { target } = event;
+    const focused = filteredIds.find((id) => itemRefs.current.get(id) === target);
+    if (focused) {
+      event.preventDefault();
+      handleRemove(focused, true);
     }
-    const rawAssetId = event.target.dataset["assetId"];
-    const focusedAssetId = rawAssetId
-      ? filteredAssets.find((item) => item.id === rawAssetId)?.id
-      : undefined;
-    const targetId = focusedAssetId ?? effectiveSelectedId;
-    if (!targetId) {
-      return;
-    }
-    event.preventDefault();
-    handleRemove(targetId, true);
   };
 
   const renderDescribeFixAction = () => {
     if (busyReason) {
-      return (
-        <Button size="sm" variant="secondary" onClick={onCancelJob}>
-          {t.common.cancel}
-        </Button>
-      );
+      return null;
     }
     const describeGuideId =
       describeBlock?.action === "guide" ? describeBlock.guideToolId : undefined;
@@ -304,39 +276,12 @@ export function FootageScreen({
         onAction: onCancelJob,
       };
     }
+    // The banner and the toolbar above already have the button for these two.
     if (assets.length === 0) {
-      return {
-        reason: t.footage.buildNeedsFootage,
-        actionLabel: t.footage.addFootage,
-        onAction: onAddFootage,
-      };
+      return { reason: t.footage.buildNeedsFootage };
     }
     if (describedCount === 0) {
-      if (pausedModel) {
-        return {
-          reason: t.footage.paused.bannerDescription(
-            pausedModel.failedToolName,
-            t.footage.paused.reasons[pausedModel.failureReason],
-            describedCount,
-            assets.length,
-          ),
-          actionLabel: t.footage.paused.chooseWhatsNext,
-          onAction: () => setPausedDialogOpen(true),
-        };
-      }
-      if (describeBlock) {
-        const guideId = describeBlock.action === "guide" ? describeBlock.guideToolId : undefined;
-        return {
-          reason: t.tools.blockReasons[describeBlock.kind]("describe", describeBlock.toolName),
-          actionLabel: guideId ? t.tools.installGuide : t.common.openSettings,
-          onAction: guideId ? () => onOpenToolGuide(guideId) : onOpenSettings,
-        };
-      }
-      return {
-        reason: t.footage.buildNeedsDescriptions,
-        actionLabel: t.footage.describeRemaining(remainingCount, renew),
-        onAction: onDescribeRemaining,
-      };
+      return { reason: t.footage.buildNeedsDescriptions };
     }
     if (!canPlan && planBlock) {
       const guideId = planBlock.action === "guide" ? planBlock.guideToolId : undefined;
@@ -516,7 +461,6 @@ export function FootageScreen({
                       }
                     }}
                     type="button"
-                    data-asset-id={item.id}
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(item.id)}
                     onContextMenu={(event) => {
@@ -637,7 +581,7 @@ export function FootageScreen({
                   variant="ghost"
                   leadingIcon={<TrashIcon size={14} />}
                   onClick={() => handleRemove(selectedAsset.id, false)}
-                  className="self-start"
+                  className="-ml-3 self-start"
                 >
                   {t.footage.removeFromFilm}
                 </Button>
@@ -674,7 +618,7 @@ export function FootageScreen({
               <p className="m-0 text-xs text-muted">
                 {buildFooterState ? buildFooterState.reason : t.footage.footerNote}
               </p>
-              {buildFooterState ? (
+              {buildFooterState?.onAction ? (
                 <Button
                   size="sm"
                   variant="secondary"

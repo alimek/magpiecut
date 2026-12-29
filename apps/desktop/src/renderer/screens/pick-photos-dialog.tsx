@@ -29,7 +29,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs } from "../rules/edit-rules.ts";
-import { canConfirmPickerSelection, pickerVisibleAlbumIds } from "../rules/footage-rules.ts";
+import { canConfirmPickerSelection } from "../rules/footage-rules.ts";
 
 export interface PickPhotosDialogProps {
   readonly api: DesktopApi;
@@ -50,7 +50,6 @@ export interface PickPhotosDialogProps {
     chosenAlbumIds: ReadonlyArray<AlbumId>,
   ) => void;
   readonly onError: (code: DesktopError) => void;
-  readonly finalFocus?: () => HTMLElement | null;
   readonly t: Messages;
 }
 
@@ -72,7 +71,6 @@ export function PickPhotosDialog({
   onQualityChange,
   onConfirm,
   onError,
-  finalFocus,
   t,
 }: PickPhotosDialogProps) {
   const [albums, setAlbums] = useState<ReadonlyArray<Album>>([]);
@@ -91,6 +89,7 @@ export function PickPhotosDialog({
   const [filter, setFilter] = useState<PickerFilter>("all");
   const loadsRef = useRef<Map<AlbumId, Promise<ReadonlyArray<FootageItem>>>>(new Map());
   const sectionRefs = useRef<Map<AlbumId, HTMLElement>>(new Map());
+  const scrollToRef = useRef<AlbumId | null>(null);
   const initialAlbumsRef = useRef(initialAlbumIds);
 
   const hasAccess = photosAccess === "granted" || photosAccess === "limited";
@@ -215,23 +214,19 @@ export function PickPhotosDialog({
     [filteredAlbums, inFilmAlbumIdSet],
   );
 
-  const visibleAlbumIds = useMemo(
-    () =>
-      pickerVisibleAlbumIds(
-        albums.map((album) => album.id),
-        [...inFilmAlbumIdSet],
-        browsedAlbumId,
-      ),
+  // Always in the order of the list, so nothing jumps when an album is chosen or cleared.
+  const visibleAlbums = useMemo(
+    () => albums.filter((album) => inFilmAlbumIdSet.has(album.id) || album.id === browsedAlbumId),
     [albums, inFilmAlbumIdSet, browsedAlbumId],
   );
 
-  const visibleAlbums = useMemo(() => {
-    const byId = new Map(albums.map((album) => [album.id, album]));
-    return visibleAlbumIds.flatMap((id) => {
-      const album = byId.get(id);
-      return album ? [album] : [];
-    });
-  }, [albums, visibleAlbumIds]);
+  useEffect(() => {
+    const section = scrollToRef.current && sectionRefs.current.get(scrollToRef.current);
+    if (section) {
+      scrollToRef.current = null;
+      section.scrollIntoView({ block: "start" });
+    }
+  }, [visibleAlbums]);
 
   const loadedVisibleItems = useMemo(() => {
     const out: Array<FootageItem> = [];
@@ -294,10 +289,12 @@ export function PickPhotosDialog({
 
   const openAlbum = (albumId: AlbumId) => {
     void loadAlbumAssets(albumId);
-    if (inFilmAlbumIdSet.has(albumId)) {
-      sectionRefs.current.get(albumId)?.scrollIntoView({ block: "start" });
+    const section = sectionRefs.current.get(albumId);
+    if (section) {
+      section.scrollIntoView({ block: "start" });
       return;
     }
+    scrollToRef.current = albumId;
     setBrowsedAlbumId(albumId);
   };
 
@@ -311,6 +308,8 @@ export function PickPhotosDialog({
       }
       return next;
     });
+    // Without its last item the album leaves the film, but it must stay on the screen.
+    setBrowsedAlbumId(albumId);
     setChosenAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev, albumId]));
   };
 
@@ -319,7 +318,7 @@ export function PickPhotosDialog({
       setChosenAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev, albumId]));
     } else {
       setChosenAlbumIds((prev) => prev.filter((id) => id !== albumId));
-      setBrowsedAlbumId((prev) => prev ?? albumId);
+      setBrowsedAlbumId(albumId);
     }
     const items = await loadAlbumAssets(albumId);
     setSelectedSet((prev) => {
@@ -336,7 +335,7 @@ export function PickPhotosDialog({
   };
 
   const handleClearSelection = () => {
-    const fallbackAlbum = visibleAlbumIds[0] ?? albums[0]?.id ?? null;
+    const fallbackAlbum = visibleAlbums[0]?.id ?? albums[0]?.id ?? null;
     setSelectedSet(new Set());
     setChosenAlbumIds([]);
     if (fallbackAlbum) {
@@ -370,7 +369,6 @@ export function PickPhotosDialog({
         closeLabel={t.common.close}
         size="md"
         layout="padded"
-        {...(finalFocus !== undefined ? { finalFocus } : null)}
         footer={
           <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -418,7 +416,6 @@ export function PickPhotosDialog({
       closeLabel={t.common.close}
       size="xl"
       layout="edgeToEdge"
-      {...(finalFocus !== undefined ? { finalFocus } : null)}
       headerAction={
         <TextField
           size="sm"
@@ -524,7 +521,7 @@ export function PickPhotosDialog({
                             }
                             checked={checked}
                             onCheckedChange={(next) => void toggleAlbum(album.id, next)}
-                            selected={visibleAlbumIds.includes(album.id)}
+                            selected
                             onClick={() => openAlbum(album.id)}
                             thumbnail={
                               album.coverAssetId ? (

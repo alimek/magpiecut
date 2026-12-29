@@ -59,7 +59,7 @@ export function PausedDescribeDialog({
   onOpenToolGuide,
   t,
 }: PausedDescribeDialogProps) {
-  const [selectedId, setSelectedId] = useState<ToolId | null>(model.defaultSelection);
+  const [selectedId, setSelectedId] = useState<ToolId | null>(null);
 
   const effectiveSelectedId =
     selectedId !== null &&

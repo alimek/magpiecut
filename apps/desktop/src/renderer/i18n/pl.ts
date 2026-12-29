@@ -336,7 +336,7 @@ export const pl: Messages = {
     footerSelected: (selected, count, renew) =>
       `Wybrano ${selected}, do opisania ${count}${renew ? ` (${renew} ponownie)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
-      `${alreadyDescribed} opisanych. ${cloudOnly} z wczytanych jest tylko w iCloud.`,
+      `Opisane: ${alreadyDescribed}.${cloudOnly ? ` Tylko w iCloud: ${cloudOnly} z wczytanych.` : ""}`,
     qualityLabel: "Jakość do opisu",
     qualityAuto: "Automatyczna",
     qualityHigh: "Wysoka",
@@ -414,12 +414,12 @@ export const pl: Messages = {
       chooseWhatsNext: "Wybierz, co dalej",
       dialogTitle: "Opisywanie wstrzymane",
       dialogDescription: (toolName, reason, done, remaining) =>
-        `Narzędzie ${toolName} zatrzymało się (${reason}). Zachowano ${done} ${pluralPl(done, "opis", "opisy", "opisów")}, do zrobienia ${pluralPl(remaining, "został", "zostały", "zostało")} ${remaining}. Nic nie trafi do innej firmy bez Twojej decyzji.`,
+        `${toolName}: ${reason}. Zachowano ${done} ${pluralPl(done, "opis", "opisy", "opisów")}, do zrobienia ${pluralPl(remaining, "został", "zostały", "zostało")} ${remaining}. Nic nie trafi do innej firmy bez Twojej decyzji.`,
       toolsGroupLabel: "Narzędzia do opisywania materiałów",
       stoppedHereBadge: "Tu przerwano",
       costSubscription: "W ramach subskrypcji",
       costSubscriptionQuota: "Korzysta z limitu konta",
-      costPerUse: "Płatne za użycie — nie automatycznie",
+      costPerUse: "Płatne za użycie, nigdy automatycznie",
       costFree: "Darmowe na tym Macu",
       copies: {
         local: "Zostaje na tym Macu",
@@ -437,7 +437,7 @@ export const pl: Messages = {
         unverified: "Niezweryfikowane do tego zadania",
         noVoices: "Brak głosów systemowych",
         failed: "Zakończyło się błędem",
-        perUse: "Płatne za użycie — tryb automatyczny je pomija",
+        perUse: "Płatne za użycie, więc tryb automatyczny je pomija",
       },
       continueWith: (toolName) => `Kontynuuj z ${toolName}`,
       tryAgainWith: (toolName) => `Spróbuj ponownie z ${toolName}`,

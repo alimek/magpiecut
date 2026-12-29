@@ -333,7 +333,7 @@ export const en: Messages = {
     footerSelected: (selected, count, renew) =>
       `${selected} selected, ${count} to describe${renew ? ` (${renew} again)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
-      `${alreadyDescribed} already described. ${cloudOnly} loaded in iCloud only.`,
+      `${alreadyDescribed} already described.${cloudOnly ? ` ${cloudOnly} of those loaded only in iCloud.` : ""}`,
     qualityLabel: "Description quality",
     qualityAuto: "Automatic",
     qualityHigh: "High",
@@ -413,12 +413,12 @@ export const en: Messages = {
       chooseWhatsNext: "Choose what's next",
       dialogTitle: "Describing is paused",
       dialogDescription: (toolName, reason, done, remaining) =>
-        `${toolName} stopped (${reason}). ${done} ${pluralEn(done, "description is", "descriptions are")} kept and ${remaining} ${pluralEn(remaining, "file is", "files are")} left. Nothing moves to another company unless you continue with it.`,
+        `${toolName}: ${reason}. ${done} ${pluralEn(done, "description is", "descriptions are")} kept and ${remaining} ${pluralEn(remaining, "file is", "files are")} left. Nothing moves to another company unless you continue with it.`,
       toolsGroupLabel: "Tools that can describe footage",
       stoppedHereBadge: "Stopped here",
       costSubscription: "Included in your plan",
       costSubscriptionQuota: "Uses your account allowance",
-      costPerUse: "Paid per use — never automatic",
+      costPerUse: "Paid per use, never automatic",
       costFree: "Free on this Mac",
       copies: {
         local: "Stays on this Mac",
@@ -436,7 +436,7 @@ export const en: Messages = {
         unverified: "Not verified for this job",
         noVoices: "No system voices installed",
         failed: "Stopped with an error",
-        perUse: "Billed per use — Automatic skips it",
+        perUse: "Billed per use, so Automatic skips it",
       },
       continueWith: (toolName) => `Continue with ${toolName}`,
       tryAgainWith: (toolName) => `Try again with ${toolName}`,

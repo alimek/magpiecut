@@ -1,4 +1,4 @@
-import type { AlbumId, AssetId, Project } from "@magpiecut/core";
+import type { AssetId } from "@magpiecut/core";
 
 /**
  * Inspector always follows the active search/filter: keep the current selection only if it matches,
@@ -38,53 +38,4 @@ export function nextSelectionAfterRemove(
  */
 export function canConfirmPickerSelection(selectedCount: number, initialCount: number): boolean {
   return selectedCount > 0 || initialCount > 0;
-}
-
-/**
- * Removes an asset from a film's footage list without changing any existing cut version.
- * Reports which existing cut versions still reference the asset so the UI can reassure the user.
- */
-export function removeAssetFromFilm(
-  project: Pick<Project, "assetIds" | "cuts">,
-  assetId: AssetId,
-): {
-  readonly nextAssetIds: ReadonlyArray<AssetId>;
-  readonly usedInVersions: ReadonlyArray<number>;
-} {
-  const nextAssetIds = project.assetIds.filter((id) => id !== assetId);
-  const usedInVersions = project.cuts
-    .filter((cut) => cut.video.some((clip) => clip.assetId === assetId))
-    .map((cut) => cut.version);
-  return { nextAssetIds, usedInVersions };
-}
-
-/**
- * Chosen albums are shown one under another in album order. Clicking an album that is not yet in
- * the film shows it at the top so the user sees its items immediately while keeping chosen albums.
- */
-export function pickerVisibleAlbumIds(
-  allAlbumIds: ReadonlyArray<AlbumId>,
-  inFilmAlbumIds: ReadonlyArray<AlbumId>,
-  browsedAlbumId: AlbumId | null,
-): ReadonlyArray<AlbumId> {
-  const known = new Set(allAlbumIds);
-  const inFilm = new Set(inFilmAlbumIds.filter((id) => known.has(id)));
-  const orderedChosen = allAlbumIds.filter((id) => inFilm.has(id));
-  if (browsedAlbumId && known.has(browsedAlbumId) && !inFilm.has(browsedAlbumId)) {
-    return [browsedAlbumId, ...orderedChosen];
-  }
-  return orderedChosen;
-}
-
-/** Delete/Backspace removes footage only when focus is not in an editable field or a dialog. */
-export function shouldHandleDeleteShortcut(
-  targetTagName: string,
-  isContentEditable: boolean,
-  insideDialog: boolean,
-): boolean {
-  if (insideDialog || isContentEditable) {
-    return false;
-  }
-  const tag = targetTagName.toUpperCase();
-  return tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT";
 }

@@ -26,7 +26,6 @@ export interface DialogProps {
   /** False when what closes the dialog moves focus itself. Otherwise it goes back where it was. */
   readonly returnsFocus?: boolean;
   readonly layout?: "padded" | "edgeToEdge";
-  readonly finalFocus?: () => HTMLElement | null;
   readonly className?: string;
 }
 
@@ -51,7 +50,6 @@ export function Dialog({
   size = "md",
   returnsFocus = true,
   layout = "padded",
-  finalFocus,
   className,
 }: DialogProps) {
   const edgeToEdge = layout === "edgeToEdge";
@@ -65,7 +63,7 @@ export function Dialog({
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogBackdrop className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs" />
       <DialogContent
-        finalFocus={finalFocus ?? (returnsFocus ? "trigger" : "none")}
+        finalFocus={returnsFocus ? "trigger" : "none"}
         className={cx(
           "fixed inset-6 z-50 m-auto flex max-h-dialog-max flex-col rounded-xl border border-border bg-panel text-ink shadow-lg",
           edgeToEdge ? "h-dialog-max gap-0 overflow-hidden p-0" : "h-fit gap-4 overflow-auto p-6",
