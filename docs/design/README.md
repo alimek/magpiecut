@@ -19,7 +19,7 @@ Layer names in Figma are Polish. An agent with the Figma tools can read and edit
 
 ## Changing the design
 
-1. Change the screen in Figma and get the owner's yes.
+1. Before writing code, change the component in Figma, or draw the new one, and build the screen from its instances. Get the owner's yes for a new screen or a new look. Small fixes don't need one.
 2. Export the frame at 1x over its picture here, in the pull request that changes the code.
 3. A new screen gets a row above.
 
