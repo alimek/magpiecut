@@ -113,6 +113,7 @@ export const en: Messages = {
     cancelLabel: "Keep Open",
   },
   newFilm: {
+    shapeLocked: "Set by the first cut",
     sidebarHeading: "Your films",
     newFilmButton: "New film",
     noCutYet: "New, no cut yet",

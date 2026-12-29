@@ -224,7 +224,7 @@ export function useProjects({
       }
       setProjects(reply.value.projects);
       setDamagedCount(reply.value.damagedCount);
-      if (reply.value.newerCount) {
+      if (selectFirstIfNone && reply.value.newerCount) {
         onError("NewerFile");
       }
       if (selectFirstIfNone) {

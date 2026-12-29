@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, rename, rm, realpath, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rename,
+  rm,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
@@ -234,6 +244,12 @@ export function films(
           await mkdir(folder, { recursive: true });
           if (!(await lstat(folder)).isDirectory()) {
             throw new Error("Invalid destination");
+          }
+        }
+        // One export runs at a time, so these are left from a crash. They hold copies of originals.
+        for (const name of await readdir(destination)) {
+          if (name.startsWith(".export-")) {
+            await rm(join(destination, name), { recursive: true, force: true });
           }
         }
         return mkdtemp(join(destination, ".export-"));

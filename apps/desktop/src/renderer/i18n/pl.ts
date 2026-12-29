@@ -115,6 +115,7 @@ export const pl: Messages = {
     cancelLabel: "Nie zamykaj",
   },
   newFilm: {
+    shapeLocked: "Ustalony przez pierwszy montaż",
     sidebarHeading: "Twoje filmy",
     newFilmButton: "Nowy film",
     noCutYet: "Nowy, bez montażu",

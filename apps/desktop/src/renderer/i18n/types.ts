@@ -104,6 +104,7 @@ export interface Messages {
     readonly cancelLabel: string;
   };
   readonly newFilm: {
+    readonly shapeLocked: string;
     readonly sidebarHeading: string;
     readonly newFilmButton: string;
     readonly noCutYet: string;

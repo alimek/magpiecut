@@ -77,6 +77,7 @@ export function NewFilmScreen({
   busyReason,
   t,
 }: NewFilmScreenProps) {
+  const hasCut = projects.some(({ id, cuts }) => id === activeProjectId && cuts.length > 0);
   const photosAssets = selectedAssets.filter((item) => item.source === "Photos");
   const diskAssets = selectedAssets.filter((item) => item.source === "Disk");
 
@@ -367,6 +368,7 @@ export function NewFilmScreen({
               <SegmentedControl
                 ariaLabel={t.newFilm.aspectLabel}
                 value={brief.aspectRatio}
+                disabled={hasCut}
                 className="self-start"
                 onValueChange={(value) => {
                   if (value === "16:9" || value === "9:16" || value === "1:1") {
@@ -379,6 +381,7 @@ export function NewFilmScreen({
                   { value: "1:1", label: "1:1" },
                 ]}
               />
+              {hasCut ? <span className="text-xs text-muted">{t.newFilm.shapeLocked}</span> : null}
             </div>
 
             <div className="flex flex-col gap-1.5">

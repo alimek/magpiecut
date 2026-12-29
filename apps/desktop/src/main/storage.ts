@@ -26,7 +26,9 @@ async function fingerprint(path: string) {
   if (!info.isFile()) {
     throw new Error("Missing file");
   }
-  return [info.ino, info.birthtimeNs, info.size, info.mtimeNs].join(":");
+  // The same file keeps these on a new Mac or after a restore. Whole seconds, because some disks
+  // round the time.
+  return [info.size, info.mtimeNs / 1_000_000_000n].join(":");
 }
 const stampOf = (path: string) =>
   Effect.tryPromise({ try: () => fingerprint(path), catch: () => "MediaGone" as const });
@@ -264,6 +266,10 @@ export function storage(root: string) {
   return {
     preferences: read(join(root, "tools.json"), Preferences).pipe(
       Effect.map((value) => value ?? Preferences.make({})),
+      // Losing a choice of tools is better than losing every tool.
+      Effect.catch((error) =>
+        error === "StorageFailed" ? Effect.fail(error) : Effect.succeed(Preferences.make({})),
+      ),
     ),
     savePreferences: (value: Preferences) => save(root, "tools.json", value),
     directory,
