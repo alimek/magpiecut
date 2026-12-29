@@ -62,6 +62,25 @@ const revise = (from: Cut, cuts: ReadonlyArray<Cut>, draft: Draft) => {
 };
 
 describe("planning a cut", () => {
+  it.effect("keeps capture dates and favourite flags out of both planning and corrections", () =>
+    Effect.gen(function* () {
+      const { requests, tool } = scriptedTool([good, { ...good, changes: [] }]);
+      const input = {
+        ...options,
+        assets: options.assets.map((item) => ({
+          ...item,
+          capturedAt: "2026-03-05T13:02:01Z",
+          isFavorite: true,
+        })),
+      };
+      const from = yield* planCut(tool, input);
+      yield* reviseCut(tool, { ...input, from, cuts: [from], instruction: "Keep the order" });
+      expect(requests).toHaveLength(2);
+      for (const { prompt } of requests) {
+        expect(prompt).not.toMatch(/2026-03-05|capturedAt|favou?rite/iu);
+      }
+    }),
+  );
   it.effect("keeps the subject and readable text when the user asks for the whole picture", () =>
     Effect.gen(function* () {
       const known = description("road", { subject: { x: 0.1, y: 0.8 }, readableText: true });

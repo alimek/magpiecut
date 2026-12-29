@@ -14,7 +14,7 @@ import type {
 import { LogoMark, ToastViewport, createToastController } from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
-import { ConsentDialog } from "./components/consent-dialog.tsx";
+import { needsDescription } from "@magpiecut/core";
 import { SettingsDialog } from "./components/settings-dialog.tsx";
 import { TopBar } from "./components/top-bar.tsx";
 import type { ScreenTab } from "./components/top-bar.tsx";
@@ -33,22 +33,6 @@ import { NewFilmScreen } from "./screens/new-film-screen.tsx";
 import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
 const EMPTY_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
-
-function readConsentAccepted(): boolean {
-  try {
-    return window.localStorage.getItem("magpiecut.aiConsent") === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeConsentAccepted(): void {
-  try {
-    window.localStorage.setItem("magpiecut.aiConsent", "1");
-  } catch {
-    // Ignore storage access errors
-  }
-}
 
 export function App() {
   const api = typeof window !== "undefined" ? window.magpie : undefined;
@@ -106,10 +90,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [toolsLoaded, setToolsLoaded] = useState(false);
   const [photosAccess, setPhotosAccess] = useState<PhotosAccess>("notDetermined");
   const [appVersion, setAppVersion] = useState("");
-
-  const [consentAccepted, setConsentAccepted] = useState<boolean>(readConsentAccepted);
-  const [consentOpen, setConsentOpen] = useState(false);
-  const pendingAiActionRef = useRef<(() => void) | null>(null);
 
   const [cloudPromptIds, setCloudPromptIds] = useState<{
     readonly cloudIds: ReadonlyArray<AssetId>;
@@ -314,19 +294,28 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const exportDialogOpen = exportOpen && !jobs.exportedResult;
 
   const requireAiConsent = useCallback(
-    (action: () => void) => {
-      if (consentAccepted) {
-        action();
+    (role: "describe" | "plan", action: () => void) => {
+      const current = tools[role];
+      if (!current) {
+        showError("ToolMissing");
         return;
       }
-      pendingAiActionRef.current = action;
-      setConsentOpen(true);
+      void api.requestAiConsent(role, current.tool).then((reply) => {
+        if (reply._tag !== "Ok") {
+          showError(reply.error);
+        } else if (reply.value) {
+          action();
+        }
+      });
     },
-    [consentAccepted],
+    [api, tools, showError],
   );
-
   const runDescribeIds = useCallback(
-    async (ids: ReadonlyArray<AssetId>, quality: DescriptionQuality) => {
+    async (
+      ids: ReadonlyArray<AssetId>,
+      quality: DescriptionQuality,
+      downloads: ReadonlyArray<AssetId> = [],
+    ) => {
       if (ids.length === 0) {
         setActiveTab("footage");
         return;
@@ -336,7 +325,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         return;
       }
       setActiveTab("footage");
-      await jobs.startDescribe(ids, quality, language, project.id);
+      await jobs.startDescribe(ids, quality, language, downloads, project.id);
     },
     [proj, jobs, language],
   );
@@ -344,13 +333,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const requestDescribe = useCallback(
     (targetIds?: ReadonlyArray<AssetId>) => {
       const candidateIds = targetIds ?? proj.selectedAssetIds;
-      const undescribedAssets = candidateIds.flatMap((id) => {
-        if (proj.descriptions.has(id)) {
-          return [];
-        }
-        const item = proj.selectedAssets.find((a) => a.id === id);
-        return item ? [item] : [];
-      });
+      const candidates = new Set(candidateIds);
+      const undescribedAssets = proj.selectedAssets.filter(
+        (item) =>
+          candidates.has(item.id) &&
+          needsDescription(proj.descriptions.get(item.id), descriptionQuality),
+      );
       if (undescribedAssets.length === 0) {
         setActiveTab("footage");
         return;
@@ -363,7 +351,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         setCloudPromptIds({ cloudIds, localIds });
         return;
       }
-      requireAiConsent(() => {
+      requireAiConsent("describe", () => {
         void runDescribeIds(localIds, descriptionQuality);
       });
     },
@@ -536,6 +524,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           }
           selectedAssets={proj.selectedAssets}
           descriptions={proj.descriptions}
+          quality={descriptionQuality}
           photosAccess={photosAccess}
           onRequestPhotosAccess={() => void handleRequestPhotosAccess()}
           onOpenPickPhotos={() => setPickPhotosOpen(true)}
@@ -552,6 +541,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         <FootageScreen
           assets={proj.selectedAssets}
           descriptions={proj.descriptions}
+          quality={descriptionQuality}
           describingJob={
             jobs.activeJob?.kind === "describe"
               ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
@@ -571,7 +561,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onAssetContextMenu={(asset, described) => void handleAssetContextMenu(asset, described)}
           onAddFootage={() => setPickPhotosOpen(true)}
           onBuildFilm={() =>
-            requireAiConsent(() => {
+            requireAiConsent("plan", () => {
               void proj.ensureProjectExists().then((project) => {
                 if (project) {
                   void jobs.startPlan(project.id);
@@ -610,7 +600,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             }
             const projectId = proj.activeProject.id;
             const version = edit.activeCut.version;
-            requireAiConsent(() => {
+            requireAiConsent("plan", () => {
               void jobs.startRevise(projectId, version, instruction);
             });
           }}
@@ -737,39 +727,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onDownloadAll={() => {
             const all = [...cloudPromptIds.localIds, ...cloudPromptIds.cloudIds];
             setCloudPromptIds(null);
-            requireAiConsent(() => {
-              void runDescribeIds(all, "high");
+            requireAiConsent("describe", () => {
+              void runDescribeIds(all, "high", cloudPromptIds.cloudIds);
             });
           }}
           onSkipCloud={() => {
             const local = [...cloudPromptIds.localIds];
             setCloudPromptIds(null);
-            requireAiConsent(() => {
+            requireAiConsent("describe", () => {
               void runDescribeIds(local, descriptionQuality);
             });
           }}
           t={t}
         />
       ) : null}
-
-      <ConsentDialog
-        open={consentOpen}
-        onOpenChange={setConsentOpen}
-        tools={tools}
-        onConfirm={() => {
-          setConsentAccepted(true);
-          writeConsentAccepted();
-          setConsentOpen(false);
-          const pending = pendingAiActionRef.current;
-          pendingAiActionRef.current = null;
-          pending?.();
-        }}
-        onOpenSettings={() => {
-          setConsentOpen(false);
-          setSettingsOpen(true);
-        }}
-        t={t}
-      />
 
       <SettingsDialog
         open={settingsOpen}

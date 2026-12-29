@@ -1,8 +1,9 @@
-import { thumbnailUrl } from "@magpiecut/core";
+import { thumbnailUrl, descriptionCounts } from "@magpiecut/core";
 import type {
   AssetDescription,
   AssetId,
   Brief,
+  DescriptionQuality,
   FootageItem,
   PhotosAccess,
   Project,
@@ -36,6 +37,7 @@ export interface NewFilmScreenProps {
   readonly onFilmContextMenu: (projectId: ProjectId) => void;
   readonly onStartNewFilm: () => void;
   readonly selectedAssets: ReadonlyArray<FootageItem>;
+  readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly photosAccess: PhotosAccess;
   readonly onRequestPhotosAccess: () => void;
@@ -65,6 +67,7 @@ export function NewFilmScreen({
   onStartNewFilm,
   selectedAssets,
   descriptions,
+  quality,
   photosAccess,
   onRequestPhotosAccess,
   onOpenPickPhotos,
@@ -81,8 +84,15 @@ export function NewFilmScreen({
   const photosAssets = selectedAssets.filter((item) => item.source === "Photos");
   const diskAssets = selectedAssets.filter((item) => item.source === "Disk");
 
-  const alreadyDescribedCount = selectedAssets.filter((item) => descriptions.has(item.id)).length;
-  const toDescribeCount = selectedAssets.length - alreadyDescribedCount;
+  const {
+    send: toDescribeCount,
+    reuse,
+    renew,
+  } = descriptionCounts(
+    selectedAssets.map((item) => item.id),
+    descriptions,
+    quality,
+  );
 
   const canDescribe = toDescribeCount > 0 && tools.describe !== null;
   const primaryLabel =
@@ -96,7 +106,7 @@ export function NewFilmScreen({
     selectedAssets.length === 0
       ? t.newFilm.noFootageSummary
       : toDescribeCount > 0
-        ? t.newFilm.describeSummary(toDescribeCount, alreadyDescribedCount)
+        ? t.newFilm.describeSummary(toDescribeCount, reuse, renew)
         : t.newFilm.allDescribedSummary(selectedAssets.length);
 
   const lengthValue = String(brief.lengthSeconds ?? "auto");

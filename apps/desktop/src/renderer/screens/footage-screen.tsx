@@ -1,5 +1,5 @@
-import { thumbnailUrl } from "@magpiecut/core";
-import type { AssetDescription, AssetId, FootageItem } from "@magpiecut/core";
+import { descriptionCounts, needsDescription, thumbnailUrl } from "@magpiecut/core";
+import type { AssetDescription, AssetId, FootageItem, DescriptionQuality } from "@magpiecut/core";
 import {
   Banner,
   Button,
@@ -19,6 +19,7 @@ import { formatDurationMs, formatElapsedSeconds } from "../rules/edit-rules.ts";
 
 export interface FootageScreenProps {
   readonly assets: ReadonlyArray<FootageItem>;
+  readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly describingJob: { readonly done: number; readonly total: number } | null;
   readonly planningJob: { readonly done: number; readonly total: number } | null;
@@ -46,6 +47,7 @@ function isSkippedAsset(desc: AssetDescription | undefined): boolean {
 export function FootageScreen({
   assets,
   descriptions,
+  quality,
   describingJob,
   planningJob,
   planningStartedAt = null,
@@ -64,11 +66,20 @@ export function FootageScreen({
   const [selectedId, setSelectedId] = useState<AssetId | null>(() => assets[0]?.id ?? null);
   const planningElapsed = useElapsedSeconds(planningJob ? planningStartedAt : null);
 
-  const describedCount = useMemo(
-    () => assets.filter((item) => descriptions.has(item.id)).length,
-    [assets, descriptions],
+  const {
+    send: remainingCount,
+    renew,
+    reuse,
+  } = useMemo(
+    () =>
+      descriptionCounts(
+        assets.map((item) => item.id),
+        descriptions,
+        quality,
+      ),
+    [assets, descriptions, quality],
   );
-  const remainingCount = assets.length - describedCount;
+  const describedCount = renew + reuse;
 
   const counts = useMemo(() => {
     let videos = 0;
@@ -195,7 +206,7 @@ export function FootageScreen({
                 {...(busyReason ? { title: busyReason } : null)}
                 onClick={onDescribeRemaining}
               >
-                {t.footage.describeRemaining(remainingCount)}
+                {t.footage.describeRemaining(remainingCount, renew)}
               </Button>
             ) : null}
 
@@ -219,7 +230,7 @@ export function FootageScreen({
                 {...(busyReason ? { title: busyReason } : null)}
                 onClick={onDescribeRemaining}
               >
-                {t.footage.describeRemaining(remainingCount)}
+                {t.footage.describeRemaining(remainingCount, renew)}
               </Button>
             }
           />
@@ -254,7 +265,7 @@ export function FootageScreen({
                     onContextMenu={(event) => {
                       event.preventDefault();
                       setSelectedId(item.id);
-                      onAssetContextMenu(item, desc !== undefined);
+                      onAssetContextMenu(item, !needsDescription(desc, quality));
                     }}
                     className="flex flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >

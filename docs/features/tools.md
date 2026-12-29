@@ -4,6 +4,8 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Rules
 
+- The desktop asks for permission in a native confirmation for each tool and task. Planning and corrections share one permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
+- The desktop checks the actual destination before sending anything. Automatic selection can change after a restart. Missing, damaged or incompatible settings carry no permissions. The old window preference grants none.
 - The app removes each temporary tool folder after use and clears any left by a crash the next time it starts.
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
 - A failed tool does not send footage or prompts to a second service. The job stays with that tool, so the person can try again, choose another one or turn the job off. `lastFailure` says what went wrong. A change of tool never starts a job.
@@ -13,7 +15,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Interface to design
 
-Use `getTools` on opening and after a change reported by `onToolsChanged`. The current screens read the first result and choices only. A background change cannot authorise a new destination. Keep the original three assignments for the film and consent screens. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
+Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 
 Show the job, model when known, tool, version, account, cost, retained copies, terms and what leaves the Mac before starting. Show reference and transparency support for pictures, language and voice for speech. A credit allowance can run out. Explain possible metered charges before any future opt-in. Keep unverified options disabled even after installation.
 

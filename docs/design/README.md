@@ -33,7 +33,6 @@ These states have no picture here:
 | Access to Photos not given                | [39:5633](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5633)   |
 | Access to Photos limited                  | [39:5683](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5683)   |
 | No AI tool found                          | [39:5733](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5733)   |
-| Consent before AI is used                 | [39:5783](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5783)   |
 | Settings                                  | [39:5833](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5833)   |
 | Describing footage, with cancel           | [39:5883](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5883)   |
 | An error                                  | [39:5926](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5926)   |
@@ -62,7 +61,7 @@ An agent with the Figma tools can read and edit a frame by its node ID.
 
 ## Native macOS controls
 
-The menu bar, context menus, open and save panels, confirming something destructive, notifications, progress on the Dock icon and the About window come from macOS. They are listed in [one frame](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395). Don't draw or build them again.
+The menu bar, context menus, open and save panels, confirming a transfer to an AI tool or a destructive action, notifications, progress on the Dock icon and the About window come from macOS. They are listed in [one frame](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395). Don't draw or build them again.
 
 ## Components
 
@@ -124,8 +123,6 @@ From the app's screens:
 | TopBar         | [32:858](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-858)   | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                    |
 | SettingsCard   | [33:1443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1443) | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
 | SettingRow     | [33:1426](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1426) | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
-| ToolDataCard   | [33:1464](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1464) | [`consent-dialog.tsx`](../../apps/desktop/src/renderer/components/consent-dialog.tsx)      |
-| BulletItem     | [33:1474](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1474) | [`consent-dialog.tsx`](../../apps/desktop/src/renderer/components/consent-dialog.tsx)      |
 | FilmSidebar    | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016) | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | EmptyState     | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | PageHeading    | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381) | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |

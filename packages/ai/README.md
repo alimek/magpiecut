@@ -19,4 +19,4 @@ Codex and Antigravity save pictures they make in their own folders and leave the
 
 ## Prompts
 
-Prompts are in `src/prompts`. Raising the version of `describe-footage` makes the app describe all footage again, which the user pays for.
+Prompts are in `src/prompts`. Raising `DESCRIPTION_PROMPT_VERSION` in core includes older descriptions in the count shown before the user sends selected footage again.

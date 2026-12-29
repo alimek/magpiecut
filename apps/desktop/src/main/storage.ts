@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { stat, mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
 
 import { join } from "node:path";
-import { ToolChoice, MediaAsset, AssetDescription, AssetId, Project } from "@magpiecut/core";
+import { Tool, ToolChoice, MediaAsset, AssetDescription, AssetId, Project } from "@magpiecut/core";
 import type { ProjectId, Cut } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
@@ -104,7 +104,10 @@ const references = (project: Project) => [
   ...new Set([...project.assetIds, ...project.cuts.flatMap(usedIds)]),
 ];
 
+const Consent = S.Struct({ role: S.Literals(["describe", "plan", "pictures"]), tool: Tool });
+export type Consent = typeof Consent.Type;
 const Preferences = S.Struct({
+  consents: S.optionalKey(S.Array(Consent)),
   describe: S.optionalKey(ToolChoice),
   plan: S.optionalKey(ToolChoice),
   pictures: S.optionalKey(ToolChoice),

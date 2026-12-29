@@ -1,4 +1,4 @@
-import { thumbnailUrl } from "@magpiecut/core";
+import { thumbnailUrl, needsDescription, descriptionCounts } from "@magpiecut/core";
 import type {
   Album,
   AlbumId,
@@ -205,20 +205,23 @@ export function PickPhotosDialog({
       if (item.kind === "photo") {
         photos += 1;
       }
-      if (!descriptions.has(item.id)) {
+      if (needsDescription(descriptions.get(item.id), quality)) {
         undescribed += 1;
       }
     }
     return { all: loadedVisibleItems.length, videos, livePhotos, photos, undescribed };
-  }, [loadedVisibleItems, descriptions]);
+  }, [loadedVisibleItems, descriptions, quality]);
 
   // True counts across all selected IDs (including ones from albums not currently loaded)
   const selectedIdsArray = useMemo(() => [...selectedSet], [selectedSet]);
-  const alreadyDescribed = useMemo(
-    () => selectedIdsArray.filter((id) => descriptions.has(id)).length,
-    [selectedIdsArray, descriptions],
+  const {
+    send: toDescribe,
+    renew,
+    reuse: alreadyDescribed,
+  } = useMemo(
+    () => descriptionCounts(selectedIdsArray, descriptions, quality),
+    [selectedIdsArray, descriptions, quality],
   );
-  const toDescribe = selectedIdsArray.length - alreadyDescribed;
 
   const loadedCloudOnlySelected = useMemo(() => {
     const seen = new Set<AssetId>();
@@ -280,7 +283,7 @@ export function PickPhotosDialog({
       return item.kind === "photo";
     }
     if (filter === "undescribed") {
-      return !descriptions.has(item.id);
+      return needsDescription(descriptions.get(item.id), quality);
     }
     return true;
   };
@@ -308,7 +311,7 @@ export function PickPhotosDialog({
         <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-sm font-medium text-ink">
-              {t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe)}
+              {t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
             </span>
             <span className="text-xs text-muted">
               {t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
@@ -534,7 +537,10 @@ export function PickPhotosDialog({
                           <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-5">
                             {items.map((item) => {
                               const isSelected = selectedSet.has(item.id);
-                              const isDescribed = descriptions.has(item.id);
+                              const isDescribed = !needsDescription(
+                                descriptions.get(item.id),
+                                quality,
+                              );
                               const durationLabel =
                                 item.kind === "livePhoto"
                                   ? t.common.livePhoto

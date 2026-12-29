@@ -13,6 +13,7 @@ import {
 } from "@magpiecut/ai";
 import type { ToolInfo } from "@magpiecut/ai";
 import type {
+  AssetId,
   DescriptionQuality,
   MediaAsset,
   Project,
@@ -25,7 +26,7 @@ import type { MediaLibrary } from "@magpiecut/photos";
 import { Effect, Stream, Schema } from "effect";
 import type { Publish, Report } from "./jobs";
 import { publicCut } from "./storage";
-import type { Store, Preferences } from "./storage";
+import type { Store, Preferences, Consent } from "./storage";
 
 function model(info: ToolInfo, role: "describe" | "plan") {
   const cheap = role === "describe";
@@ -87,11 +88,22 @@ export function assignments(
     pictures: Schema.is(Tool)(pictures) ? pictures : null,
   };
 }
+function consentFor(choices: Tools, role: ToolRole): Consent | undefined {
+  if (role !== "describe" && role !== "plan" && role !== "pictures") {
+    return undefined;
+  }
+  const tool = role === "pictures" ? choices.pictures : choices[role]?.tool;
+  return tool ? { role, tool } : undefined;
+}
+export function hasConsent(preferences: Preferences, { role, tool }: Consent) {
+  return preferences.consents?.some((entry) => entry.role === role && entry.tool === tool) ?? false;
+}
 export function editing(
   store: Store,
   library: MediaLibrary["Service"],
   scratch: string,
   audioHelper: string,
+  ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
   setToolTemporaryRoot(scratch);
   const failures = new Map<ToolRole, Failure>();
@@ -108,12 +120,13 @@ export function editing(
   const known = Effect.suspend(() => (found ? Effect.succeed(found) : discover));
   const withChoices = Effect.fnUntraced(function* (search: typeof discover) {
     const tools = yield* search;
+    const preferences = yield* store.preferences;
     const choices = assignments(
       tools.map((t) => t.info),
-      yield* store.preferences,
+      preferences,
       failures,
     );
-    return { tools, choices };
+    return { tools, choices, preferences };
   });
   // A background notification is not consent. The current screens may not be listening.
   let shown: typeof Tools.Type | undefined;
@@ -126,6 +139,27 @@ export function editing(
       }),
     ),
   );
+  // Only a native confirmation can add an entry. Never accept a grant from the window.
+  const approve = Effect.fnUntraced(function* (preferences: Preferences, consent: Consent) {
+    if (hasConsent(preferences, consent)) {
+      return true;
+    }
+    if (!(yield* ask(consent))) {
+      return false;
+    }
+    yield* store.savePreferences({
+      ...preferences,
+      consents: [...(preferences.consents ?? []), consent],
+    });
+    return true;
+  });
+  const requestConsent = Effect.fnUntraced(function* (role: "describe" | "plan", tool: Tool) {
+    const { choices, preferences } = yield* withChoices(known);
+    if (shown?.[role]?.tool !== tool || choices[role]?.tool !== tool) {
+      return yield* Effect.fail("ToolMissing" as const);
+    }
+    return yield* approve(preferences, { role, tool });
+  });
   const chooseTool = Effect.fnUntraced(function* (role: ToolRole, id: ToolChoice) {
     const tools = yield* known;
     const installed = tools.map((t) => t.info);
@@ -134,21 +168,36 @@ export function editing(
         return yield* Effect.fail("InvalidRequest" as const);
       }
     }
-    const next = { ...(yield* store.preferences), [role]: id };
-    yield* store.savePreferences(next);
+    const current = yield* store.preferences;
+    const next = { ...current, [role]: id };
+    const pending = new Map(failures);
+    pending.delete(role);
+    const proposed = assignments(installed, next, pending);
+    const consent = consentFor(proposed, role);
+    if (consent && !hasConsent(current, consent)) {
+      if (!(yield* approve(next, consent))) {
+        shown = assignments(installed, current, failures);
+        return shown;
+      }
+    } else {
+      yield* store.savePreferences(next);
+    }
     failures.delete(role);
-    shown = assignments(installed, next, failures);
+    shown = proposed;
     return shown;
   });
   const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
-    const { tools, choices } = yield* withChoices(known);
+    const { tools, choices, preferences } = yield* withChoices(known);
     const assignment = choices[role];
     const tool = tools.find((item) => item.info.id === assignment?.tool);
-    if (!assignment || !tool || (shown && shown[role]?.tool !== assignment.tool)) {
+    if (assignment && !hasConsent(preferences, { role, tool: assignment.tool })) {
+      return yield* Effect.fail("ConsentRequired" as const);
+    }
+    if (!assignment || !tool || shown?.[role]?.tool !== assignment.tool) {
       return yield* Effect.fail("ToolMissing" as const);
     }
     const pictureTool =
-      shown && shown.pictures !== choices.pictures
+      shown.pictures !== choices.pictures
         ? undefined
         : tools.find((item) => item.info.id === choices.pictures);
     return { tool, model: assignment.model, pictureTool };
@@ -173,11 +222,11 @@ export function editing(
     return { selected, sources: tool?.speech ? [tool.speech] : [] };
   });
   const loadFrames =
-    (allowDownload: boolean) => (asset: MediaAsset, quality: "preview" | "high") => {
+    (downloads: ReadonlySet<AssetId>) => (asset: MediaAsset, quality: "preview" | "high") => {
       const folder = join(scratch, randomUUID());
       const options = {
         maxPixels: quality === "high" ? 1600 : 640,
-        allowDownload,
+        allowDownload: downloads.has(asset.id),
       };
       const duration = asset.durationMs;
       if (asset.kind !== "video" || !duration) {
@@ -200,7 +249,9 @@ export function editing(
     language: "en" | "pl",
     report: Report,
     publish: Publish,
+    downloads: ReadonlySet<AssetId>,
   ) {
+    const { tool, model } = yield* select("describe");
     const existing = yield* store.descriptions(assets.map((asset) => asset.id));
     const total = assets.filter((asset) =>
       needsDescription(existing.get(asset.id), quality),
@@ -210,12 +261,11 @@ export function editing(
     if (!total) {
       return;
     }
-    const { tool, model } = yield* select("describe");
     yield* describeFootage(tool, {
       assets,
       existing,
       // Automatic retries may request larger local frames without iCloud consent.
-      loadFrames: loadFrames(quality === "high"),
+      loadFrames: loadFrames(quality === "high" ? downloads : new Set()),
       ...(model !== "default" && { model }),
       quality,
       language,
@@ -251,6 +301,14 @@ export function editing(
       ...(pictureTool && {
         pictures: {
           tool: pictureTool,
+          // A plan without artwork never asks for permission to send a picture prompt.
+          allowed: Effect.gen(function* () {
+            const id = pictureTool.info.id;
+            return (
+              Schema.is(Tool)(id) &&
+              (yield* approve(yield* store.preferences, { role: "pictures", tool: id }))
+            );
+          }).pipe(Effect.orElseSucceed(() => false)),
           folder: store.directory(project.id),
           onSkipped: (error: { tool: ToolId; message: string }) => {
             if (Schema.is(Tool)(error.tool)) {
@@ -290,5 +348,5 @@ export function editing(
     });
     report("planning", 1, 1);
   });
-  return { chooseTool, getTools, refreshTools, describe, plan, speech };
+  return { requestConsent, chooseTool, getTools, refreshTools, describe, plan, speech };
 }

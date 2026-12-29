@@ -107,10 +107,11 @@ export function ExportDialog({
 
   const handleExportClick = () => {
     const first = selectedFormats[0];
-    if (!first) {
+    if (!first || !readyInfo) {
       return;
     }
     onExport({
+      downloadToken: readyInfo.downloadToken,
       formats: [first, ...selectedFormats.slice(1)],
       resolution,
       codec,

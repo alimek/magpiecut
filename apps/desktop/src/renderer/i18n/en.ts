@@ -84,19 +84,6 @@ export const en: Messages = {
       "Install Claude Code, Codex, or Antigravity so MagpieCut can describe footage and plan cuts.",
     oneToolNote: (toolName) => `${toolName} is the only installed tool and handles every AI step.`,
   },
-  consent: {
-    title: "Before MagpieCut uses your AI tools",
-    description: "Check what each tool receives before starting.",
-    whoGetsWhatHeading: "Who gets what",
-    dataSentBullet:
-      "Selected resized frames and shot descriptions are sent to the company behind each chosen tool.",
-    copiesNoticeBullet:
-      "Codex and Antigravity keep copies of generated pictures in their own folders, and Antigravity keeps conversations.",
-    originalsUntouchedBullet:
-      "Full originals stay in Apple Photos or on disk until you build or export a film.",
-    confirm: "Continue",
-    changeTools: "Change tools",
-  },
   settings: {
     title: "Settings",
     description: "Choose which installed AI tools handle each step and pick your language.",
@@ -166,8 +153,8 @@ export const en: Messages = {
       pl: "Polish",
       none: "No voice-over",
     },
-    describeSummary: (toDescribe, reused) =>
-      `${toDescribe} new ${pluralEn(toDescribe, "file", "files")} to describe${reused > 0 ? `, ${reused} already known from other films` : ""}. Only resized frames go to AI, and nothing in Photos is changed.`,
+    describeSummary: (count, reused, renew) =>
+      `AI will describe ${count} ${pluralEn(count, "file", "files")}${renew ? `, including ${renew} again` : ""}.${reused ? ` Saved descriptions will be reused for ${reused}.` : ""}`,
     allDescribedSummary: (count) =>
       `All ${count} selected ${pluralEn(count, "file is", "files are")} already described. Ready to review footage or build a cut.`,
     noFootageSummary: "Pick footage from Photos or add files from disk to start.",
@@ -202,15 +189,16 @@ export const en: Messages = {
       videos: "Videos",
       livePhotos: "Live Photos",
       photos: "Photos",
-      undescribed: "Not described yet",
+      undescribed: "To describe",
     },
-    footerSelected: (selected, toDescribe) => `${selected} selected, ${toDescribe} to describe`,
+    footerSelected: (selected, count, renew) =>
+      `${selected} selected, ${count} to describe${renew ? ` (${renew} again)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
       `${alreadyDescribed} already described. ${cloudOnly} loaded in iCloud only.`,
     qualityLabel: "Description quality",
     qualityAuto: "Automatic",
     qualityHigh: "High",
-    qualityHint: "Higher quality is only fetched when AI is unsure.",
+    qualityHint: "High quality sends larger frames again for items described from previews.",
     useSelected: (count) => `Use ${count} selected`,
     emptyTitle: "No matching items",
     emptyDescription: "Choose another album or clear the active filter.",
@@ -231,7 +219,8 @@ export const en: Messages = {
     describedProgress: (done, total) => `Described ${done} of ${total}`,
     describingProgress: (done, total) => `Describing ${done} of ${total}…`,
     addFootage: "Add footage",
-    describeRemaining: (count) => `Describe ${count} left`,
+    describeRemaining: (count, renew) =>
+      "Describe " + count + (renew ? " (" + renew + " again)" : ""),
     nothingDescribedTitle: "Nothing described yet",
     nothingDescribedDescription:
       "Describe the selected files so MagpieCut can find strong moments and plan the film.",
@@ -464,6 +453,7 @@ export const en: Messages = {
     DamagedFile: "A project or description file is damaged and could not be read.",
     ProjectMissing: "This film could not be found.",
     CutMissing: "That cut version could not be found.",
+    ConsentRequired: "Allow this tool for this task before continuing.",
     ToolMissing: "No AI tool is configured for this step.",
     ToolFailed: "The AI tool stopped with an error. Try again or pick another tool in Settings.",
     ToolTimedOut: "The AI tool took too long to reply. Try again.",

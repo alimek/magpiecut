@@ -36,11 +36,13 @@ import { app, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
 import { editing } from "./ai";
-import { films, prepareCut } from "./film";
+import { approvedDownloads, films, prepareCut } from "./film";
+import type { ExportOffer } from "./film";
 import { failure, jobs } from "./jobs";
 import { media, visible } from "./media";
 import { microphoneAccess, openMicrophoneSettings } from "./microphone";
 import {
+  aiConsentOptions,
   detectAppLanguage,
   notifyBackgroundJobDone,
   setApplicationMenu,
@@ -96,7 +98,16 @@ export async function desktop(
   const audioHelper = app.isPackaged
     ? join(resources, "magpie-audio")
     : join(resources, "../../native/audio-helper/.build/release/magpie-audio");
-  const ai = editing(store, library, scratch, audioHelper);
+  const ai = editing(store, library, scratch, audioHelper, (consent) =>
+    io(async () => {
+      const window = currentWindow();
+      return (
+        !!window &&
+        !window.isDestroyed() &&
+        showNativeConfirm(window, aiConsentOptions(menuLanguage, consent), true)
+      );
+    }),
+  );
   const film = films(
     library,
     scratch,
@@ -197,7 +208,11 @@ export async function desktop(
       }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
     );
   const close = closing(currentWindow, () => send("magpie:close", null));
+  // Only the exact set counted for this cut can be downloaded by the export dialog.
+  let exportOffer: ExportOffer | undefined;
   const handlers: Handlers = {
+    requestAiConsent: (role, tool) =>
+      ai.requestConsent(role, tool).pipe(Semaphore.withPermit(lock)),
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
     listVoices: (language) =>
       Effect.gen(function* () {
@@ -393,10 +408,17 @@ export async function desktop(
     getTools: () => ai.getTools,
     getDescriptions: (ids) =>
       store.descriptions(ids).pipe(Effect.map((found) => [...found.values()])),
-    describe: (ids, quality, language) =>
+    describe: (ids, quality, language, downloads) =>
       job.start("describe", (report, publish) =>
         Effect.gen(function* () {
-          yield* ai.describe(yield* assets(ids), quality, language, report, publish);
+          yield* ai.describe(
+            yield* assets(ids),
+            quality,
+            language,
+            report,
+            publish,
+            new Set(downloads),
+          );
         }),
       ),
     planCut: (id) => plan(id),
@@ -404,21 +426,38 @@ export async function desktop(
     getPreview: (id, version) => select(id, version).pipe(Effect.flatMap(film.preview)),
     getExportInfo: (id, version) =>
       select(id, version, true).pipe(
-        Effect.map(({ assets: items, cut, project }) => ({
-          usedItems: items.length,
-          cloudItems: items.filter((item) => item.availability === "cloudOnly").length,
-          truncatedVoiceIds: cut.voiceScript?.some((line) => line.recording)
-            ? findVoiceProblems(cut, project.frameRate).map((problem) => problem.lineId)
-            : prepareCut(cut).truncatedVoiceIds,
-          narration: narrationUse(prepareCut(cut).cut),
-          use: filmUse(prepareCut(cut).cut),
-        })),
+        Effect.map(({ assets: items, cut, project }) => {
+          const downloads = new Set(
+            items.filter((item) => item.availability === "cloudOnly").map((item) => item.id),
+          );
+          const token = randomUUID();
+          exportOffer = { id, version, token, downloads };
+          return {
+            usedItems: items.length,
+            downloadToken: token,
+            cloudItems: downloads.size,
+            truncatedVoiceIds: cut.voiceScript?.some((line) => line.recording)
+              ? findVoiceProblems(cut, project.frameRate).map((problem) => problem.lineId)
+              : prepareCut(cut).truncatedVoiceIds,
+            narration: narrationUse(prepareCut(cut).cut),
+            use: filmUse(prepareCut(cut).cut),
+          };
+        }),
       ),
     exportCut: (id, version, formats) =>
       job.start("export", (report, publish) =>
-        select(id, version).pipe(
-          Effect.flatMap((selected) => film.run(selected, formats, report, publish)),
-        ),
+        Effect.gen(function* () {
+          const downloads = approvedDownloads(exportOffer, id, version, formats.downloadToken);
+          const selected = yield* select(id, version, true);
+          if (
+            selected.assets.some(
+              (asset) => asset.availability === "cloudOnly" && !downloads?.has(asset.id),
+            )
+          ) {
+            return yield* Effect.fail("NotOnThisMac" as const);
+          }
+          yield* film.run(selected, formats, report, publish, downloads);
+        }),
       ),
     showInFinder: (id) =>
       Effect.gen(function* () {

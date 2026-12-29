@@ -1,4 +1,4 @@
-import { Subject } from "@magpiecut/core";
+import { Subject, needsDescription } from "@magpiecut/core";
 import type {
   AssetDescription,
   AssetId,
@@ -36,13 +36,6 @@ export type DescribeOptions<E, R> = {
   readonly model?: string;
   readonly quality: DescriptionQuality;
 };
-
-export const needsDescription = (
-  description: AssetDescription | undefined,
-  quality: DescriptionQuality,
-): boolean =>
-  description?.promptVersion !== describeFootagePrompt.version ||
-  (quality === "high" && description.inputQuality === "preview");
 
 const text = Schema.String.check(Schema.isMaxLength(4000));
 const DescribedItem = Schema.Struct({

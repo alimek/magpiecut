@@ -86,19 +86,6 @@ export const pl: Messages = {
     oneToolNote: (toolName) =>
       `${toolName} jest jedynym zainstalowanym narzędziem i obsługuje wszystkie kroki AI.`,
   },
-  consent: {
-    title: "Zanim MagpieCut użyje narzędzi AI",
-    description: "Sprawdź, jakie dane trafią do każdego z narzędzi.",
-    whoGetsWhatHeading: "Kto co dostaje",
-    dataSentBullet:
-      "Wybrane pomniejszone klatki oraz opisy ujęć są wysyłane do firmy stojącej za wybranym narzędziem.",
-    copiesNoticeBullet:
-      "Codex i Antigravity zachowują kopie wygenerowanych obrazów we własnych folderach, a Antigravity zapisuje rozmowy.",
-    originalsUntouchedBullet:
-      "Pełne oryginały zostają w Apple Photos lub na dysku do czasu montażu albo eksportu.",
-    confirm: "Kontynuuj",
-    changeTools: "Zmień narzędzia",
-  },
   settings: {
     title: "Ustawienia",
     description: "Wybierz narzędzia AI dla poszczególnych etapów oraz język aplikacji.",
@@ -168,8 +155,8 @@ export const pl: Messages = {
       pl: "Po polsku",
       none: "Bez lektora",
     },
-    describeSummary: (toDescribe, reused) =>
-      `Do opisania ${pluralPl(toDescribe, "jest", "są", "jest")} ${toDescribe} ${pluralPl(toDescribe, "nowy plik", "nowe pliki", "nowych plików")}${reused > 0 ? `, ${reused} mamy z innych filmów` : ""}. Do AI trafiają tylko pomniejszone klatki, a w Photos nic nie zmieniamy.`,
+    describeSummary: (count, reused, renew) =>
+      `AI opisze ${count} ${pluralPl(count, "plik", "pliki", "plików")}${renew ? `, w tym ${renew} ponownie` : ""}.${reused ? ` Dla pozostałych (${reused}) użyjemy gotowych opisów.` : ""}`,
     allDescribedSummary: (count) =>
       `Wszystkie ${count} ${pluralPl(count, "wybrany plik jest opisany", "wybrane pliki są opisane", "wybranych plików jest opisanych")}. Możesz przejrzeć materiały lub ułożyć film.`,
     noFootageSummary: "Wybierz materiały z Photos lub dodaj pliki z dysku, aby zacząć.",
@@ -204,15 +191,16 @@ export const pl: Messages = {
       videos: "Filmy",
       livePhotos: "Live Photos",
       photos: "Zdjęcia",
-      undescribed: "Jeszcze nieopisane",
+      undescribed: "Do opisania",
     },
-    footerSelected: (selected, toDescribe) => `${selected} wybranych, ${toDescribe} do opisania`,
+    footerSelected: (selected, count, renew) =>
+      `Wybrano ${selected}, do opisania ${count}${renew ? ` (${renew} ponownie)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
       `${alreadyDescribed} opisanych. ${cloudOnly} z wczytanych jest tylko w iCloud.`,
     qualityLabel: "Jakość do opisu",
     qualityAuto: "Automatyczna",
     qualityHigh: "Wysoka",
-    qualityHint: "Lepszą wersję pobieramy tylko, gdy AI nie jest pewne opisu.",
+    qualityHint: "Wysoka jakość oznacza ponowne wysłanie większych klatek dla opisów z podglądu.",
     useSelected: (count) => `Użyj ${count} wybranych`,
     emptyTitle: "Brak pasujących plików",
     emptyDescription: "Wybierz inny album lub wyczyść aktywny filtr.",
@@ -233,7 +221,8 @@ export const pl: Messages = {
     describedProgress: (done, total) => `Opisano ${done} z ${total}`,
     describingProgress: (done, total) => `Opisywanie ${done} z ${total}…`,
     addFootage: "Dodaj materiały",
-    describeRemaining: (count) => `Opisz pozostałe (${count})`,
+    describeRemaining: (count, renew) =>
+      "Opisz " + count + (renew ? " (" + renew + " ponownie)" : ""),
     nothingDescribedTitle: "Nic jeszcze nie opisano",
     nothingDescribedDescription:
       "Opisz wybrane pliki, aby MagpieCut znalazł mocne momenty i ułożył film.",
@@ -467,6 +456,7 @@ export const pl: Messages = {
     DamagedFile: "Plik projektu lub opisu jest uszkodzony i nie można go odczytać.",
     ProjectMissing: "Nie znaleziono tego filmu.",
     CutMissing: "Nie znaleziono wskazanej wersji montażu.",
+    ConsentRequired: "Najpierw zezwól temu narzędziu na wykonanie tego zadania.",
     ToolMissing: "Brak skonfigurowanego narzędzia AI dla tego kroku.",
     ToolFailed:
       "Narzędzie AI zakończyło pracę błędem. Spróbuj ponownie albo zmień narzędzie w Ustawieniach.",

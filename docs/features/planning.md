@@ -5,7 +5,7 @@ The user says what film they want and picks a length (or leaves it to the reques
 ## Rules
 
 - Before making tracks, the app asks for a correction if a shot exceeds ten minutes, the film exceeds one hour, or the plan exceeds 300 scenes, 3,000 shots, titles and voice lines combined, or 4,000 characters in one text field.
-- The plan is made from descriptions. No pictures are sent at this point.
+- Planning sends the request, film settings, descriptions and media types, dimensions, lengths and order. Capture dates and favourites stay on the Mac. Corrections add the requested change and current edit, including scene notes, framing, timings, titles, narration and music ideas. A retry may include the previous answer and errors.
 - Every plan is checked before it reaches the timeline: no gaps, no overlaps, no shot past the end of its file. A plan with problems goes back to the AI, up to three times. A film that can be rendered but isn't perfect, such as a short one, is accepted.
 - A shot can fit the whole picture or fill the frame around the subject. Without an explicit choice, [preview](preview.md) and export choose from the picture’s shape and text.
 - The film ends with its last shot, whatever the other tracks do.

@@ -77,16 +77,6 @@ export interface Messages {
     readonly noneInstalledDescription: string;
     readonly oneToolNote: (toolName: string) => string;
   };
-  readonly consent: {
-    readonly title: string;
-    readonly description: string;
-    readonly whoGetsWhatHeading: string;
-    readonly dataSentBullet: string;
-    readonly copiesNoticeBullet: string;
-    readonly originalsUntouchedBullet: string;
-    readonly confirm: string;
-    readonly changeTools: string;
-  };
   readonly settings: {
     readonly title: string;
     readonly description: string;
@@ -152,7 +142,7 @@ export interface Messages {
       readonly pl: string;
       readonly none: string;
     };
-    readonly describeSummary: (toDescribe: number, reused: number) => string;
+    readonly describeSummary: (toDescribe: number, reused: number, renew: number) => string;
     readonly allDescribedSummary: (count: number) => string;
     readonly noFootageSummary: string;
     readonly describeCta: (count: number) => string;
@@ -185,7 +175,7 @@ export interface Messages {
       readonly photos: string;
       readonly undescribed: string;
     };
-    readonly footerSelected: (selected: number, toDescribe: number) => string;
+    readonly footerSelected: (selected: number, toDescribe: number, renew: number) => string;
     readonly footerDetails: (alreadyDescribed: number, cloudOnly: number) => string;
     readonly qualityLabel: string;
     readonly qualityAuto: string;
@@ -210,7 +200,7 @@ export interface Messages {
     readonly describedProgress: (done: number, total: number) => string;
     readonly describingProgress: (done: number, total: number) => string;
     readonly addFootage: string;
-    readonly describeRemaining: (count: number) => string;
+    readonly describeRemaining: (count: number, renew: number) => string;
     readonly nothingDescribedTitle: string;
     readonly nothingDescribedDescription: string;
     readonly emptyTitle: string;

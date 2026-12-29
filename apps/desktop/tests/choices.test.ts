@@ -1,7 +1,7 @@
-import { ClipId, CutId, AssetId } from "@magpiecut/core";
+import { ClipId, CutId, AssetId, ProjectId } from "@magpiecut/core";
 import { describe, it, expect } from "vite-plus/test";
-import { assignments } from "../src/main/ai";
-import { prepareCut, safeName } from "../src/main/film";
+import { assignments, hasConsent } from "../src/main/ai";
+import { approvedDownloads, prepareCut, safeName } from "../src/main/film";
 
 describe("choosing local tools", () => {
   it("leaves roles unassigned on a Mac with no tools", () => {
@@ -91,6 +91,19 @@ it("honors role preferences while a compatible tool remains installed", () => {
   expect(assignments([{ ...codex, models: [] }]).plan?.model).toBe("default");
 });
 
+it("permits only the originals counted for the confirmed film and version", () => {
+  const id = ProjectId.make("film");
+  const asset = AssetId.make("cloud");
+  const offer = { id, version: 2, token: "counted", downloads: new Set([asset]) };
+  expect(approvedDownloads(undefined, id, 2, "counted")).toBeUndefined();
+  expect(approvedDownloads(offer, id, 2, undefined)).toBeUndefined();
+  expect(approvedDownloads(offer, id, 2, "expired")).toBeUndefined();
+  expect(approvedDownloads(offer, ProjectId.make("other"), 2, "counted")).toBeUndefined();
+  expect(approvedDownloads(offer, id, 1, "counted")).toBeUndefined();
+  const allowed = approvedDownloads(offer, id, 2, "counted");
+  expect(allowed?.has(asset)).toBe(true);
+  expect(allowed?.has(AssetId.make("evicted"))).toBe(false);
+});
 it("keeps the export inside one visible film folder", () => {
   expect(safeName("..")).toBe("Film");
   expect(safeName("../Trip:2026")).toBe("-Trip-2026");
@@ -98,6 +111,14 @@ it("keeps the export inside one visible film folder", () => {
 });
 
 describe("permission to use a tool", () => {
+  it("only carries approval across runs of the same job with the same tool", () => {
+    const saved = { consents: [{ role: "describe", tool: "codex" }] } as const;
+    expect(hasConsent({}, saved.consents[0])).toBe(false);
+    expect(hasConsent(saved, saved.consents[0])).toBe(true);
+    expect(hasConsent(saved, { role: "plan", tool: "codex" })).toBe(false);
+    expect(hasConsent(saved, { role: "pictures", tool: "codex" })).toBe(false);
+    expect(hasConsent(saved, { role: "describe", tool: "claude" })).toBe(false);
+  });
   const available = {
     name: "Local CLI",
     version: "1",

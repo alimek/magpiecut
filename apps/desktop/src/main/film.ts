@@ -73,6 +73,23 @@ export const exportFileName = (
   }
   return target === "davinci" ? `${base} (DaVinci).fcpxml` : `${base} (Final Cut).fcpxml`;
 };
+export type ExportOffer = {
+  id: Project["id"];
+  version: number;
+  token: string;
+  downloads: ReadonlySet<AssetId>;
+};
+/** A count alone cannot identify which originals the person agreed to download. */
+export function approvedDownloads(
+  offer: ExportOffer | undefined,
+  id: Project["id"],
+  version: number,
+  token: string | undefined,
+) {
+  return offer && offer.id === id && offer.version === version && offer.token === token
+    ? offer.downloads
+    : undefined;
+}
 export function films(
   library: MediaLibrary["Service"],
   scratch: string,
@@ -84,7 +101,12 @@ export function films(
 ) {
   const prepared = new Map<AssetId, ResolvedMedia>();
   const folders = new Map<string, string>();
-  const resolve = Effect.fnUntraced(function* (film: Film, output?: string, report?: Report) {
+  const resolve = Effect.fnUntraced(function* (
+    film: Film,
+    output?: string,
+    report?: Report,
+    downloads?: ReadonlySet<AssetId>,
+  ) {
     const { assets, directory } = film;
     const { cut } = prepareCut(film.cut);
     const used = new Set(cut.video.map((clip) => clip.assetId));
@@ -157,16 +179,18 @@ export function films(
           : needStill
             ? "photo"
             : "video";
-      const last = yield* library.copyOriginal(asset, folder, part).pipe(
-        Stream.tap((event) =>
-          Effect.sync(() => {
-            if (event._tag === "Progress") {
-              report?.(stage, index + event.fraction, assets.length);
-            }
-          }),
-        ),
-        Stream.runLast,
-      );
+      const last = yield* library
+        .copyOriginal(asset, folder, part, preparing || downloads?.has(id) === true)
+        .pipe(
+          Stream.tap((event) =>
+            Effect.sync(() => {
+              if (event._tag === "Progress") {
+                report?.(stage, index + event.fraction, assets.length);
+              }
+            }),
+          ),
+          Stream.runLast,
+        );
       if (Option.isNone(last) || last.value._tag !== "Copied") {
         return yield* Effect.fail("MediaGone" as const);
       }
@@ -204,8 +228,10 @@ export function films(
     }
     return { cut, media, generated, missingAssetIds: [...missingAssetIds] };
   });
+  let offered: { cut: Cut["id"]; project: Project["id"]; ids: ReadonlySet<AssetId> } | undefined;
   const preview = Effect.fnUntraced(function* (film: Film) {
     const { cut, media, generated, missingAssetIds } = yield* resolve(film);
+    offered = { cut: film.cut.id, project: film.project.id, ids: new Set(missingAssetIds) };
     return {
       ...format(film.project),
       missingAssetIds,
@@ -229,6 +255,7 @@ export function films(
     { formats, resolution, codec }: ExportOptions,
     report: Report,
     publish: Publish,
+    downloads?: ReadonlySet<AssetId>,
   ) {
     const scale = resolution === "2160p" ? 2 : 1;
     const project = {
@@ -257,7 +284,12 @@ export function films(
       (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
     );
     report("copying", 0, film.assets.length);
-    const { cut, media, generated } = yield* resolve(film, join(output, "Media"), report);
+    const { cut, media, generated } = yield* resolve(
+      film,
+      join(output, "Media"),
+      report,
+      downloads,
+    );
     for (const [key, path] of generated) {
       const target = yield* resolveGeneratedMediaPath(output, key);
       yield* io(async () => {
@@ -323,7 +355,13 @@ export function films(
     });
   }, Effect.scoped);
   const prepare = Effect.fnUntraced(function* (film: Film, report: Report) {
-    const assets = film.assets.filter((item) => item.availability === "cloudOnly");
+    const offer = offered;
+    if (!offer || offer.cut !== film.cut.id || offer.project !== film.project.id) {
+      return yield* Effect.fail("InvalidRequest" as const);
+    }
+    const assets = film.assets.filter(
+      (item) => item.availability === "cloudOnly" && offer.ids.has(item.id),
+    );
     report("downloading", 0, assets.length);
     yield* resolve({ ...film, assets }, undefined, report);
   });
