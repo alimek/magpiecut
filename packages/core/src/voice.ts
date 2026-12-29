@@ -45,6 +45,10 @@ export const Voice = Schema.Struct({
 });
 export type Voice = typeof Voice.Type;
 
+/** Apple's licence, section 2F: personal, non-commercial use, and no public sharing. */
+const MACOS_USE: UseTerms = { allows: "private", termsUrl: "https://www.apple.com/legal/sla/" };
+export const macOSVoice = { cost: { _tag: "Free" }, source: "macos", use: MACOS_USE } as const;
+
 /** A source can't speak now. The film stays as it was. */
 export class VoiceSourceFailed extends Schema.TaggedError<VoiceSourceFailed>()(
   "VoiceSourceFailed",

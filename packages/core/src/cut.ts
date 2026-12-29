@@ -41,7 +41,12 @@ export type TitleClip = typeof TitleClip.Type;
 /** Music, voice-over or a picture made by an AI tool. `path` is relative to the project folder. */
 const generated = { path: Schema.String };
 
-export const GraphicClip = Schema.Struct({ ...placement, ...generated, label: Schema.String });
+export const GraphicClip = Schema.Struct({
+  ...placement,
+  ...generated,
+  label: Schema.String,
+  use: Schema.optionalKey(UseTerms),
+});
 export type GraphicClip = typeof GraphicClip.Type;
 
 export const VoiceClip = Schema.Struct({ ...placement, ...generated, text: Schema.String });

@@ -13,11 +13,13 @@
   },
   "dependencies": {
     "@magpiecut/core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "pngjs": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
     "vite-plus": "catalog:"
   }
 }

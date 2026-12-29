@@ -13,17 +13,27 @@ Checked 29 December 2026 on macOS 27.2. **T** means tried with the existing sign
 | [Callstack Apex](https://github.com/callstack/apex-cli) 0.4.3                                                    | —       | —              | —     | —                  | —      | —     | —       | —     |
 | [macOS say](https://support.apple.com/guide/mac-help/change-the-voice-your-mac-uses-to-speak-text-mchlp2290/mac) | —       | —              | —     | —                  | T      | —     | —       | —     |
 | [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md), local models                             | —       | —              | —     | —                  | D      | —     | —       | —     |
+| [MiniMax CLI](https://github.com/MiniMax-AI/cli/blob/main/skill/SKILL.md), mmx                                   | D       | D              | —     | —                  | D      | —     | —       | D     |
 | [ElevenLabs CLI](https://github.com/elevenlabs/cli), API                                                         | D       | D              | D     | —                  | D      | D     | D       | D     |
 | [OpenAI CLI](https://developers.openai.com/api/docs/libraries/openai-cli), API                                   | D       | D              | —     | —                  | D      | —     | —       | —     |
 | [Runway CLI](https://docs.dev.runwayml.com/guides/quickstart/), API                                              | D       | —              | —     | —                  | —      | —     | —       | D     |
 
-The last four are documentation checks only. No installation, new login, API key, paid generation or playback. Timings below are single wall-clock measurements including startup. No account was deliberately exhausted. Where a command wasn't tried, actual bytes, duration, latency, extra copies, marks and exact CLI error text are unknown unless specified.
+The last five are documentation checks only. No installation, new login, API key, paid generation or playback. Timings below are single wall-clock measurements including startup. No account was deliberately exhausted. Where a command wasn't tried, actual bytes, duration, latency, extra copies, marks and exact CLI error text are unknown unless specified.
+
+## What a subscription covers
+
+- **Codex.** [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) can make synthetic narration, instrumental music, ambience and effects on paid ChatGPT plans on web and desktop. OpenAI excludes the API. Neither that article nor the [CLI reference](https://developers.openai.com/codex/cli/reference) documents a restricted `codex exec` command for saving those audio files. The app turns off apps and plug-ins. Don't infer a command from a tool in a chat session.
+- **Antigravity.** [Voice mode](https://antigravity.google/docs/voice-mode/?tab=cli) streams a conversation with Gemini Live. The [headless interface](https://antigravity.google/docs/cli/headless/) has no documented narration-file output. A [Google plan](https://antigravity.google/docs/plans/) includes an agent allowance. Paid plans can use credits beyond it. Check account settings before generating. Neither a chat allowance nor a successful run guarantees an image.
+- **MiniMax and ElevenLabs.** Both have headless speech with account-dependent allowances, detailed below. Neither CLI was installed here. The adapters are disabled, including when a binary later appears. No key was read or requested. [Runway](https://docs.dev.runwayml.com/guides/quickstart/) uses developer credits for video.
+- **Local.** The app's Swift helper and the user's own recordings work without a service. See [Piper](#local-speech) for why an installed executable alone isn't a verified, publishable voice.
 
 ## Tried with existing accounts
 
 Run in a fresh private directory. Examples use shell syntax for contributors. In the app pass arguments and stdin separately. Use the restrictions in [the adapters](../packages/ai/src/tools/) and copy only selected inputs under neutral names. The image trials used a minimal environment with just HOME, PATH and TMPDIR.
 
 ### Pictures
+
+**Film check, 29 December.** Both MagpieCut adapters edited the same synthetic transparent sailboat reference, one purple sail with Codex and one green sail with Antigravity. Both decoded to visible and fully clear pixels. A two-scene test plan used the two returned PNGs in the packaged composition. The 640 × 360 H.264 file had 60 frames at 25 fps. Frames 15 and 45 showed the respective colours over a blue background. No real footage, names or project details went to either service.
 
 One small square yellow toy sailboat with a red sail, then a request to change only the sail to purple. Both edits kept the boat and framing by visual inspection. Neither promises pixel accuracy or exact dimensions. FFmpeg decoded all four images and their alpha planes contained both 0 and 255. No visible logo in the previews. All contained C2PA markers, and Google's also contained a SynthID label. This was a byte inspection, not signature or invisible watermark verification. Keep the originals and [provenance](https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools).
 
@@ -150,9 +160,20 @@ Look again when a release has a macOS program. The voices are ready for it. Pipe
 
 Many voices were retrained in late 2026 under the same name. An older copy can still come from `lessac`, so pin the revision and read the card next to the file. Piper keeps [its own list](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md).
 
+### MiniMax
+
+The [official CLI](https://github.com/MiniMax-AI/cli/blob/main/skill/SKILL.md) writes speech directly and accepts text on stdin. The adapter offers the documented English narrator only. The [M Plan FAQ](https://platform.minimax.io/docs/m-plan/faq) includes speech and image generation on all tiers and H3 video from Explore upwards. A subscription key uses shared quota and then, by default, Credits. A standard API key draws on the account balance. The plan is for individual interactive use. Check [the agreement](https://platform.minimax.io/protocol/paid-agreement), key type, overages and rights before enabling this in an app. No publication clearance is assumed.
+
+```sh
+printf '%s' 'A blue boat.' | mmx speech synthesize --model speech-2.8-hd \
+  --voice English_expressive_narrator --text-file - --format mp3 --out "$OUT/en.mp3" --quiet
+```
+
+The [music skill](https://github.com/MiniMax-AI/skills/blob/main/skills/minimax-music-gen/SKILL.md) still shows a free model. The [API overview](https://platform.minimax.io/docs/api-reference/api-overview) says the free music endpoints ended and paid music APIs closed to new customers on 20 August 2026. Existing paying users may retain access. No general subscription music route here.
+
 ### ElevenLabs
 
-The [official CLI](https://github.com/elevenlabs/cli) uses API credentials and workspace allowance. Use a voice ID the user is allowed to use. [Multilingual v2](https://elevenlabs.io/docs/overview/models) supports Polish and English. Use the [file command](https://github.com/elevenlabs/skills/blob/main/text-to-speech/SKILL.md) instead of default playback. Measure decoded samples, since text length doesn't determine real duration.
+The [official CLI](https://github.com/elevenlabs/cli) accepts [OAuth or a key](https://github.com/elevenlabs/cli/blob/main/cli/elevenlabs/main.rs). [API plans](https://elevenlabs.io/pricing/api) can include an allowance and meter additional use. [Music API access](https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music) requires a paid account. Use a voice ID the user is allowed to use. [Multilingual v2](https://elevenlabs.io/docs/overview/models) supports Polish and English. Use the [file command](https://github.com/elevenlabs/skills/blob/main/text-to-speech/SKILL.md) instead of default playback. Measure decoded samples, since text length doesn't determine real duration.
 
 ```sh
 elevenlabs text-to-speech convert --voice-id "$VOICE" --model-id eleven_multilingual_v2 \
@@ -181,7 +202,7 @@ elevenlabs flows video create-and-wait --json '{"model_id":"veo-3.1-fast-generat
 
 ### Other official API clients
 
-[OpenAI CLI](https://developers.openai.com/api/docs/libraries/openai-cli) uses separate API billing. For edits replace `images generate` with `images edit --image small.png` and change the output name. [Speech](https://developers.openai.com/api/docs/guides/text-to-speech) supports English and Polish, named voices and requires disclosure. The CLI guide lists 6 January 2027 shutdown for this speech model, so skip a new integration. Check [API terms](https://openai.com/policies/services-agreement/) and distinguish [429 spend limits from throttling](https://developers.openai.com/api/docs/guides/error-codes).
+[OpenAI CLI](https://developers.openai.com/api/docs/libraries/openai-cli) uses separate API billing. For edits replace `images generate` with `images edit --image small.png` and change the output name. [Speech](https://developers.openai.com/api/docs/guides/text-to-speech) supports English and Polish, named voices and requires disclosure. The [CLI reference](https://developers.openai.com/api/reference/cli/resources/audio/subresources/speech/methods/create) schedules **all** Speech API models for shutdown on 6 January 2027 and points new integrations to Realtime. This is a separate API, outside the ChatGPT subscription. Check [API terms](https://openai.com/policies/services-agreement/) and distinguish [429 spend limits from throttling](https://developers.openai.com/api/docs/guides/error-codes).
 
 ```sh
 openai images generate --model gpt-image-2.6-sunburst --prompt 'A toy boat' \
@@ -197,20 +218,10 @@ runway generate image-to-video --model seedance2_5_flash --prompt-image "$OUT/bo
   --prompt-text 'The boat drifts slowly' --ratio 960:960 --duration 5 -o "$OUT/boat.mp4"
 ```
 
-## Proposal for MagpieCut
+## What MagpieCut runs
 
-1. **Separate ability from readiness.** Keep [AiTool](../packages/ai/src/tool.ts) for questions and pictures. Add independent picture creation, reference and alpha flags, with optional neutral input and alpha requirement on the request. Keep [AudioProvider](../packages/audio/src/audio-provider.ts) for speech and music. Register only supported operations, with optional voice, locales and duration ranges. Add effects and video independently. Model, cost basis, known copies and publication restrictions belong to each operation. Keep graphic descriptions as schema-checked data. Only [the renderer](../packages/render) draws shapes, text and keyframes. Never run returned scripts or load arbitrary SVG in Electron.
-2. **Check locally first.** Extend [findTools](../packages/ai/src/find-tools.ts) with expected slots so Settings can show missing tools. Probe versions, help, required safety flags and installed voices without generation. Disable incompatible builds. Use sign-in status if available (`codex login status`, `claude auth status --json`). Tried [Codex account/rateLimits/read](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md) over app-server and [agy usage --json](https://antigravity.google/docs/plans/). Inspect usage windows and resets, never log account data. A remaining chat allowance doesn't guarantee image capacity. If unknown, say “Check on first use”. Never read credentials or enable overages.
-3. **Handle failure per operation.** Offer “Sign in with the tool” for authentication failures, “Try after …” for explicit exhausted limits with a reset, and “Try again” for temporary capacity errors. No automatic repeat of a possibly billed job. Catch tool-step failures even on exit 0. Decode media, check dimensions, alpha, duration and audio tracks, then copy under a fresh name. Cancel the process tree and clean scratch files. Keep the existing cut until the user accepts a preview.
-4. **Let the user choose.** Show source, model if known, what leaves the Mac, expected charge or unknown cost, local copies and export restrictions before sending. Remember preferences by kind. Offer the next option without sending the same footage to another service automatically.
+The [catalogue](../packages/ai/src/catalog.ts) lists nine tools and separates documented capabilities from enabled operations. The [desktop contract](../packages/core/src/tools.ts) reports missing, incompatible, signed-out, exhausted and unverified tools, including whether the app can confirm the billing route. A free local operation or an eligible account allowance can be automatic. Metered and unverified routes are off. MagpieCut never switches on overages. Account settings outside the app can still allow them.
 
-| Need                                | Offer in order                                                                                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New still, reference edit or cutout | User's own still → Codex → Antigravity → import or skip. Require verified alpha for a cutout.                                                                         |
-| Static or animated graphics         | Local renderer with editable timing and exact frame size → optional tool-written description → imported artwork. No generation fee for drawing.                       |
-| Narration                           | Own recording → installed macOS voice for private films only → explicitly enabled ElevenLabs. Piper once it has a Mac program. For publishing skip restricted voices. |
-| Music                               | User's licensed track → silence. Offer generation only with verified film rights. Import is free in the app but doesn't license a song or guarantee it fits the cut.  |
-| Effects                             | User's recording → silence → optional ElevenLabs preview.                                                                                                             |
-| Video                               | Own footage → locally animated still → explicitly enabled Runway → leave a gap. A moving still can't supply new action.                                               |
+[Discovery](../packages/ai/src/find-tools.ts) runs bounded probes in parallel on focus. It checks safety options, installed voices and models, `codex login status`, `claude auth status --json` and `agy usage --json`. A local check took about two seconds with all three editing tools and the Swift helper. No generation or uploads of project data. Antigravity usage can contact Google. The app checks Gemini limits there. Other limits may surface only during a job. A temporary service failure alone does not establish an exhausted allowance.
 
-Start with reference and alpha validation in the two existing adapters. Next ElevenLabs speech and effects behind a separate billing choice. Leave paid video and music until cost, retention and rights can be shown reliably.
+A failed transfer pauses that job's automatic selection. Show the alternatives and let the person pick one or retry. A failed picture leaves the film usable. A reference for an adapter must come from an explicit caller, never from a path in a plan. The plan supplies text only. [Feature rules and interface states](features/tools.md).

@@ -40,6 +40,9 @@ export const scriptedTool = (answers: ReadonlyArray<unknown>) => {
         return { answer: answers[requests.length - 1], model: "test" };
       }),
     info: {
+      account: "signedIn",
+      cost: { _tag: "Subscription" },
+      blocked: null,
       canAnswerAsJson: true,
       canLookAtPictures: true,
       canMakePictures: false,

@@ -1,3 +1,4 @@
+import { toolGuides } from "@magpiecut/ai";
 import {
   addMusic,
   addOwnVoice,
@@ -20,6 +21,7 @@ import {
   CutId,
   findVoiceProblems,
   narrationUse,
+  filmUse,
   setRecording,
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
@@ -90,7 +92,10 @@ export async function desktop(
   const library = await runtime.runPromise(MediaLibrary);
   const store = storage(home);
   const source = media(store, library, scratch);
-  const ai = editing(store, library, scratch);
+  const audioHelper = app.isPackaged
+    ? join(resources, "magpie-audio")
+    : join(resources, "../../native/audio-helper/.build/release/magpie-audio");
+  const ai = editing(store, library, scratch, audioHelper);
   const film = films(
     library,
     scratch,
@@ -99,10 +104,11 @@ export async function desktop(
     dirname(probe),
     source.url,
   );
-  const audio = AudioProvider.macOS({
-    helperPath: app.isPackaged
-      ? join(resources, "magpie-audio")
-      : join(resources, "../../native/audio-helper/.build/release/magpie-audio"),
+  const audio = AudioProvider.macOS({ helperPath: audioHelper });
+  const speech = Effect.gen(function* () {
+    const { selected, sources } = yield* ai.speech;
+    const provider = AudioProvider.macOS({ helperPath: audioHelper, sources });
+    return { selected, provider };
   });
   const send = (channel: string, value: unknown) => {
     const target = current();
@@ -184,9 +190,16 @@ export async function desktop(
   const handlers: Handlers = {
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
     listVoices: (language) =>
-      Effect.flatMap(AudioProvider, (provider) => provider.listVoices(language)).pipe(
-        Effect.provide(audio),
-      ),
+      Effect.gen(function* () {
+        const { selected, provider } = yield* speech;
+        if (!selected) {
+          return { onlyBasic: true, voices: [] };
+        }
+        const result = yield* Effect.flatMap(AudioProvider, (service) =>
+          service.listVoices(language),
+        ).pipe(Effect.provide(provider));
+        return { ...result, voices: result.voices.filter((voice) => voice.source === selected) };
+      }),
     prepareMedia: (id, version) =>
       job.start("prepare", (report) =>
         select(id, version, true).pipe(
@@ -228,6 +241,13 @@ export async function desktop(
       job.start("voice", (report, publish) =>
         Effect.gen(function* () {
           const { cut, project, directory } = yield* versionOf(id, version);
+          const { selected, provider } = yield* speech;
+          if (
+            !selected ||
+            (selected === "macos" ? voiceId.includes(":") : !voiceId.startsWith(selected + ":"))
+          ) {
+            return yield* Effect.fail("VoiceMissing" as const);
+          }
           const result = yield* recordVoiceOver({
             cut,
             newVersion: newVersion(project, "voice"),
@@ -235,14 +255,14 @@ export async function desktop(
             corrections,
             projectFolder: directory,
             onProgress: ({ done, total }) => report("recording", done, total),
-          });
+          }).pipe(Effect.provide(provider));
           publish({
             _tag: "CutReady",
             changes: [],
             cut: yield* saveCut(project, result.cut),
             voiceProblems: result.problems,
           });
-        }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
+        }).pipe(Semaphore.withPermit(lock)),
       ),
     recordVoiceLine: ownVoice,
     importVoiceLine: (id, version, lineId) =>
@@ -354,27 +374,7 @@ export async function desktop(
     getUpdateState: () => Effect.sync(updater.state),
     checkForUpdates: () => Effect.sync(updater.check),
     installUpdate: () => updater.install,
-    getToolGuides: () =>
-      Effect.succeed([
-        {
-          id: "codex",
-          name: "Codex",
-          command: "codex",
-          installUrl: "https://developers.openai.com/codex/cli/",
-        },
-        {
-          id: "claude",
-          name: "Claude Code",
-          command: "claude",
-          installUrl: "https://code.claude.com/docs/en/setup",
-        },
-        {
-          id: "antigravity",
-          name: "Antigravity",
-          command: "agy",
-          installUrl: "https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli",
-        },
-      ]),
+    getToolGuides: () => Effect.succeed(toolGuides),
     getTools: () => ai.getTools,
     getDescriptions: (ids) =>
       store.descriptions(ids).pipe(Effect.map((found) => [...found.values()])),
@@ -396,6 +396,7 @@ export async function desktop(
             ? findVoiceProblems(cut, project.frameRate).map((problem) => problem.lineId)
             : prepareCut(cut).truncatedVoiceIds,
           narration: narrationUse(prepareCut(cut).cut),
+          use: filmUse(prepareCut(cut).cut),
         })),
       ),
     exportCut: (id, version, formats) =>
@@ -479,7 +480,7 @@ export async function desktop(
       return;
     }
     lookingForTools = true;
-    const refresh = ai.getTools.pipe(
+    const refresh = ai.refreshTools.pipe(
       Effect.tap((tools) =>
         Effect.sync(() => send("magpie:tools", Schema.decodeUnknownSync(Tools)(tools))),
       ),

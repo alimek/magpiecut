@@ -1,9 +1,21 @@
-import type { Brief } from "@magpiecut/core";
+import type {
+  Brief,
+  ToolOption,
+  VoiceCost,
+  ToolBlock,
+  UseTerms,
+  VoiceSource,
+} from "@magpiecut/core";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer } from "./errors.ts";
 import type { ToolFailed, ToolId, ToolTimedOut } from "./errors.ts";
 
 export type ToolInfo = {
+  readonly account: ToolOption["account"];
+  readonly cost: VoiceCost;
+  readonly blocked: ToolBlock | null;
+  readonly voices?: ToolOption["voices"];
+  readonly use?: UseTerms;
   readonly canAnswerAsJson: boolean;
   readonly canLookAtPictures: boolean;
   readonly canMakePictures: boolean;
@@ -28,6 +40,9 @@ export type PictureRequest = {
   readonly aspectRatio: Brief["aspectRatio"];
   /** The picture is saved here under a new name. */
   readonly folder: string;
+  /** A local picture explicitly supplied by the caller, never a path from the model. */
+  readonly reference?: string;
+  readonly transparent?: boolean;
   readonly prompt: string;
 };
 
@@ -40,6 +55,7 @@ export type AiTool = {
     InvalidAnswer | ToolFailed | ToolTimedOut
   >;
   readonly info: ToolInfo;
+  readonly speech?: VoiceSource;
   /** Returns the name of the new file inside `folder`. */
   readonly makePicture: (
     request: PictureRequest,

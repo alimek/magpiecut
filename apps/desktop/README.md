@@ -9,7 +9,10 @@ Keep listening after a result until `Completed`, `Cancelled` or `Failed`.
 
 - Call `getTools` before the first AI action. An empty list is normal. A null
   assignment means that role is unavailable. Use `chooseTool` to persist a
-  preference. A missing tool falls back to another compatible installation.
+  preference. Pass `"automatic"` to reset it, or null to turn the job off.
+  `Tools.jobs` lists the candidates, current choice, cost and reasons to wait.
+  A missing explicit choice stays unavailable until the person changes it.
+  See [tool selection](../../docs/features/tools.md).
   The model name `default` means the tool picks its own model. Explain that Codex and
   Antigravity keep generated pictures and Antigravity keeps conversations.
   Language in `describe` is the interface language. Existing descriptions are

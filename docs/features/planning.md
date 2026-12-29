@@ -14,7 +14,7 @@ The user says what film they want and picks a length, a format (16:9, 9:16 or 1:
 
 - Shots change with a cut. There are no transitions, and colour isn't corrected.
 - "On the beat" follows the tempo in the plan, not the music file picked later.
-- A plan doesn't make pictures. Codex and Antigravity can make them through `makePicture`, but no plan asks for one yet.
+- A plan can ask for one new picture per scene, up to three per job. Only the accepted plan can start generation. The [chosen tool](tools.md) receives a visual description. A missing or failed picture leaves the film playable.
 
 ## Code
 

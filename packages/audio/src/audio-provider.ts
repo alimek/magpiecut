@@ -1,3 +1,4 @@
+import { macOSVoice } from "@magpiecut/core";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { mkdtemp } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -26,10 +27,6 @@ export type ProviderError =
   | VoiceMissing
   | VoiceSourceFailed
   | WriteFailed;
-
-/** Apple's licence, section 2F: personal, non-commercial use, and no public sharing. */
-const MACOS_USE: UseTerms = { allows: "private", termsUrl: "https://www.apple.com/legal/sla/" };
-const macOSVoice = { cost: { _tag: "Free" }, source: "macos", use: MACOS_USE } as const;
 
 /** Where speech comes from, and what can read a music file. Music itself is never generated. */
 export class AudioProvider extends Context.Service<
@@ -122,7 +119,7 @@ export class AudioProvider extends Context.Service<
             if (!source) {
               const args = ["speak", "--voice", voiceId, "--output", file];
               const { durationMs } = yield* runForAudio(args, text);
-              return { durationMs, use: MACOS_USE };
+              return { durationMs, use: macOSVoice.use };
             }
             // Beside the target, in a folder the caller removes.
             const folder = yield* writing(() => mkdtemp(join(dirname(file), "source-")));

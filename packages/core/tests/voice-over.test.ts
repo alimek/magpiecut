@@ -8,6 +8,7 @@ import {
   findVoiceProblems,
   linesToRecord,
   narrationUse,
+  filmUse,
   OWN_VOICE_ID,
   placeVoice,
   recordedFrames,
@@ -188,4 +189,28 @@ it("doesn't count a line that the end of the film leaves out", () => {
     spoken("late", 200, "ola", { allows: "private" }),
   ];
   expect(narrationUse(film(script)).allows).toBe("anything");
+});
+
+it("reports picture credits alongside narration and treats old graphics as private", () => {
+  const clip = {
+    id: ClipId.make("bird"),
+    label: "Bird",
+    path: "bird.png",
+    startFrame: 0,
+    durationFrames: 25,
+  };
+  const recorded = placeVoice(cut, [line("a", 0, 1000)], newVersion);
+  const credited = { ...clip, use: { allows: "nonCommercial" as const, credit: "Toy studio" } };
+  expect(filmUse({ ...cut, graphics: [credited] })).toEqual({
+    allows: "nonCommercial",
+    credits: ["Toy studio"],
+    limitedLineIds: [],
+    limitedGraphicIds: ["bird"],
+  });
+  expect(filmUse({ ...recorded, graphics: [credited] })).toMatchObject({
+    allows: "private",
+    credits: ["Toy studio"],
+    limitedLineIds: ["a"],
+  });
+  expect(filmUse({ ...cut, graphics: [clip] }).allows).toBe("private");
 });

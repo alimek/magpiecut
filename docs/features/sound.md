@@ -22,7 +22,7 @@ A film has its own sound, a voice-over and music.
 - **Films with a macOS voice are for private use.** Apple's licence allows system voices for personal, non-commercial use, so such a film may not be published. For one to publish, speak every line yourself. The user answers for the rights to a file they import.
 - **No free offline voice for publishing yet.** Piper has Polish and English voices that would do, but no official build that runs on a Mac without Python. See [AI tools](../ai-tools.md#local-speech).
 - The user is responsible for the rights to the music.
-- No AI tool we run makes speech or music. See [AI tools](../ai-tools.md).
+- MiniMax and ElevenLabs speech and ElevenLabs music and effects are documented but disabled pending account, file and rights checks. Paid ChatGPT Sound has no verified headless file command. See [AI tools](../ai-tools.md).
 
 ## Code
 

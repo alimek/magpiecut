@@ -1,18 +1,27 @@
-import { findVoiceProblems } from "@magpiecut/core";
+import { findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { describeFootage, findTools, needsDescription, planCut, reviseCut } from "@magpiecut/ai";
-import type { AiTool, ToolInfo } from "@magpiecut/ai";
+import {
+  describeFootage,
+  discoverTools,
+  toolOptions,
+  toolFailureReason,
+  needsDescription,
+  planCut,
+  reviseCut,
+} from "@magpiecut/ai";
+import type { ToolInfo } from "@magpiecut/ai";
 import type {
   DescriptionQuality,
   MediaAsset,
   Project,
   Tools,
-  ToolRole,
-  Tool,
+  ToolChoice,
+  ToolBlock,
+  ToolId,
 } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
-import { Effect, Stream } from "effect";
+import { Effect, Stream, Schema } from "effect";
 import type { Publish, Report } from "./jobs";
 import { publicCut } from "./storage";
 import type { Store, Preferences } from "./storage";
@@ -38,59 +47,117 @@ function model(info: ToolInfo, role: "describe" | "plan") {
   }
   return "default";
 }
+type Failure = { readonly tool: ToolId; readonly reason: ToolBlock };
 export function assignments(
   installed: ReadonlyArray<ToolInfo>,
   preferences: Preferences = {},
-): Tools {
-  const available = (role: typeof ToolRole.Type) => {
-    const allowed = installed.filter((info) =>
-      role === "pictures"
-        ? info.canMakePictures
-        : info.canAnswerAsJson && (role === "plan" || info.canLookAtPictures),
+  failures: ReadonlyMap<ToolRole, Failure> = new Map(),
+): typeof Tools.Type {
+  const jobs = ToolRole.literals.map((role) => {
+    const preference = preferences[role] === undefined ? "automatic" : preferences[role];
+    const failure = failures.get(role);
+    const options = toolOptions(role, installed).map((option) =>
+      failure?.tool === option.id && !option.blocked
+        ? { ...option, blocked: failure.reason }
+        : option,
     );
-    return allowed.find((info) => info.id === preferences[role]) ?? allowed[0];
-  };
+    // Pause automatic after a failed transfer. Show other options, but wait for a new choice.
+    return {
+      role,
+      preference,
+      options,
+      selected: failure ? null : selectTool(options, preference),
+    };
+  });
+  const selected = (role: ToolRole) => jobs.find((job) => job.role === role)?.selected;
   const choose = (role: "describe" | "plan") => {
-    const match = available(role);
-    return match ? { tool: match.id, model: model(match, role) } : null;
+    const match = installed.find((item) => item.id === selected(role));
+    return match && Schema.is(Tool)(match.id)
+      ? { tool: match.id, model: model(match, role) }
+      : null;
   };
+  const pictures = selected("pictures");
   return {
-    installed,
+    jobs,
+    installed: installed.flatMap((info) =>
+      Schema.is(Tool)(info.id) ? [{ ...info, id: info.id }] : [],
+    ),
     describe: choose("describe"),
     plan: choose("plan"),
-    pictures: available("pictures")?.id ?? null,
+    pictures: Schema.is(Tool)(pictures) ? pictures : null,
   };
 }
-export function editing(store: Store, library: MediaLibrary["Service"], scratch: string) {
-  let tools: ReadonlyArray<AiTool> | undefined;
-  const getTools = Effect.gen(function* () {
-    tools = yield* findTools;
-    return assignments(
+export function editing(
+  store: Store,
+  library: MediaLibrary["Service"],
+  scratch: string,
+  audioHelper: string,
+) {
+  const failures = new Map<ToolRole, Failure>();
+  const inventory = Effect.gen(function* () {
+    const tools = yield* discoverTools(audioHelper);
+    const choices = assignments(
       tools.map((t) => t.info),
       yield* store.preferences,
+      failures,
     );
+    return { tools, choices };
   });
-  const chooseTool = Effect.fnUntraced(function* (
-    role: typeof ToolRole.Type,
-    id: typeof Tool.Type,
-  ) {
+  // A background notification is not consent. The current screens may not be listening.
+  let shown: typeof Tools.Type | undefined;
+  const refreshTools = inventory.pipe(Effect.map(({ choices }) => choices));
+  const getTools = refreshTools.pipe(
+    Effect.tap((choices) =>
+      Effect.sync(() => {
+        shown = choices;
+      }),
+    ),
+  );
+  const chooseTool = Effect.fnUntraced(function* (role: ToolRole, id: ToolChoice) {
+    const { tools } = yield* inventory;
+    const installed = tools.map((t) => t.info);
+    if (id && id !== "automatic") {
+      if (selectTool(toolOptions(role, installed), id) !== id) {
+        return yield* Effect.fail("InvalidRequest" as const);
+      }
+    }
     const next = { ...(yield* store.preferences), [role]: id };
     yield* store.savePreferences(next);
-    return yield* getTools;
+    failures.delete(role);
+    shown = assignments(installed, next, failures);
+    return shown;
   });
   const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
-    const choices = tools
-      ? assignments(
-          tools.map((t) => t.info),
-          yield* store.preferences,
-        )
-      : yield* getTools;
+    const { tools, choices } = yield* inventory;
     const assignment = choices[role];
-    const tool = tools?.find((item) => item.info.id === assignment?.tool);
-    if (!assignment || !tool) {
+    const tool = tools.find((item) => item.info.id === assignment?.tool);
+    if (!assignment || !tool || (shown && shown[role]?.tool !== assignment.tool)) {
       return yield* Effect.fail("ToolMissing" as const);
     }
-    return { tool, model: assignment.model };
+    const pictureTool =
+      shown && shown.pictures !== choices.pictures
+        ? undefined
+        : tools.find((item) => item.info.id === choices.pictures);
+    return { tool, model: assignment.model, pictureTool };
+  });
+  const remember =
+    (role: ToolRole) => (error: { readonly tool: ToolId; readonly message: string }) =>
+      Effect.sync(() => {
+        failures.set(role, {
+          tool: error.tool,
+          reason: toolFailureReason(error.message) ?? "failed",
+        });
+      });
+  const speech = Effect.gen(function* () {
+    const tools = yield* discoverTools(audioHelper, "speech");
+    const options = toolOptions(
+      "speech",
+      tools.map((tool) => tool.info),
+    );
+    const { speech: preference = "automatic" } = yield* store.preferences;
+    const selected = selectTool(options, preference);
+    const tool = tools.find((item) => item.info.id === selected);
+    return { selected, sources: tool?.speech ? [tool.speech] : [] };
   });
   const loadFrames =
     (allowDownload: boolean) => (asset: MediaAsset, quality: "preview" | "high") => {
@@ -144,6 +211,8 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
           report("describing", ++done, total);
         }),
       ),
+      Effect.tapErrorTag("ToolFailed", remember("describe")),
+      Effect.tapErrorTag("ToolTimedOut", remember("describe")),
     );
   });
   const plan = Effect.fnUntraced(function* (
@@ -154,25 +223,51 @@ export function editing(store: Store, library: MediaLibrary["Service"], scratch:
     revision?: { version: number; instruction: string },
   ) {
     report("planning", 0, 1);
-    const { tool, model } = yield* select("plan");
+    const { tool, model, pictureTool } = yield* select("plan");
     const descriptions = yield* store.descriptions(assets.map((asset) => asset.id));
-    const options = { ...project, assets, descriptions, ...(model !== "default" && { model }) };
+    let pictureSkipped: { tool: typeof Tool.Type; reason: ToolBlock } | undefined;
+    const options = {
+      ...project,
+      assets,
+      descriptions,
+      ...(model !== "default" && { model }),
+      ...(pictureTool && {
+        pictures: {
+          tool: pictureTool,
+          folder: store.directory(project.id),
+          onSkipped: (error: { tool: ToolId; message: string }) => {
+            if (Schema.is(Tool)(error.tool)) {
+              pictureSkipped = {
+                tool: error.tool,
+                reason: toolFailureReason(error.message) ?? "failed",
+              };
+              failures.set("pictures", pictureSkipped);
+            }
+          },
+        },
+      }),
+    };
     const from = project.cuts.find((cut) => cut.version === revision?.version);
     if (revision && !from) {
       return yield* Effect.fail("CutMissing" as const);
     }
-    const { cut, changes } =
+    const planning =
       revision && from
-        ? yield* reviseCut(tool, { ...options, from, instruction: revision.instruction })
-        : { cut: yield* planCut(tool, options), changes: [] };
+        ? reviseCut(tool, { ...options, from, instruction: revision.instruction })
+        : planCut(tool, options).pipe(Effect.map((cut) => ({ cut, changes: [] })));
+    const { cut, changes } = yield* planning.pipe(
+      Effect.tapErrorTag("ToolFailed", remember("plan")),
+      Effect.tapErrorTag("ToolTimedOut", remember("plan")),
+    );
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
     publish({
       _tag: "CutReady",
       cut: publicCut(cut),
       voiceProblems: findVoiceProblems(cut, project.frameRate),
       changes,
+      ...(pictureSkipped && { pictureSkipped }),
     });
     report("planning", 1, 1);
   });
-  return { chooseTool, getTools, describe, plan };
+  return { chooseTool, getTools, refreshTools, describe, plan, speech };
 }

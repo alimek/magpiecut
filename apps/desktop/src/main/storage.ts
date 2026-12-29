@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { Tool, AssetDescription, AssetId, Project } from "@magpiecut/core";
+import { ToolChoice, AssetDescription, AssetId, Project } from "@magpiecut/core";
 import type { ProjectId, MediaAsset, Cut } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
@@ -71,9 +71,13 @@ const references = (project: Project) => [
 ];
 
 const Preferences = S.Struct({
-  describe: S.optionalKey(Tool),
-  plan: S.optionalKey(Tool),
-  pictures: S.optionalKey(Tool),
+  describe: S.optionalKey(ToolChoice),
+  plan: S.optionalKey(ToolChoice),
+  pictures: S.optionalKey(ToolChoice),
+  speech: S.optionalKey(ToolChoice),
+  music: S.optionalKey(ToolChoice),
+  effects: S.optionalKey(ToolChoice),
+  video: S.optionalKey(ToolChoice),
 });
 export type Preferences = typeof Preferences.Type;
 export function storage(root: string) {
