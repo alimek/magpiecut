@@ -116,17 +116,22 @@ private func findWords(_ heard: [Double]) -> Range<Int>? {
   let noise = levels.sorted()[levels.count / 10]
   let threshold = max(loudest - 45, min(noise + 10, loudest - 25))
 
-  let shortestWord = 5
+  // Sounds with less than 150 ms between them belong together, like "a potem", which stops at the p.
+  let longestStop = 15
+  let shortestWord = 10
   var words: Range<Int>?
-  var start: Int?
-  for (index, level) in (levels + [-.infinity]).enumerated() {
-    if level > threshold {
-      start = start ?? index
-    } else if let from = start {
-      if index - from >= shortestWord { words = (words?.lowerBound ?? from)..<index }
-      start = nil
+  var loud: [Int] = []
+  func close() {
+    if loud.count >= shortestWord, let first = loud.first, let last = loud.last {
+      words = (words?.lowerBound ?? first)..<(last + 1)
     }
+    loud = []
   }
+  for (index, level) in levels.enumerated() where level > threshold {
+    if let last = loud.last, index - last > longestStop { close() }
+    loud.append(index)
+  }
+  close()
   return words.map {
     max(0, $0.lowerBound - 10) * step..<min(heard.count, ($0.upperBound + 20) * step)
   }

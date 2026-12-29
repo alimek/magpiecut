@@ -10,12 +10,12 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Descriptions](descriptions.md) | Built | AI looks at chosen footage and notes what is in it                 |
 | [Planning](planning.md)         | Built | AI turns a request and the descriptions into a film                |
 | [Corrections](corrections.md)   | Built | Changes a film by asking or by hand, and keeps every version       |
-| [Sound](sound.md)               | Built | Voice-over by a macOS voice, and music the user picked             |
+| [Sound](sound.md)               | Built | Voice-over by a macOS voice or the user, and music the user picked |
 | [Preview](preview.md)           | Built | Plays a cut the way it will be rendered                            |
 | [Export](export.md)             | Built | MP4, and timelines for DaVinci Resolve and Final Cut Pro           |
 | [Updates](updates.md)           | Built | Downloads new versions from GitHub Releases. No version is out yet |
 
-Planned: [narration the user may publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
+Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
 
 What each AI tool can make is in [AI tools](../ai-tools.md), the screens are in [Design](../design/README.md).
 

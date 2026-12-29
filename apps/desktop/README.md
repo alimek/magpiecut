@@ -26,6 +26,18 @@ Keep listening after a result until `Completed`, `Cancelled` or `Failed`.
   `CutReady` with `voiceProblems`. Use `getRecordingUrl(projectId, version, lineId)`
   to listen to one line. Suggest downloading enhanced voices for `onlyBasic`.
   Remind the user to check their rights to use the music they choose.
+- Each voice says what it may be used for (`use`), who pays (`cost`) and where it comes from
+  (`source`). Show a limit where the voice is chosen, and ask before a voice with `PerUse`.
+- To record a line, call `getUserMedia({ audio: true })`, which is when macOS asks for the
+  microphone, and `MediaRecorder` with `RECORDING_TYPE` from core. Its default can't be read.
+  Pass the bytes to `recordVoiceLine` and keep them until `CutReady`, because the call can answer
+  `Busy`. Stop the tracks after each take. `importVoiceLine` opens the system's window for a file.
+  Check `microphoneAccess` first: after `denied` only `openMicrophoneSettings` helps. A failed job
+  has a `reason`: `nothingSpoken`, `tooLong`, `unreadable` or `unsupportedType`.
+- `removeRecording` returns a version without the recording of one line. It is silent until a
+  voice or the user speaks it.
+- Show `narration` from `getExportInfo` before export: `allows` for the whole film, the `credits`
+  to publish with it, and `limitedLineIds`. `Exported` repeats it.
 - Check `getExportInfo` before export. Show the count of cloud items and warn
   about truncated voice lines. Each export creates a new folder under Movies/MagpieCut. Pass the
   `Exported` event's session-only folder ID to `showInFinder`. A failed or
