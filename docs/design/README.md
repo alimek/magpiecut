@@ -13,6 +13,8 @@ The design lives in [Figma](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d)
 | Exported                     | [6:1078](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=6-1078) | [7-exported](7-exported.png)                 | [Export](../features/export.md)             |
 | Components                   | [2:24](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=2-24)     | [system](system), taken from `packages/ui`   |                                             |
 
+The logo and the app icon are in [docs/brand](../brand/README.md).
+
 Layer names in Figma are Polish. An agent with the Figma tools can read and edit a screen by its node ID.
 
 ## Changing the design
