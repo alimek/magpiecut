@@ -87,6 +87,10 @@ export interface Messages {
     readonly skipCloud: string;
   };
   readonly updates: {
+    readonly check: string;
+    readonly checking: string;
+    readonly deferred: string;
+    readonly current: string;
     readonly downloadingTitle: (version: string) => string;
     readonly readyTitle: (version: string) => string;
     readonly whatsNew: string;

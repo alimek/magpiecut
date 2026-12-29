@@ -1,6 +1,7 @@
 import type { DesktopApi, DesktopError, ToolId, ToolOption, Tools } from "@magpiecut/core";
 import { Button, Dialog, LogoMark, SegmentedControl, SettingSelectRow } from "@magpiecut/ui";
 import type { SelectOption, SettingStatus } from "@magpiecut/ui";
+import type { useUpdates } from "../hooks/use-updates.ts";
 import type { Language, Messages } from "../i18n/index.ts";
 import {
   SETTINGS_JOB_ROLES,
@@ -19,6 +20,7 @@ export interface SettingsDialogProps {
   readonly onLanguageChange: (language: Language) => void;
   readonly tools: Tools;
   readonly toolsLoaded: boolean;
+  readonly updates: ReturnType<typeof useUpdates>;
   readonly appVersion: string;
   readonly api: DesktopApi;
   readonly onToolsChange: (tools: Tools) => void;
@@ -233,6 +235,29 @@ function JobRow({
   );
 }
 
+function updateStatus({ state, canInstall }: SettingsDialogProps["updates"], t: Messages) {
+  switch (state._tag) {
+    case "Idle":
+      return "";
+    case "Checking":
+      return t.updates.checking;
+    case "Deferred":
+      return t.updates.deferred;
+    case "Current":
+      return t.updates.current;
+    case "Downloading":
+      return `${t.updates.downloadingTitle(state.version)} · ${state.percent}%`;
+    case "Ready":
+      return canInstall
+        ? t.updates.readyTitle(state.version)
+        : `${t.updates.readyTitle(state.version)}. ${t.updates.busyNote}`;
+    case "Installing":
+      return t.updates.installingTitle;
+    case "Failed":
+      return t.updates.reasons[state.reason];
+  }
+}
+
 export function SettingsDialog(props: SettingsDialogProps) {
   const {
     open,
@@ -241,10 +266,17 @@ export function SettingsDialog(props: SettingsDialogProps) {
     onLanguageChange,
     toolsLoaded,
     appVersion,
+    updates,
     t,
     api,
     reloadTools,
   } = props;
+  const { state, canInstall, installNow, checkForUpdates } = updates;
+  const ready = state._tag === "Ready";
+  const canCheck =
+    state._tag === "Idle" ||
+    state._tag === "Current" ||
+    (state._tag === "Failed" && state.reason !== "ReadOnly");
   return (
     <Dialog
       open={open}
@@ -255,11 +287,21 @@ export function SettingsDialog(props: SettingsDialogProps) {
       layout="scrollBody"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-muted">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
             <LogoMark size={20} />
-            <span>
+            <span className="whitespace-nowrap">
               {t.app.name}
               {appVersion ? " · " + t.app.versionLabel(appVersion) : ""}
+            </span>
+            <Button
+              size="sm"
+              disabled={ready ? !canInstall : !canCheck}
+              onClick={ready ? installNow : checkForUpdates}
+            >
+              {ready ? t.updates.restartAndInstall : t.updates.check}
+            </Button>
+            <span role="status" className="text-secondary">
+              {updateStatus(updates, t)}
             </span>
           </div>
           <Button variant="primary" onClick={() => onOpenChange(false)}>
