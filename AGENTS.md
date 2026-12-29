@@ -52,6 +52,8 @@ Dependency versions live in the catalog in `pnpm-workspace.yaml`.
 
 ## Interface
 
+- Design comes first: a new screen or component is drawn in Figma from our components, then built. See `docs/design/README.md`.
+- Use the native macOS control where people expect the system's own: the menu bar and its shortcuts, context menus, open and save panels, confirming something destructive, notifications, progress on the Dock icon, the About window. Everything inside the window that shows films, footage or edits comes from our design system.
 - Screens are built from `packages/ui`. When a screen needs a control that isn't there, add it to the design system first.
 - Behaviour (focus, keyboard, selection, dragging, popups) comes from UI SDK. Compose its behaviours before writing your own. It is in beta, so versions are pinned and only `packages/ui` imports it.
 - Read its docs before using it: [React](https://ui-sdk.dev/docs/react/llms.txt), [building a component](https://ui-sdk.dev/docs/core/llms.txt), [guides](https://ui-sdk.dev/docs/guides/llms.txt). The core file is large, so search it.
