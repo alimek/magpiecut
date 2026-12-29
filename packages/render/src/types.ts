@@ -7,10 +7,13 @@ export type AspectRatio = Brief["aspectRatio"];
  * URLs for every media file referenced by a cut.
  * - `assets` maps `AssetId` to a playable URL.
  * - `generated` maps each generated clip's `path` (graphic, voice, music) to a playable URL.
+ * - `lost` is a picture for a video that can't be played. Without it that video is an error, so an
+ *   export never hides one.
  */
 export type MediaUrlMap = {
   readonly assets: Readonly<Record<string, string>>;
   readonly generated: Readonly<Record<string, string>>;
+  readonly lost?: string;
 };
 
 /** Pure serializable data passed into the film composition for both preview and MP4 render. */

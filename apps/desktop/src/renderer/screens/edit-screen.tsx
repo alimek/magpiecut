@@ -17,6 +17,7 @@ import {
   Conversation,
   FilmIcon,
   IconButton,
+  LazyGrid,
   MicIcon,
   MusicIcon,
   PauseIcon,
@@ -28,15 +29,22 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
   TextField,
+  ThumbnailImage,
   Timeline,
   VolumeIcon,
   VolumeMuteIcon,
 } from "@magpiecut/ui";
-import type { ConversationMessage, TimelineClip, TimelineTrack } from "@magpiecut/ui";
+import type {
+  ConversationMessage,
+  TimelineClip,
+  TimelineProps,
+  TimelineTrack,
+} from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { VoiceOption } from "../hooks/use-edit-session.ts";
+import type { SoundLevels, VoiceOption } from "../hooks/use-edit-session.ts";
+import { createLiveValue, useLiveValue } from "../hooks/live-value.ts";
+import type { LiveValue } from "../hooks/live-value.ts";
 import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
-import { useRealWaveforms } from "../hooks/use-waveforms.ts";
 import type { Messages } from "../i18n/index.ts";
 import {
   buildExtendLastShotEdit,
@@ -52,6 +60,7 @@ import {
   translateVideoEdit,
 } from "../rules/edit-rules.ts";
 import type { CutVoiceProblem } from "../rules/edit-rules.ts";
+import { clipWaveform } from "../rules/waveform.ts";
 
 export interface EditScreenProps {
   readonly project: Project;
@@ -59,6 +68,7 @@ export interface EditScreenProps {
   readonly previousCut: Cut | undefined;
   readonly allCuts: ReadonlyArray<Cut>;
   readonly preview: Preview | null;
+  readonly soundLevels: SoundLevels;
   readonly assets: ReadonlyArray<FootageItem>;
   readonly changesByCutId: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly reportedVoiceProblems: ReadonlyArray<CutVoiceProblem>;
@@ -97,12 +107,34 @@ function formatTimecodeLong(frame: number, fps: number): string {
   return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
+// The playhead moves on every frame. Only these two are drawn again for it.
+
+function PlayheadTime({
+  playhead,
+  fps,
+}: {
+  readonly playhead: LiveValue<number>;
+  readonly fps: number;
+}) {
+  const time = useLiveValue(playhead, (frame) => formatTimecodeLong(frame, fps));
+  return <span>{time}</span>;
+}
+
+function LiveTimeline({
+  playhead,
+  ...props
+}: Omit<TimelineProps, "playheadFrame"> & { readonly playhead: LiveValue<number> }) {
+  const playheadFrame = useLiveValue(playhead, (frame) => frame);
+  return <Timeline {...props} playheadFrame={playheadFrame} />;
+}
+
 export function EditScreen({
   project,
   cut,
   previousCut,
   allCuts,
   preview,
+  soundLevels,
   assets,
   changesByCutId,
   reportedVoiceProblems,
@@ -126,7 +158,7 @@ export function EditScreen({
   t,
 }: EditScreenProps) {
   const [leftTab, setLeftTab] = useState<LeftTab>("script");
-  const [playheadFrame, setPlayheadFrame] = useState(0);
+  const [playhead] = useState(() => createLiveValue(0));
   const [isPlaying, setIsPlaying] = useState(false);
   // Sound in preview is on by default.
   const [isMuted, setIsMuted] = useState(false);
@@ -153,10 +185,10 @@ export function EditScreen({
   const seekToFrame = useCallback(
     (frame: number) => {
       const clamped = Math.max(0, Math.min(totalFrames - 1, Math.round(frame)));
-      setPlayheadFrame(clamped);
+      playhead.set(clamped);
       previewRef.current?.seekTo(clamped);
     },
-    [totalFrames],
+    [playhead, totalFrames],
   );
 
   // Keyboard playback control (Space to play/pause when not typing in an input)
@@ -195,29 +227,6 @@ export function EditScreen({
     [voiceProblems],
   );
 
-  // Decode real waveforms from actual voice & music audio URLs (never invent fake ones)
-  const audioSources = useMemo(() => {
-    if (!cut || !preview) {
-      return [];
-    }
-    const list: Array<{ readonly key: string; readonly url: string; readonly bars: number }> = [];
-    for (const voice of cut.voice) {
-      const url = preview.mediaUrls.generated[voice.path];
-      if (url) {
-        list.push({ key: voice.id, url, bars: 48 });
-      }
-    }
-    for (const music of cut.music) {
-      const url = preview.mediaUrls.generated[music.path];
-      if (url) {
-        list.push({ key: music.id, url, bars: 140 });
-      }
-    }
-    return list;
-  }, [cut, preview]);
-
-  const realWaveforms = useRealWaveforms(audioSources);
-
   const tracks: ReadonlyArray<TimelineTrack> = useMemo(
     () => [
       { id: "captions", label: t.edit.tracks.captions, kind: "captions" },
@@ -229,6 +238,7 @@ export function EditScreen({
     [t],
   );
 
+  const secondsPerFrame = project.frameRate.denominator / project.frameRate.numerator;
   const timelineClips: ReadonlyArray<TimelineClip> = useMemo(() => {
     if (!cut) {
       return [];
@@ -258,7 +268,7 @@ export function EditScreen({
         label: clip.label,
         highlighted: changedIds.clipIds.has(clip.id),
         thumbnails: Array.from({ length: repeats }, (_, idx) => (
-          <img key={idx} src={thumbUrl} alt="" className="size-full object-cover" />
+          <ThumbnailImage key={idx} src={thumbUrl} />
         )),
       });
     }
@@ -275,8 +285,13 @@ export function EditScreen({
       });
     }
 
+    const waveform = (clip: { readonly path: string; readonly durationFrames: number }) => {
+      const levels = soundLevels[clip.path];
+      return levels
+        ? { waveform: clipWaveform(levels, clip.durationFrames * secondsPerFrame) }
+        : null;
+    };
     for (const voice of cut.voice) {
-      const wave = realWaveforms.get(voice.id);
       list.push({
         id: voice.id,
         track: "voiceover",
@@ -286,12 +301,11 @@ export function EditScreen({
         highlighted: changedIds.clipIds.has(voice.id),
         warning: voiceProblemIds.has(voice.id),
         locked: true,
-        ...(wave ? { waveform: wave } : null),
+        ...waveform(voice),
       });
     }
 
     for (const music of cut.music) {
-      const wave = realWaveforms.get(music.id);
       list.push({
         id: music.id,
         track: "music",
@@ -300,12 +314,12 @@ export function EditScreen({
         label: music.title,
         highlighted: changedIds.clipIds.has(music.id),
         locked: true,
-        ...(wave ? { waveform: wave } : null),
+        ...waveform(music),
       });
     }
 
     return list;
-  }, [cut, changedIds.clipIds, realWaveforms, totalFrames, voiceProblemIds]);
+  }, [cut, changedIds.clipIds, secondsPerFrame, soundLevels, totalFrames, voiceProblemIds]);
 
   const handleClipsChange = useCallback(
     (nextClips: Array<TimelineClip>) => {
@@ -387,6 +401,14 @@ export function EditScreen({
     [cut?.musicBrief, project.brief],
   );
 
+  const activeSceneId = useLiveValue(
+    playhead,
+    (frame) =>
+      cut?.scenes.find(
+        (scene) => frame >= scene.startFrame && frame < scene.startFrame + scene.durationFrames,
+      )?.id,
+  );
+
   if (!cut) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-canvas p-8 text-center">
@@ -400,17 +422,13 @@ export function EditScreen({
     );
   }
 
-  const activeScene = cut.scenes.find(
-    (sc) => playheadFrame >= sc.startFrame && playheadFrame < sc.startFrame + sc.durationFrames,
-  );
-
   const jumpPrevScene = () => {
-    const prev = [...cut.scenes].reverse().find((sc) => sc.startFrame < playheadFrame - 5);
+    const prev = [...cut.scenes].reverse().find((sc) => sc.startFrame < playhead.get() - 5);
     seekToFrame(prev ? prev.startFrame : 0);
   };
 
   const jumpNextScene = () => {
-    const next = cut.scenes.find((sc) => sc.startFrame > playheadFrame + 5);
+    const next = cut.scenes.find((sc) => sc.startFrame > playhead.get() + 5);
     seekToFrame(next ? next.startFrame : totalFrames - 1);
   };
 
@@ -483,15 +501,11 @@ export function EditScreen({
                       subtitle={scene.note}
                       meta={`${startLabel}–${endLabel}`}
                       metaChanged={changedIds.sceneIds.has(scene.id)}
-                      selected={activeScene?.id === scene.id}
+                      selected={activeSceneId === scene.id}
                       onClick={() => seekToFrame(scene.startFrame)}
                       thumbnail={
                         firstShot ? (
-                          <img
-                            src={thumbnailUrl(firstShot.assetId)}
-                            alt=""
-                            className="size-full object-cover"
-                          />
+                          <ThumbnailImage src={thumbnailUrl(firstShot.assetId)} />
                         ) : undefined
                       }
                     />
@@ -499,12 +513,15 @@ export function EditScreen({
                 })}
               </div>
             ) : leftTab === "footage" ? (
-              <div className="flex flex-col gap-1">
-                {assets.map((asset) => {
+              <LazyGrid
+                items={assets}
+                ariaLabel={t.edit.tabs.footage}
+                className="grid-cols-1 gap-1"
+              >
+                {(asset) => {
                   const usedClip = cut.video.find((clip) => clip.assetId === asset.id);
                   return (
                     <SidebarRow
-                      key={asset.id}
                       title={usedClip?.label ?? asset.filename}
                       subtitle={asset.filename}
                       selected={usedClip?.id === selectedClipId}
@@ -514,17 +531,11 @@ export function EditScreen({
                           seekToFrame(usedClip.startFrame);
                         }
                       }}
-                      thumbnail={
-                        <img
-                          src={thumbnailUrl(asset.id)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      }
+                      thumbnail={<ThumbnailImage src={thumbnailUrl(asset.id)} />}
                     />
                   );
-                })}
-              </div>
+                }}
+              </LazyGrid>
             ) : (
               <div className="flex flex-col gap-4 pr-1">
                 {/* Voice-over section */}
@@ -738,7 +749,7 @@ export function EditScreen({
                   media={preview.media}
                   mediaUrls={preview.mediaUrls}
                   muted={isMuted}
-                  onFrameChange={setPlayheadFrame}
+                  onFrameChange={playhead.set}
                   onPlayStateChange={setIsPlaying}
                 />
               ) : (
@@ -752,7 +763,7 @@ export function EditScreen({
           {/* Transport bar */}
           <div className="flex w-full max-w-3xl items-center justify-between gap-4">
             <div className="font-mono text-xs text-ink tabular-nums">
-              <span>{formatTimecodeLong(playheadFrame, fps)}</span>
+              <PlayheadTime playhead={playhead} fps={fps} />
               <span className="text-muted"> / {formatTimecodeLong(totalFrames, fps)}</span>
             </div>
 
@@ -835,11 +846,11 @@ export function EditScreen({
       <div
         className="shrink-0 border-t border-border-subtle"
         onContextMenu={(event) => {
+          const frame = playhead.get();
           const targetClip = selectedClipId
             ? cut.video.find((c) => c.id === selectedClipId)
             : cut.video.find(
-                (c) =>
-                  playheadFrame >= c.startFrame && playheadFrame < c.startFrame + c.durationFrames,
+                (c) => frame >= c.startFrame && frame < c.startFrame + c.durationFrames,
               );
           if (targetClip) {
             event.preventDefault();
@@ -857,14 +868,14 @@ export function EditScreen({
             <span>{t.edit.recordScriptLaneInvite}</span>
           </button>
         ) : null}
-        <Timeline
+        <LiveTimeline
           ariaLabel={t.edit.timelineAriaLabel}
           tracks={tracks}
           clips={timelineClips}
           onClipsChange={handleClipsChange}
           totalFrames={totalFrames}
           fps={fps}
-          playheadFrame={playheadFrame}
+          playhead={playhead}
           onPlayheadChange={seekToFrame}
           selectedClipId={selectedClipId}
           onSelectClip={(id) => {

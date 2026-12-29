@@ -6,14 +6,19 @@ import {
   CloudIcon,
   FilterChips,
   ImageIcon,
+  LazyGrid,
   MediaThumbnail,
   Progress,
   ScrollArea,
   SearchIcon,
   TextField,
+  ThumbnailImage,
 } from "@magpiecut/ui";
 import { useMemo, useState } from "react";
+import { useLiveValue } from "../hooks/live-value.ts";
+import type { LiveValue } from "../hooks/live-value.ts";
 import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
+import type { JobProgress } from "../hooks/use-jobs.ts";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs, formatElapsedSeconds } from "../rules/edit-rules.ts";
 
@@ -21,9 +26,10 @@ export interface FootageScreenProps {
   readonly assets: ReadonlyArray<FootageItem>;
   readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
-  readonly describingJob: { readonly done: number; readonly total: number } | null;
-  readonly planningJob: { readonly done: number; readonly total: number } | null;
+  readonly describing: boolean;
+  readonly planning: boolean;
   readonly planningStartedAt?: number | null;
+  readonly progress: LiveValue<JobProgress | null>;
   readonly busyReason?: string | null;
   readonly canDescribe: boolean;
   readonly canPlan: boolean;
@@ -44,13 +50,32 @@ function isSkippedAsset(desc: AssetDescription | undefined): boolean {
   return desc.moments.every((m) => m.quality === "skip");
 }
 
+function JobProgressBar({
+  progress,
+  label,
+}: {
+  readonly progress: LiveValue<JobProgress | null>;
+  readonly label: (job: Pick<JobProgress, "done" | "total">) => string;
+}) {
+  const { done, total } = useLiveValue(progress, (job) => job) ?? { done: 0, total: 0 };
+  return (
+    <Progress
+      value={total > 0 ? done : null}
+      max={Math.max(1, total)}
+      label={label({ done, total })}
+      tone="accent"
+    />
+  );
+}
+
 export function FootageScreen({
   assets,
   descriptions,
   quality,
-  describingJob,
-  planningJob,
+  describing,
+  planning,
   planningStartedAt = null,
+  progress,
   busyReason = null,
   canDescribe,
   canPlan,
@@ -64,7 +89,7 @@ export function FootageScreen({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FootageFilter>("all");
   const [selectedId, setSelectedId] = useState<AssetId | null>(() => assets[0]?.id ?? null);
-  const planningElapsed = useElapsedSeconds(planningJob ? planningStartedAt : null);
+  const planningElapsed = useElapsedSeconds(planning ? planningStartedAt : null);
 
   const {
     send: remainingCount,
@@ -173,14 +198,12 @@ export function FootageScreen({
           </div>
 
           <div className="flex items-center gap-3">
-            {describingJob ? (
+            {describing ? (
               <div className="flex items-center gap-2">
                 <div className="w-40">
-                  <Progress
-                    value={describingJob.done}
-                    max={Math.max(1, describingJob.total)}
-                    label={t.footage.describingProgress(describingJob.done, describingJob.total)}
-                    tone="accent"
+                  <JobProgressBar
+                    progress={progress}
+                    label={({ done, total }) => t.footage.describingProgress(done, total)}
                   />
                 </div>
                 <Button size="sm" variant="ghost" onClick={onCancelJob}>
@@ -198,7 +221,7 @@ export function FootageScreen({
               </div>
             )}
 
-            {remainingCount > 0 && !describingJob ? (
+            {remainingCount > 0 && !describing ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -217,7 +240,7 @@ export function FootageScreen({
         </div>
 
         {/* Nothing described yet banner */}
-        {assets.length > 0 && describedCount === 0 && !describingJob ? (
+        {assets.length > 0 && describedCount === 0 && !describing ? (
           <Banner
             tone="neutral"
             title={t.footage.nothingDescribedTitle}
@@ -245,8 +268,12 @@ export function FootageScreen({
               <p className="m-0 text-sm text-secondary">{t.footage.emptyDescription}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-4 pb-6 xl:grid-cols-4">
-              {filteredAssets.map((item) => {
+            <LazyGrid
+              items={filteredAssets}
+              ariaLabel={t.app.nav.footage}
+              className="mb-6 grid-cols-3 gap-4 xl:grid-cols-4"
+            >
+              {(item) => {
                 const desc = descriptions.get(item.id);
                 const isSelected = item.id === effectiveSelectedId;
                 const durationLabel =
@@ -258,7 +285,6 @@ export function FootageScreen({
 
                 return (
                   <button
-                    key={item.id}
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(item.id)}
@@ -267,20 +293,14 @@ export function FootageScreen({
                       setSelectedId(item.id);
                       onAssetContextMenu(item, !needsDescription(desc, quality));
                     }}
-                    className="flex flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="flex w-full flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <MediaThumbnail
-                      media={
-                        <img
-                          src={thumbnailUrl(item.id)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      }
+                      media={<ThumbnailImage src={thumbnailUrl(item.id)} />}
                       highlighted={isSelected}
                       duration={durationLabel}
                     />
-                    <div className="line-clamp-2 text-sm font-medium text-ink">
+                    <div className="line-clamp-2 min-h-[2lh] text-sm font-medium text-ink">
                       {desc?.summary ?? t.footage.notDescribedYet}
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs text-muted">
@@ -292,8 +312,8 @@ export function FootageScreen({
                     </div>
                   </button>
                 );
-              })}
-            </div>
+              }}
+            </LazyGrid>
           )}
         </ScrollArea>
       </div>
@@ -307,11 +327,7 @@ export function FootageScreen({
           {selectedAsset ? (
             <div className="flex flex-col gap-4">
               <div className="aspect-video w-full overflow-hidden rounded-lg bg-card">
-                <img
-                  src={thumbnailUrl(selectedAsset.id)}
-                  alt=""
-                  className="size-full object-cover"
-                />
+                <ThumbnailImage src={thumbnailUrl(selectedAsset.id)} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -391,9 +407,9 @@ export function FootageScreen({
 
         <div className="flex flex-col gap-3 border-t border-border-subtle p-5">
           <p className="m-0 text-xs text-muted">
-            {busyReason && !planningJob ? busyReason : t.footage.footerNote}
+            {busyReason && !planning ? busyReason : t.footage.footerNote}
           </p>
-          {planningJob ? (
+          {planning ? (
             <div className="flex flex-col gap-2">
               <Progress
                 value={null}

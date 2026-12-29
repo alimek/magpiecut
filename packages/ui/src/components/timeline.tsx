@@ -298,7 +298,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
       {denseWave.length > 0 ? (
         <div
           className={cx(
-            "pointer-events-none absolute inset-x-1.5 flex items-center gap-px overflow-hidden",
+            "pointer-events-none absolute inset-x-1.5 flex items-center justify-between gap-px overflow-hidden",
             kind === "music" ? "top-4 bottom-0.5" : "inset-y-1",
           )}
           aria-hidden="true"

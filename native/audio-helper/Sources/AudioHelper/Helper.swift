@@ -32,6 +32,8 @@ struct Helper {
       emit(try await readVoice(arguments.file("path"), to: arguments.file("output")))
     case "music":
       emit(try readMusic(arguments.file("path"), wav: arguments.file("wav")))
+    case "levels":
+      emit(try readLevels(arguments.file("path")))
     default: throw Failure(.invalidArguments, "Unknown command \(arguments.command)")
     }
   }

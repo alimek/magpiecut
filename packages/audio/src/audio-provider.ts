@@ -46,6 +46,9 @@ export class AudioProvider extends Context.Service<
       ProviderError
     >;
 
+    /** How loud a file is in each tenth of a second, from 0 to 100, to draw it. */
+    readonly readLevels: (file: string) => Effect.Effect<ReadonlyArray<number>, ProviderError>;
+
     /** Turns the user's own recording of a line into the same kind of WAV file as `speak` makes. */
     readonly readVoice: (request: {
       readonly file: string;
@@ -113,6 +116,13 @@ export class AudioProvider extends Context.Service<
           }),
           readMusic: ({ file, wavFile }) =>
             runForAudio(["music", "--path", file, "--wav", wavFile]),
+          readLevels: Effect.fnUntraced(function* (file) {
+            const [sound] = yield* run("levels", ["levels", "--path", file]);
+            return (
+              sound?.levels ??
+              (yield* new HelperFailed({ message: "magpie-audio returned no levels" }))
+            );
+          }),
           readVoice,
           speak: Effect.fnUntraced(function* ({ file, text, voiceId }) {
             const source = sources.find(({ id }) => voiceId.startsWith(`${id}:`));

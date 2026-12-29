@@ -26,6 +26,11 @@ const AudioMessage = Schema.Struct({
   type: Schema.Literal("audio"),
 });
 
+const LevelsMessage = Schema.Struct({
+  levels: Schema.Array(Schema.Int),
+  type: Schema.Literal("levels"),
+});
+
 const ErrorMessage = Schema.Struct({
   code: Schema.Literals([
     "invalidArguments",
@@ -42,7 +47,7 @@ const ErrorMessage = Schema.Struct({
 
 /** One line of the helper's output. Mirrors `Output.swift`. */
 const HelperMessage = Schema.fromJsonString(
-  Schema.Union([VoiceMessage, AudioMessage, ErrorMessage]),
+  Schema.Union([VoiceMessage, AudioMessage, LevelsMessage, ErrorMessage]),
 );
 type HelperMessage = typeof HelperMessage.Type;
 
@@ -75,7 +80,11 @@ const TIMEOUT = "3 minutes";
 /** Runs the Swift helper to its end. Interrupting it stops the process. */
 export const makeHelper =
   (spawner: ChildProcessSpawner.ChildProcessSpawner["Service"], helperPath: string) =>
-  <Type extends "audio" | "voice">(type: Type, args: ReadonlyArray<string>, stdin?: string) =>
+  <Type extends "audio" | "levels" | "voice">(
+    type: Type,
+    args: ReadonlyArray<string>,
+    stdin?: string,
+  ) =>
     Effect.gen(function* () {
       const handle = yield* spawner
         .spawn(

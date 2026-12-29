@@ -52,5 +52,6 @@ How it is placed is described in [`packages/core`](../core/README.md#voice-over-
 - `speak --voice ID --output FILE` speaks the text on stdin into a file. It never plays sound and needs no microphone or speech recognition permission.
 - `own-voice --path FILE --output FILE` turns somebody's recording into the same kind of file.
 - `music --path FILE --wav FILE` measures a music file and converts it if needed.
+- `levels --path FILE` gives the loudest moment of every tenth of a second, from 0 to 100, to draw a sound without decoding it in the window.
 
 A text is only ever read aloud. The oldest macOS voices, such as Fred, obey commands inside a text, so they are left out. Eloquence voices do so after a backquote, so it is removed.

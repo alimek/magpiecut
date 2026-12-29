@@ -114,7 +114,7 @@ export async function desktop(
     resources,
     app.getPath("videos"),
     dirname(probe),
-    source.url,
+    source,
     store.checkFile,
   );
   const audio = AudioProvider.macOS({ helperPath: audioHelper });
@@ -445,6 +445,8 @@ export async function desktop(
         const { assets: items, lost } = yield* usable(usedIds(base.cut));
         return yield* film.preview({ ...base, assets: items }, lost);
       }),
+    getSoundLevels: (id, version) =>
+      versionOf(id, version).pipe(Effect.flatMap(film.soundLevels), Effect.provide(audio)),
     getExportInfo: (id, version) =>
       select(id, version, true).pipe(
         Effect.map(({ assets: items, cut, project }) => {

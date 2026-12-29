@@ -19,6 +19,7 @@ import {
   ScrollArea,
   SegmentedControl,
   SidebarRow,
+  ThumbnailImage,
 } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
 import { cutDurationFrames, formatFramesShort } from "../rules/edit-rules.ts";
@@ -162,11 +163,7 @@ export function NewFilmScreen({
                       onClick={() => onSelectProject(project.id)}
                       thumbnail={
                         coverId ? (
-                          <img
-                            src={thumbnailUrl(coverId)}
-                            alt=""
-                            className="size-full object-cover"
-                          />
+                          <ThumbnailImage src={thumbnailUrl(coverId)} />
                         ) : (
                           <div className="flex size-full items-center justify-center bg-control text-muted">
                             <FilmIcon size={14} />
@@ -298,7 +295,7 @@ export function NewFilmScreen({
                       key={asset.id}
                       className="h-thumb-sm-h w-thumb-sm-w overflow-hidden rounded-xs bg-control"
                     >
-                      <img src={thumbnailUrl(asset.id)} alt="" className="size-full object-cover" />
+                      <ThumbnailImage src={thumbnailUrl(asset.id)} />
                     </div>
                   ))}
                   {photosAssets.length === 0 ? (
@@ -329,11 +326,7 @@ export function NewFilmScreen({
               <div className="flex min-w-0 items-center gap-3">
                 <div className="h-thumb-sm-h w-thumb-sm-w shrink-0 overflow-hidden rounded-xs bg-control">
                   {diskAssets[0] ? (
-                    <img
-                      src={thumbnailUrl(diskAssets[0].id)}
-                      alt=""
-                      className="size-full object-cover"
-                    />
+                    <ThumbnailImage src={thumbnailUrl(diskAssets[0].id)} />
                   ) : (
                     <div className="flex size-full items-center justify-center text-muted">
                       <FilmIcon size={14} />

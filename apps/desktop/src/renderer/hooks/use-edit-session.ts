@@ -7,6 +7,12 @@ type VoiceListResult = Extract<
 >["value"];
 export type VoiceOption = VoiceListResult["voices"][number];
 
+/** How loud each sound of a version is, by its path in the cut. */
+export type SoundLevels = Extract<
+  Awaited<ReturnType<DesktopApi["getSoundLevels"]>>,
+  { _tag: "Ok" }
+>["value"];
+
 export interface UseEditSessionOptions {
   readonly api: DesktopApi;
   readonly activeProject: Project | null;
@@ -24,6 +30,7 @@ export function useEditSession({
 }: UseEditSessionOptions) {
   const [activeCutVersion, setActiveCutVersion] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [soundLevels, setSoundLevels] = useState<SoundLevels>({});
   const [voices, setVoices] = useState<ReadonlyArray<VoiceOption>>([]);
   const [onlyBasicVoices, setOnlyBasicVoices] = useState(false);
   const [selectedVoiceId, setSelectedVoiceId] = useState("");
@@ -51,12 +58,15 @@ export function useEditSession({
     return idx > 0 ? activeProject.cuts[idx - 1] : undefined;
   }, [activeProject, activeCut]);
 
+  // A version never changes, so other changes to the film, such as its brief, need no new preview.
+  const projectId = activeProject?.id;
+  const version = activeCut?.version;
   useEffect(() => {
-    if (!activeProject || !activeCut) {
+    if (projectId === undefined || version === undefined) {
       return;
     }
     let cancelled = false;
-    void api.getPreview(activeProject.id, activeCut.version).then((reply) => {
+    void api.getPreview(projectId, version).then((reply) => {
       if (cancelled) {
         return;
       }
@@ -70,7 +80,23 @@ export function useEditSession({
     return () => {
       cancelled = true;
     };
-  }, [api, activeProject, activeCut, previewRevision, onError]);
+  }, [api, projectId, version, previewRevision, onError]);
+
+  useEffect(() => {
+    if (projectId === undefined || version === undefined) {
+      return;
+    }
+    let cancelled = false;
+    void api.getSoundLevels(projectId, version).then((reply) => {
+      // Without them the timeline draws plain bars.
+      if (!cancelled) {
+        setSoundLevels(reply._tag === "Ok" ? reply.value : {});
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, projectId, version]);
 
   const activePreview =
     activeProject && activeCut && preview?.cut.id === activeCut.id ? preview : null;
@@ -119,6 +145,7 @@ export function useEditSession({
     activeCut,
     previousCut,
     activePreview,
+    soundLevels,
     voices,
     onlyBasicVoices,
     selectedVoiceId,
