@@ -1,3 +1,4 @@
+import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
@@ -44,6 +45,8 @@ export type ProcessRequest = {
   readonly command: string;
   readonly cwd: string;
   readonly stdin?: string;
+  readonly home?: string;
+  readonly onLine?: (line: string) => void;
   readonly timeoutMs: number;
   readonly tool: ToolId;
 };
@@ -62,6 +65,8 @@ export const runProcess = ({
   args,
   command,
   cwd,
+  home,
+  onLine,
   stdin = "",
   timeoutMs,
   tool,
@@ -72,9 +77,9 @@ export const runProcess = ({
       detached: true,
       // Do not accidentally use a shell API key instead of the subscription we checked.
       env: {
-        HOME: homedir(),
+        HOME: home ?? homedir(),
         TMPDIR: process.env["TMPDIR"],
-        CODEX_HOME: process.env["CODEX_HOME"],
+        CODEX_HOME: home ? join(home, ".codex") : process.env["CODEX_HOME"],
         PATH: [dirname(command), ...searchPath()].join(delimiter),
       },
       stdio: ["pipe", "pipe", "pipe"],
@@ -105,7 +110,18 @@ export const runProcess = ({
       }
     };
 
-    child.stdout.on("data", collect(stdout));
+    const decoder = new StringDecoder();
+    let pending = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      collect(stdout)(chunk);
+      if (onLine && size <= MAX_OUTPUT_BYTES) {
+        const lines = (pending + decoder.write(chunk)).split("\n");
+        pending = lines.pop() ?? "";
+        for (const line of lines) {
+          onLine(line);
+        }
+      }
+    });
     child.stderr.on("data", collect(stderr));
     // A tool that stops early closes its input. Its exit code and output say why.
     child.stdin.on("error", () => undefined);
@@ -114,6 +130,9 @@ export const runProcess = ({
       resume(Effect.fail(new ToolFailed({ message: error.message, tool })));
     });
     child.on("close", (exitCode) => {
+      if (pending) {
+        onLine?.(pending);
+      }
       closed = true;
       resume(
         Effect.succeed({
