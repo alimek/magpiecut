@@ -20,6 +20,8 @@ const placement = {
 export const VideoClip = Schema.Struct({
   ...placement,
   assetId: AssetId,
+  /** Required for Live Photo shots. Ordinary media only has one part. */
+  livePart: Schema.optionalKey(Schema.Literals(["photo", "video"])),
   label: Schema.String,
   /** Where in the source the clip begins. Always 0 for still photos. */
   sourceInMs: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
