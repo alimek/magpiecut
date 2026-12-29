@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, shell } from "electron";
+import { startUpdates } from "./updates";
 
 const fromDist = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -44,5 +45,8 @@ app.on("activate", () => {
   }
 });
 
-await app.whenReady();
-await openWindow();
+// Electron needs module evaluation to finish before it can emit ready.
+void app.whenReady().then(async () => {
+  await openWindow();
+  startUpdates();
+});
