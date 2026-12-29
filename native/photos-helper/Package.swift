@@ -13,7 +13,10 @@ let package = Package(
         .unsafeFlags([
           "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist",
           "-Xlinker", "\(Context.packageDirectory)/Info.plist",
-        ])
+        ]),
+        // Photos answers without a picture unless AppKit is loaded. A release build finds no direct
+        // use of it and leaves it out.
+        .unsafeFlags(["-Xlinker", "-needed_framework", "-Xlinker", "AppKit"]),
       ])
   ]
 )
