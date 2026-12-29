@@ -1,13 +1,24 @@
-import { createChange, createSpans, definePrimitive } from "@ui-sdk/core";
-import type { Span, SpansDraft } from "@ui-sdk/core";
+import {
+  announce,
+  bindDrag,
+  bindDragPreview,
+  createAutoScroll,
+  createChange,
+  createFocusRecovery,
+  createReorder,
+  createSpans,
+  definePrimitive,
+  dragThreshold,
+  spansMessage,
+} from "@ui-sdk/core";
+import type { DragPreview, ReorderDraft, Span, SpansDraft } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent, ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
   FilmIcon,
-  LockIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "../icons.tsx";
@@ -20,7 +31,7 @@ import {
   frameToPixel,
   pixelToFrame,
 } from "../rules/timeline.ts";
-import { IconButton } from "./button.tsx";
+import { Button, IconButton } from "./button.tsx";
 
 export type TimelineClipKind = "captions" | "video" | "graphics" | "voiceover" | "music";
 
@@ -49,7 +60,32 @@ export interface TimelineClip {
   readonly thumbnails?: ReadonlyArray<ReactNode>;
 }
 
+type SequenceEdit =
+  | { action: "move"; id: string; index: number }
+  | { action: "trim"; id: string; start: number; end: number }
+  | { action: "remove"; id: string };
+
+type PositionMessage = (label: string, position: number, total: number) => string;
+
+interface TimelineSequence {
+  readonly track: string;
+  /** Resolves to true only once the owner has saved the edit. */
+  readonly onEdit: (edit: SequenceEdit) => Promise<boolean>;
+  readonly messages: {
+    readonly instructions: string;
+    readonly grab: PositionMessage;
+    readonly position: PositionMessage;
+    readonly moved: PositionMessage;
+    readonly canceled: (label: string) => string;
+    readonly removed: (label: string) => string;
+    readonly trimmed: (label: string, duration: string) => string;
+  };
+}
+
 export interface TimelineProps {
+  /** A continuous track where moving inserts between clips and closes the old gap. */
+  readonly sequence?: TimelineSequence;
+  readonly fitLabel?: string;
   readonly tracks: ReadonlyArray<TimelineTrack>;
   readonly clips: ReadonlyArray<TimelineClip>;
   readonly onClipsChange?: (clips: Array<TimelineClip>) => void;
@@ -115,6 +151,8 @@ interface TimelinePrimitiveOptions {
   totalFrames: number;
   minClipFrames: number;
   trackOrder: ReadonlyArray<string>;
+  sequence?: TimelineSequence;
+  order: Array<string>;
   allowOverlap: boolean;
   fps: number;
 }
@@ -122,6 +160,8 @@ interface TimelinePrimitiveOptions {
 interface TimelinePrimitiveState {
   value: Array<InternalClip>;
   draft: SpansDraft<InternalClip> | null;
+  order: Array<string>;
+  moving: ReorderDraft | null;
 }
 
 const timelinePrimitive = definePrimitive({
@@ -133,6 +173,8 @@ const timelinePrimitive = definePrimitive({
     totalFrames: "number",
     minClipFrames: "number",
     trackOrder: "value",
+    order: "value",
+    sequence: "value",
     allowOverlap: "boolean",
     fps: "number",
   },
@@ -140,14 +182,60 @@ const timelinePrimitive = definePrimitive({
   state: (options: TimelinePrimitiveOptions): TimelinePrimitiveState => ({
     value: options.value ?? options.defaultValue ?? [],
     draft: null,
+    order: options.order,
+    moving: null,
   }),
-  sync: (options) => (options.value === undefined ? {} : { value: options.value }),
+  sync: (options) => ({ order: options.order, ...(options.value && { value: options.value }) }),
   api: (context) => {
     const change = createChange(context);
+    const clipFor = (id: string) => context.store.get().value.find((clip) => clip.id === id);
+    let saving = false;
+    const save = (edit: SequenceEdit, message: string) => {
+      const sequence = context.options().sequence;
+      if (!sequence || saving) {
+        return false;
+      }
+      saving = true;
+      void sequence
+        .onEdit(edit)
+        .then((saved) => {
+          if (saved) {
+            announce(message);
+          }
+        })
+        .finally(() => {
+          saving = false;
+        });
+      return true;
+    };
     const spans = createSpans<TimelinePrimitiveState, InternalClip>(context, {
       key: "value",
       draft: "draft",
-      set: (value, details) => change("value", value, details),
+      set: (value, details) => {
+        const { sequence, fps } = context.options();
+        const { id, action } = details;
+        const clip = clipFor(id);
+        if (!sequence || !clip || clip.track !== sequence.track) {
+          return change("value", value, details);
+        }
+        if (action === "delete") {
+          save({ action: "remove", id }, sequence.messages.removed(clip.label));
+        }
+        const next = value.find((item) => item.id === id);
+        if (action === "resize" && next) {
+          const { start, end } = next;
+          save(
+            { action: "trim", id, start, end },
+            sequence.messages.trimmed(clip.label, formatTimecode(end - start, fps, true)),
+          );
+        }
+        // Keep the controlled value through confirmation, cancellation or an invalid trim.
+        return false;
+      },
+      message: (message) => {
+        const sequence = context.options().sequence;
+        return sequence ? sequence.messages.canceled(message.span.label) : spansMessage(message);
+      },
       axis: "x",
       min: () => 0,
       max: () => context.options().totalFrames,
@@ -158,10 +246,152 @@ const timelinePrimitive = definePrimitive({
       disabled: (clip) => Boolean(clip.locked),
       label: (clip) => {
         const fps = context.options().fps;
-        return `${clip.label}, ${formatTimecode(clip.start, fps, true)} to ${formatTimecode(clip.end, fps, true)}`;
+        return `${clip.label}, ${formatTimecode(clip.start, fps, true)} – ${formatTimecode(clip.end, fps, true)}`;
       },
     });
-    return { spans };
+    const reorder = createReorder(context, {
+      slot: "clip",
+      key: "order",
+      draft: "moving",
+      orientation: () => "horizontal",
+      label: (id) => clipFor(id)?.label,
+      message: ({ type, label, position, total }) => {
+        const messages = context.options().sequence?.messages;
+        if (!messages || type === "drop") {
+          return "";
+        }
+        if (type === "cancel") {
+          return messages.canceled(label);
+        }
+        return messages[type === "grab" ? "grab" : "position"](label, position, total);
+      },
+      set: (order) => {
+        const id = context.store.get().moving?.key;
+        const sequence = context.options().sequence;
+        const clip = id && clipFor(id);
+        if (!sequence || !clip) {
+          return false;
+        }
+        const index = order.indexOf(clip.id);
+        return save(
+          { action: "move", id: clip.id, index },
+          sequence.messages.moved(clip.label, index + 1, order.length),
+        );
+      },
+    });
+    const recovery = createFocusRecovery<{ index: number }>({
+      fallback: ({ props }) => {
+        const order = context.store.get().order;
+        const id = order[props.index] ?? order.at(-1);
+        const neighbour = id ? context.element("clip", id) : null;
+        neighbour?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return neighbour;
+      },
+    });
+
+    // createReorder.pointerdown counts mounted elements. Here offscreen clips are
+    // virtualized, so hit-test the original frame boundaries, even as neighbours move.
+    let stopDrag: (() => void) | undefined;
+    context.onDestroy(() => stopDrag?.());
+    function pointerdown(event: PointerEvent, id: string, el: HTMLElement) {
+      const sequence = context.options().sequence;
+      const clip = clipFor(id);
+      if (
+        !sequence ||
+        clip?.track !== sequence.track ||
+        [...el.querySelectorAll("[data-span-edge]")].some((edge) =>
+          event.composedPath().includes(edge),
+        )
+      ) {
+        spans.spanPointerdown(event, id);
+        return;
+      }
+      if (
+        event.button !== 0 ||
+        !event.isPrimary ||
+        clip.locked ||
+        saving ||
+        context.store.get().moving
+      ) {
+        return;
+      }
+      stopDrag?.();
+      const midpoints = context.store
+        .get()
+        .value.flatMap((item) =>
+          item.track === clip.track && item.id !== id ? [(item.start + item.end) / 2] : [],
+        )
+        .sort((a, b) => a - b);
+      let preview: DragPreview | undefined;
+      let x = event.clientX;
+      let y = event.clientY;
+      const place = () => {
+        const frame = spans.valueAt(clip.track, x, y);
+        const index = midpoints.findIndex((middle) => frame <= middle);
+        reorder.moveTo(index < 0 ? midpoints.length : index);
+      };
+      const scroll = createAutoScroll({ onScroll: place });
+      const cleanup = bindDrag(el, event, {
+        threshold: dragThreshold,
+        cancelOnEscape: true,
+        onStart: () => {
+          if (!reorder.grab(id)) {
+            return false;
+          }
+          preview = bindDragPreview(el, { x, y });
+          preview.el.classList.add("opacity-60");
+        },
+        onMove: (point) => {
+          x = point.x;
+          y = point.y;
+          preview?.move(x, y);
+          scroll.update(x, y);
+          place();
+        },
+        onEnd: (_, canceled) => {
+          scroll.stop();
+          if (preview) {
+            preview.remove();
+            if (canceled) {
+              reorder.cancel();
+            } else {
+              reorder.drop();
+            }
+          }
+          stopDrag = undefined;
+        },
+      });
+      stopDrag = () => {
+        cleanup();
+        scroll.stop();
+        preview?.remove();
+      };
+    }
+    function keydown(event: KeyboardEvent, id: string) {
+      const clip = clipFor(id);
+      const sequence = context.options().sequence;
+      if (sequence && clip?.track === sequence.track && !clip.locked) {
+        if (saving) {
+          return;
+        }
+        if (reorder.keydown(event, id)) {
+          if (event.key !== "Tab") {
+            requestAnimationFrame(() => {
+              const el = context.element("clip", id);
+              if (el === document.activeElement) {
+                el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+              }
+            });
+          }
+          return;
+        }
+        if (!event.shiftKey && event.key.startsWith("Arrow")) {
+          return;
+        }
+      }
+      spans.keydown(event, id);
+    }
+    return { spans, reorder, recovery, pointerdown, keydown };
   },
   slots: (slot) => ({
     root: slot({
@@ -175,22 +405,30 @@ const timelinePrimitive = definePrimitive({
       }),
       bind: (el, { api, key }) => api.spans.bindTrack(el, key),
     }),
-    clip: slot<{ value: string }>({
-      props: { value: "string" },
-      attrs: (state, { api, key }) => {
-        const clip = api.spans.spans(state).find((item) => item.id === key);
-        return {
-          tabindex: "0",
-          role: "button",
-          ...api.spans.spanAttrs(state, key),
-          style: clip ? api.spans.spanStyle(clip) : undefined,
-        };
-      },
+    clip: slot<{ value: string; index: number }>({
+      props: { value: "string", index: "number" },
+      attrs: (state, { api, key }) => ({
+        tabindex: "0",
+        role: "button",
+        ...api.spans.spanAttrs(state, key),
+        "data-moving": api.reorder.moving(state, key) ? "" : undefined,
+      }),
       on: {
-        pointerdown: (event, { api, key }) => api.spans.spanPointerdown(event, key),
-        keydown: (event, { api, key }) => api.spans.keydown(event, key),
+        pointerdown: (event, { api, key, el }) => {
+          if (el) {
+            api.pointerdown(event, key, el);
+          }
+        },
+        keydown: (event, { api, key }) => api.keydown(event, key),
       },
-      bind: (el, { api, key }) => api.spans.bindSpan(el, key),
+      bind: (el, part) => {
+        const { api, key, props } = part;
+        const cleanups = [api.spans.bindSpan(el, key)];
+        if (props.index >= 0) {
+          cleanups.push(api.reorder.bind(el, part), api.recovery.bind(el, part));
+        }
+        return () => cleanups.forEach((cleanup) => cleanup());
+      },
     }),
   }),
 });
@@ -225,6 +463,8 @@ function sampleDenseWaveform(source: ReadonlyArray<number>, widthPx: number): Ar
 
 interface TimelineClipItemProps {
   readonly clip: InternalClip;
+  readonly index: number;
+  readonly instructions: string | undefined;
   readonly trackLabel: string;
   readonly trackKind: TimelineClipKind;
   readonly fps: number;
@@ -235,6 +475,8 @@ interface TimelineClipItemProps {
 
 const TimelineClipItem = memo(function TimelineClipItem({
   clip,
+  index,
+  instructions,
   trackLabel,
   trackKind,
   fps,
@@ -243,17 +485,21 @@ const TimelineClipItem = memo(function TimelineClipItem({
   onSelectClip,
 }: TimelineClipItemProps) {
   const kind = clip.kind ?? trackKind;
+  // spanStyle rounds percentages to two decimals, leaving gaps on long timelines.
   const clipWidthPx = frameToPixel(clip.end - clip.start, pixelsPerFrame);
   const denseWave = useMemo(
     () => (clip.waveform ? sampleDenseWaveform(clip.waveform, clipWidthPx) : []),
     [clip.waveform, clipWidthPx],
   );
-  const accessibleLabel = `${clip.label}, ${trackLabel}, ${formatTimecode(clip.start, fps, true)} to ${formatTimecode(clip.end, fps, true)}`;
+  const accessibleLabel = `${clip.label}, ${trackLabel}, ${formatTimecode(clip.start, fps, true)} – ${formatTimecode(clip.end, fps, true)}`;
   const showVisualLabel = kind !== "voiceover";
 
   return (
     <TimelineParts.Clip
       value={clip.id}
+      style={{ insetInlineStart: frameToPixel(clip.start, pixelsPerFrame), width: clipWidthPx }}
+      index={index}
+      aria-description={instructions}
       aria-label={accessibleLabel}
       title={clip.label}
       aria-pressed={isSelected}
@@ -265,16 +511,23 @@ const TimelineClipItem = memo(function TimelineClipItem({
       className={cx(
         "group/clip absolute inset-y-1 flex flex-col justify-between overflow-hidden rounded-sm border transition-colors duration-100 outline-none focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:shadow-sm data-resizing:z-10 data-resizing:cursor-grabbing data-resizing:shadow-sm motion-reduce:transition-none",
         CLIP_TONE_BY_KIND[kind],
-        clip.locked ? "cursor-not-allowed opacity-80" : "cursor-grab",
-        clip.warning
-          ? "border-warning ring-1 ring-warning"
-          : clip.highlighted
-            ? "border-change ring-1 ring-change-ring"
-            : isSelected
-              ? "border-primary ring-1 ring-primary"
+        clip.locked ? "cursor-default" : "cursor-grab",
+        "data-moving:cursor-grabbing data-moving:opacity-60",
+        isSelected
+          ? "z-10 border-primary ring-1 ring-primary"
+          : clip.warning
+            ? "border-warning ring-1 ring-warning"
+            : clip.highlighted
+              ? "border-change ring-1 ring-change-ring"
               : "border-border hover:border-border-strong",
       )}
     >
+      {isSelected && clip.highlighted ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-change"
+        />
+      ) : null}
       {!clip.locked ? (
         <span
           data-span-edge="start"
@@ -286,7 +539,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
       ) : null}
 
       {clip.thumbnails && clip.thumbnails.length > 0 ? (
-        <div className="flex min-h-0 flex-1 overflow-hidden" aria-hidden="true">
+        <div className="pointer-events-none flex min-h-0 flex-1 overflow-hidden" aria-hidden="true">
           {clip.thumbnails.map((thumb, idx) => (
             <div key={idx} className="min-w-0 flex-1">
               {thumb}
@@ -329,7 +582,6 @@ const TimelineClipItem = memo(function TimelineClipItem({
             kind === "video" && "bg-track-video-bar",
           )}
         >
-          {clip.locked ? <LockIcon size={10} className="mr-1 inline-block align-middle" /> : null}
           {clip.label}
         </span>
       ) : null}
@@ -357,12 +609,17 @@ interface DraftSummary {
 const SLICE_WIDTH = 600;
 
 /** The frames on screen and a slice around them. A long film only draws the clips in there. */
-function useFramesInView(pixelsPerFrame: number) {
+function useFramesInView() {
+  const [width, setWidth] = useState(0);
+  const [minWidth, setMinWidth] = useState(0);
+  const measure = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const [slices, setSlices] = useState({ first: 0, last: 2 });
   const scrollerRef = useCallback((scroller: HTMLDivElement | null) => {
     if (!scroller) {
       return;
     }
+    viewport.current = scroller;
     const update = () => {
       const { clientWidth, scrollLeft } = scroller;
       const first = Math.floor(scrollLeft / SLICE_WIDTH) - 1;
@@ -371,22 +628,33 @@ function useFramesInView(pixelsPerFrame: number) {
         shown.first === first && shown.last === last ? shown : { first, last },
       );
     };
-    const observer = new ResizeObserver(update);
+    const resize = () => {
+      setWidth(scroller.clientWidth);
+      setMinWidth(measure.current?.offsetWidth ?? 0);
+      update();
+    };
+    const observer = new ResizeObserver(resize);
     observer.observe(scroller);
+    resize();
     scroller.addEventListener("scroll", update, { passive: true });
     return () => {
+      viewport.current = null;
       observer.disconnect();
       scroller.removeEventListener("scroll", update);
     };
   }, []);
   return {
-    firstFrame: (slices.first * SLICE_WIDTH) / pixelsPerFrame,
-    lastFrame: (slices.last * SLICE_WIDTH) / pixelsPerFrame,
+    width,
+    minWidth,
+    measure,
+    viewport,
+    slices,
     scrollerRef,
   };
 }
 
 interface TimelineTracksLayerProps {
+  readonly sequence: TimelineSequence | undefined;
   readonly firstFrame: number;
   readonly lastFrame: number;
   readonly tracks: ReadonlyArray<TimelineTrack>;
@@ -421,6 +689,7 @@ function DraftObserver({
  * or playback never re-renders clips or their thumbnails.
  */
 const TimelineTracksLayer = memo(function TimelineTracksLayer({
+  sequence,
   firstFrame,
   lastFrame,
   tracks,
@@ -438,6 +707,14 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
 }: TimelineTracksLayerProps) {
   const trackOrder = useMemo(() => tracks.map((track) => track.id), [tracks]);
   const stableClips = useMemo(() => [...clips], [clips]);
+  const order = useMemo(
+    () =>
+      stableClips
+        .filter((clip) => clip.track === sequence?.track)
+        .sort((a, b) => a.start - b.start)
+        .map((clip) => clip.id),
+    [stableClips, sequence?.track],
+  );
   const handleValueChange = useCallback(
     (next: Array<InternalClip>) => {
       onClipsChange?.(
@@ -454,6 +731,8 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
   return (
     <TimelineParts.Root
       value={stableClips}
+      order={order}
+      {...(sequence ? { sequence } : null)}
       onValueChange={handleValueChange}
       totalFrames={totalFrames}
       minClipFrames={minClipFrames}
@@ -463,6 +742,9 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
     >
       {(state) => {
         const liveClips = state.draft ? state.draft.spans : state.value;
+        const moving = state.moving;
+        const positions = new Map((moving?.order ?? order).map((id, index) => [id, index]));
+        const movingId = moving?.keys[0];
         const activeDraftClip = state.draft
           ? liveClips.find((clip) => clip.id === state.draft?.id)
           : undefined;
@@ -478,12 +760,25 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
           <>
             <DraftObserver draft={draftSummary} onDraftChange={onDraftChange} />
             {tracks.map((track, idx) => {
-              const trackClips = clipsToDraw(
-                liveClips.filter((clip) => clip.track === track.id),
-                firstFrame,
-                lastFrame,
-                [selectedClipId, state.draft?.id],
-              );
+              const continuous = track.id === sequence?.track;
+              let lane = liveClips.filter((clip) => clip.track === track.id);
+              if (continuous && moving) {
+                let frame = 0;
+                lane = lane
+                  .sort((a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0))
+                  .map((clip) => {
+                    const start = frame;
+                    frame += clip.end - clip.start;
+                    return clip.start === start ? clip : { ...clip, start, end: frame };
+                  });
+              }
+              const insertion =
+                continuous && movingId ? lane.find((clip) => clip.id === movingId) : undefined;
+              const trackClips = clipsToDraw(lane, firstFrame, lastFrame, [
+                selectedClipId,
+                state.draft?.id,
+                movingId,
+              ]);
               return (
                 <div
                   key={track.id}
@@ -508,6 +803,8 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
                       <TimelineClipItem
                         key={clip.id}
                         clip={clip}
+                        index={positions.get(clip.id) ?? -1}
+                        instructions={continuous ? sequence.messages.instructions : undefined}
                         trackLabel={track.label}
                         trackKind={track.kind}
                         fps={fps}
@@ -516,6 +813,13 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
                         {...(onSelectClip !== undefined ? { onSelectClip } : null)}
                       />
                     ))}
+                    {insertion ? (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 z-30 w-1 bg-change"
+                        style={{ left: frameToPixel(insertion.start, pixelsPerFrame) }}
+                      />
+                    ) : null}
                   </TimelineParts.Track>
                 </div>
               );
@@ -528,6 +832,8 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
 });
 
 export function Timeline({
+  sequence,
+  fitLabel = "Fit",
   tracks,
   clips,
   onClipsChange,
@@ -539,7 +845,7 @@ export function Timeline({
   onSelectClip,
   minClipFrames = 5,
   pixelsPerFrame: controlledPpf,
-  defaultPixelsPerFrame = 0.65,
+  defaultPixelsPerFrame,
   onPixelsPerFrameChange,
   allowOverlap = false,
   loading = false,
@@ -553,23 +859,39 @@ export function Timeline({
 }: TimelineProps) {
   const [uncontrolledPpf, setUncontrolledPpf] = useState(defaultPixelsPerFrame);
   const [draftSummary, setDraftSummary] = useState<DraftSummary | null>(null);
-  const ppf = controlledPpf ?? uncontrolledPpf;
+  const { width, minWidth, measure, viewport, slices, scrollerRef } = useFramesInView();
+  // Keep a single time scale for every track. Very short clips can require scrolling even at Fit.
+  const minimum = useMemo(
+    () =>
+      clips.reduce(
+        (scale, clip) =>
+          clip.track === sequence?.track
+            ? Math.max(scale, minWidth / Math.max(1, clip.end - clip.start))
+            : scale,
+        0,
+      ),
+    [clips, minWidth, sequence?.track],
+  );
+  const fit = Math.max(minimum, (width || 1) / Math.max(1, totalFrames));
+  const ppf = Math.max(minimum, controlledPpf ?? uncontrolledPpf ?? fit);
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const scrubbingRef = useRef(false);
 
   // Exact film width in pixels so clips, ruler ticks, playhead and scrubbing share one scale.
-  const stageWidth = Math.max(1, Math.round(frameToPixel(totalFrames, ppf)));
-  const { firstFrame, lastFrame, scrollerRef } = useFramesInView(ppf);
+  const stageWidth = Math.max(1, frameToPixel(totalFrames, ppf));
+  const firstFrame = (slices.first * SLICE_WIDTH) / ppf;
+  const lastFrame = (slices.last * SLICE_WIDTH) / ppf;
+  const rulerFrames = Math.max(totalFrames, Math.ceil(width / ppf));
   const ticks = useMemo(
     () =>
-      computeRulerTicks(totalFrames, fps, ppf).filter(
+      computeRulerTicks(rulerFrames, fps, ppf).filter(
         ({ frame }) => frame >= firstFrame && frame <= lastFrame,
       ),
-    [totalFrames, fps, ppf, firstFrame, lastFrame],
+    [rulerFrames, fps, ppf, firstFrame, lastFrame],
   );
 
   const setZoom = (next: number) => {
-    const clamped = clampZoom(next);
+    const clamped = clampZoom(next, minimum || Math.min(0.2, fit), Math.max(12, fit * 4));
     if (controlledPpf === undefined) {
       setUncontrolledPpf(clamped);
     }
@@ -587,20 +909,20 @@ export function Timeline({
     onPlayheadChange?.(nextFrame);
   };
 
-  const handleRulerPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+  const handleRulerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     scrubbingRef.current = true;
     updatePlayheadFromClientX(event.clientX);
   };
 
-  const handleRulerPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+  const handleRulerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!scrubbingRef.current) {
       return;
     }
     updatePlayheadFromClientX(event.clientX);
   };
 
-  const handleRulerPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+  const handleRulerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!scrubbingRef.current) {
       return;
     }
@@ -695,7 +1017,19 @@ export function Timeline({
         </div>
 
         <div className="inline-flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setUncontrolledPpf(undefined);
+              onPixelsPerFrameChange?.(fit);
+              viewport.current?.scrollTo({ left: 0 });
+            }}
+          >
+            {fitLabel}
+          </Button>
           <IconButton
+            disabled={ppf <= minimum}
             icon={<ZoomOutIcon size={14} />}
             label={zoomOutLabel}
             size="sm"
@@ -736,8 +1070,12 @@ export function Timeline({
           ref={scrollerRef}
           className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden bg-lane"
         >
-          <div className="relative min-w-full bg-lane" style={{ width: `${stageWidth}px` }}>
-            <div className="relative h-ruler min-w-full border-b border-border-subtle bg-sidebar">
+          <div ref={measure} className="invisible absolute w-16" aria-hidden="true" />
+          <div
+            className="relative min-w-full overflow-clip bg-lane"
+            style={{ width: `${stageWidth}px` }}
+          >
+            <div className="relative h-ruler min-w-full overflow-hidden border-b border-border-subtle bg-sidebar">
               <div
                 ref={rulerRef}
                 role="slider"
@@ -747,7 +1085,7 @@ export function Timeline({
                 aria-valuemax={totalFrames}
                 aria-valuenow={playheadFrame}
                 aria-valuetext={formatTimecode(playheadFrame, fps, true)}
-                className="relative h-ruler cursor-ew-resize touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                className="relative h-ruler min-w-full cursor-ew-resize touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 style={{ width: `${stageWidth}px` }}
                 onPointerDown={handleRulerPointerDown}
                 onPointerMove={handleRulerPointerMove}
@@ -784,22 +1122,25 @@ export function Timeline({
               </div>
             </div>
 
-            <TimelineTracksLayer
-              firstFrame={firstFrame}
-              lastFrame={lastFrame}
-              tracks={tracks}
-              clips={clips}
-              {...(onClipsChange !== undefined ? { onClipsChange } : null)}
-              totalFrames={totalFrames}
-              fps={fps}
-              pixelsPerFrame={ppf}
-              stageWidth={stageWidth}
-              selectedClipId={selectedClipId}
-              {...(onSelectClip !== undefined ? { onSelectClip } : null)}
-              minClipFrames={minClipFrames}
-              allowOverlap={allowOverlap}
-              onDraftChange={setDraftSummary}
-            />
+            {width > 0 ? (
+              <TimelineTracksLayer
+                sequence={sequence}
+                firstFrame={firstFrame}
+                lastFrame={lastFrame}
+                tracks={tracks}
+                clips={clips}
+                {...(onClipsChange !== undefined ? { onClipsChange } : null)}
+                totalFrames={totalFrames}
+                fps={fps}
+                pixelsPerFrame={ppf}
+                stageWidth={stageWidth}
+                selectedClipId={selectedClipId}
+                {...(onSelectClip !== undefined ? { onSelectClip } : null)}
+                minClipFrames={minClipFrames}
+                allowOverlap={allowOverlap}
+                onDraftChange={setDraftSummary}
+              />
+            ) : null}
 
             <div
               className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0.5 bg-change will-change-transform"
