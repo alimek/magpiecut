@@ -34,6 +34,9 @@ catalog:
 
 overrides:
   vite@*: "catalog:"
+  # electron-builder still asks for versions with known vulnerabilities.
+  minimatch@>=7 <11.0.8: ^11.0.8
+  tar@<8: ^8.0.0
 
 allowBuilds:
   electron: true
