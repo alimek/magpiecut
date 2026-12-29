@@ -27,6 +27,9 @@ export const LibrarySource = S.Struct({
   name: S.String,
   count: S.Int,
   unavailable: S.Boolean,
+  albumId: S.optionalKey(AlbumId),
+  covers: S.Array(AssetId),
+  cloud: S.Int,
 });
 export type LibrarySource = typeof LibrarySource.Type;
 
@@ -74,24 +77,38 @@ export const PauseReason = S.Literals([
   "storage",
 ]);
 export type PauseReason = typeof PauseReason.Type;
+export const LibraryCounts = S.Struct({
+  done: S.Int,
+  waiting: S.Int,
+  failed: S.Int,
+  cloud: S.Int,
+  videos: S.Int,
+  fromPhotos: S.Int,
+  renew: S.Int,
+});
+export type LibraryCounts = typeof LibraryCounts.Type;
+
 export const DescribingState = S.Struct({
   options: S.NullOr(DescribingOptions),
   paused: S.NullOr(PauseReason),
   current: S.Array(AssetId),
+  scanning: S.Boolean,
   /** Fraction completed for active videos with at least one finished part. */
   progress: S.Record(AssetId, S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))),
-  waiting: S.Int,
-  cloud: S.Int,
-  failed: S.Int,
-  done: S.Int,
+  ...LibraryCounts.fields,
 });
 export type DescribingState = typeof DescribingState.Type;
 const status = S.Literals(["waiting", "cloud", "failed", "done"]);
 export const LibraryPage = S.Struct({
   ...page,
   afterId: S.optionalKey(AssetId),
+  media: S.optionalKey(S.Literals(["video", "photo"])),
   status: S.optionalKey(status),
 });
 export type LibraryPage = typeof LibraryPage.Type;
-export const LibraryEntry = S.Struct({ item: FootageItem, status });
+export const LibraryEntry = S.Struct({
+  item: FootageItem,
+  status,
+  summary: S.optionalKey(S.String),
+});
 export type LibraryEntry = typeof LibraryEntry.Type;

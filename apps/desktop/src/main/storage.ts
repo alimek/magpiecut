@@ -367,6 +367,16 @@ export function storage(root: string, db: LibraryDatabase) {
     register,
     registerFiles,
     registerDisk,
+    // A scan can see tens of thousands of items. Let lookup restore them from SQLite on demand.
+    // Refresh metadata already used by the window, including any Photos album covers.
+    forIndex: (asset: MediaAsset, stamp: string | null) => {
+      const id = stamp === null ? opaque(asset.id) : fileId(asset.id, stamp);
+      const item = { ...asset, id };
+      if (sources.has(id)) {
+        assets.set(id, item);
+      }
+      return item;
+    },
     knownFile: (path: string, stamp: string) => {
       const id = fileId(assetIdOf({ _tag: "Disk", path }), stamp);
       return assets.get(id) ?? db.stored(id)?.asset;

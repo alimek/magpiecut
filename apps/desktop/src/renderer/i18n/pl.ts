@@ -1,3 +1,4 @@
+import { libraryPl } from "./library.ts";
 import { pluralPl } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
@@ -15,6 +16,7 @@ export const pl: Messages = {
     settingsLabel: "Ustawienia",
     versionLabel: (version) => `Wersja ${version}`,
     nav: {
+      library: "Biblioteka",
       film: "Film",
       footage: "Materiały",
       edit: "Montaż",
@@ -382,6 +384,7 @@ export const pl: Messages = {
     unusableFilesToast: (count) =>
       `Pominięto ${count} ${pluralPl(count, "plik", "pliki", "plików")} w nieobsługiwanym formacie.`,
   },
+  library: libraryPl,
   pickPhotos: {
     title: "Co ze Zdjęć trafi do filmu?",
     searchPlaceholder: "Szukaj albumu lub daty",

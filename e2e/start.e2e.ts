@@ -25,10 +25,12 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
   await mkdir(pictures, { recursive: true });
 
   await madeUp.start("pl");
-  await shows(pl.newFilm.heading);
+  await shows(pl.library.title);
+  await expect(screen.getByText(pl.library.speech, { exact: false })).toBeVisible();
   await keepPicture("start-pl");
   await madeUp.start("en");
-  await shows(en.newFilm.heading);
+  await shows(en.library.title);
+  await expect(screen.getByText(en.library.speech, { exact: false })).toBeVisible();
   await keepPicture("start-en");
   await madeUp.makeFilm("Colours");
 
@@ -39,6 +41,38 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
     const openTab = (name: string) => screen.getByRole("tab", name).click();
     // The screens to keep pictures of. Each one opens from the one before it.
     const screens = [
+      {
+        name: "library",
+        open: async () => {
+          await openTab(t.app.nav.library);
+          if (language === "en") {
+            await screen.getByRole("button", t.library.addDisk).click();
+            await screen.getByRole("button", t.library.browse).click();
+          }
+          await says(t.library.everything);
+          await expect(screen.getByText("Made-up footage", { exact: false }).first()).toBeVisible();
+        },
+      },
+      {
+        name: "moments",
+        open: async () => {
+          await screen.getByRole("searchbox", t.library.search).fill("colours move");
+          await screen
+            .getByRole("button", /The colours move/u)
+            .first()
+            .click();
+          await shows(t.library.moments);
+          await screen
+            .getByRole("button", /The colours move/u)
+            .last()
+            .click();
+          await expect
+            .poll(() =>
+              screen.evaluate(() => (document.querySelector("video")?.currentTime ?? 0) >= 1),
+            )
+            .toBe(true);
+        },
+      },
       {
         name: "film",
         open: async () => {

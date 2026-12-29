@@ -14,7 +14,7 @@ The files of the logo and the app icon are in [docs/brand](../brand/README.md). 
 
 ## Screens
 
-The owner accepted this design on 2026-12-29. The library, the new film and the film screens are not in the app yet: [issue #102](https://github.com/alimek/magpiecut/issues/102) builds them.
+The owner accepted this design on 2026-12-29. The Library screens are in the app. The new film and film screens are still to come in [issue #102](https://github.com/alimek/magpiecut/issues/102).
 
 | Screen                                | Figma                                                                               | Picture                                                | Feature                                     |
 | ------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
@@ -99,12 +99,11 @@ The menu bar, context menus, open and save panels, confirming a transfer to an A
 
 ## Components
 
-The [component sheet](new-components.png) shows the accepted chat, timeline and library components. These two are not in the code yet. Move each row to the corresponding list below when it is built.
+The [component sheet](new-components.png) shows the accepted chat, timeline and library components. FilmWorkspace still needs to be built.
 
-| Component        | Figma                                                                               | Belongs to |
-| ---------------- | ----------------------------------------------------------------------------------- | ---------- |
-| LibrarySourceRow | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | the app    |
-| FilmWorkspace    | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app    |
+| Component     | Figma                                                                               | Belongs to |
+| ------------- | ----------------------------------------------------------------------------------- | ---------- |
+| FilmWorkspace | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app    |
 
 The code still has some components of the screens this design replaces, such as `EditWorkspace` or `ChoiceGroup`. They are gone from Figma and go from the code with issue #102.
 
@@ -126,6 +125,7 @@ From the design system:
 | MessageField           | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930) | [`message-field.tsx`](../../packages/ui/src/components/message-field.tsx)               |
 | TimelineEffect         | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965) | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | TimelineTransition     | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988) | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
+| LibrarySourceRow       | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017) | [`library-source-row.tsx`](../../packages/ui/src/components/library-source-row.tsx)     |
 | LibraryProgress        | [116:3060](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3060) | [`library-progress.tsx`](../../packages/ui/src/components/library-progress.tsx)         |
 | TimedMoment            | [116:3105](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3105) | [`timed-moment.tsx`](../../packages/ui/src/components/timed-moment.tsx)                 |
 | MomentStrip            | [116:3132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3132) | [`timed-moment.tsx`](../../packages/ui/src/components/timed-moment.tsx)                 |

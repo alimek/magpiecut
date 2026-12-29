@@ -1,3 +1,4 @@
+import type { libraryEn } from "./library.ts";
 import type {
   DescriptionQuality,
   DesktopError,
@@ -31,6 +32,7 @@ export interface Messages {
     readonly settingsLabel: string;
     readonly versionLabel: (version: string) => string;
     readonly nav: {
+      readonly library: string;
       readonly film: string;
       readonly footage: string;
       readonly edit: string;
@@ -280,6 +282,7 @@ export interface Messages {
     readonly openSystemSettings: string;
     readonly unusableFilesToast: (count: number) => string;
   };
+  readonly library: typeof libraryEn;
   readonly pickPhotos: {
     readonly title: string;
     readonly searchPlaceholder: string;

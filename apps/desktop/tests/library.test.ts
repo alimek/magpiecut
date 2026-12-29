@@ -88,6 +88,33 @@ describe("library choices", () => {
     }
   });
 
+  it("only approves cloud items shown in this offer and still chosen", () => {
+    const first = clip("first", true),
+      second = clip("second", true),
+      late = clip("late", true);
+    db.reconcile("all", [first, second].map(item));
+    const offer = db.offerDownloads("automatic");
+    expect(offer.count).toBe(2);
+    db.reconcile("all", [first, late].map(item));
+    db.reconcile("all", [first, second, late].map(item));
+    db.acceptDownloads(offer.token);
+    expect(db.list({ status: "waiting" }).map((entry) => entry.item.id)).toEqual([first.id]);
+    expect(db.state([]).cloud).toBe(2);
+  });
+
+  it("keeps the previous note searchable until a requested replacement succeeds", () => {
+    db.reconcile("all", [item(boat)]);
+    db.save(note());
+    db.describeAgain(boat.id);
+    expect(db.waiting(boat.id)).toBe(true);
+    expect(db.read([boat.id])[0]?.description).toEqual(note());
+    expect(db.countMatches({ text: "lodz" })).toEqual({ moments: 2, files: 1 });
+    db.save({ ...note(), summary: "One new note" });
+    expect(db.waiting(boat.id)).toBe(false);
+    expect(db.list({ media: "video" })[0]?.summary).toBe("One new note");
+    expect(db.list({ media: "photo" })).toEqual([]);
+  });
+
   it("keeps a paused queue, unfinished work, and consent only for the chosen cloud item", async () => {
     const first = clip("first", true),
       second = clip("second", true);

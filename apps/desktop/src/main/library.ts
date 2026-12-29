@@ -18,7 +18,7 @@ const scan = (store: Store, media: MediaLibrary["Service"]) =>
       const assets = yield* source._tag === "Photos"
         ? media.listLibrary
         : media.listAssets(source.albumId);
-      return assets.map((asset) => ({ asset: store.register(asset), stamp: null }));
+      return assets.map((asset) => ({ asset: store.forIndex(asset, null), stamp: null }));
     }
     const files = yield* media.listFiles(source.path, source._tag === "Folder");
     const items: Array<Item> = [];
@@ -37,7 +37,7 @@ const scan = (store: Store, media: MediaLibrary["Service"]) =>
       if (asset.source._tag === "Disk") {
         const stamp = changed.get(asset.source.path);
         if (stamp) {
-          items.push({ asset: store.registerDisk(asset, stamp), stamp });
+          items.push({ asset: store.forIndex(asset, stamp), stamp });
         }
       }
     }
@@ -276,6 +276,7 @@ export function libraryService(
     scanning = Effect.runFork(Effect.yieldNow.pipe(Effect.andThen(scanAll)));
     scanning.addObserver((exit) => {
       scanning = undefined;
+      notify();
       if (rescan) {
         refresh();
       } else if (Exit.isSuccess(exit)) {
@@ -326,7 +327,19 @@ export function libraryService(
     refresh,
     resume,
     pause: pause("paused").pipe(Effect.andThen(cancel)),
-    state: database(() => db.state(current, Object.fromEntries(progress))),
+    state: database(() => db.state(current, Object.fromEntries(progress), !!scanning)),
+    describeAgain: (id: AssetId) =>
+      database(() => {
+        db.describeAgain(id);
+        notify();
+        kick();
+      }),
+    acceptDownloads: (token: string) =>
+      database(() => {
+        db.acceptDownloads(token);
+        notify();
+        kick();
+      }),
     approve: (ids: ReadonlyArray<AssetId>) =>
       database(() => {
         db.approve(ids);

@@ -335,7 +335,14 @@ export function editing(
     onPart?: (id: AssetId, fraction: number) => void,
   ) {
     const { tool, model } = yield* select("describe", confirmed);
-    const existing = yield* store.descriptions(assets.map((asset) => asset.id));
+    const saved = yield* store.descriptions(assets.map((asset) => asset.id));
+    // An explicit refresh keeps the old note searchable until the replacement succeeds.
+    const existing = new Map(saved);
+    for (const id of existing.keys()) {
+      if (store.db.refreshing(id)) {
+        existing.delete(id);
+      }
+    }
     const total = assets.filter((asset) =>
       needsDescription(existing.get(asset.id), quality),
     ).length;

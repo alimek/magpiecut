@@ -128,6 +128,7 @@ export {
   type ChatChoice,
 } from "./components/chat-question.tsx";
 export { MessageField, type MessageFieldProps } from "./components/message-field.tsx";
+export { LibrarySourceRow } from "./components/library-source-row.tsx";
 export { LibraryProgress, type LibraryProgressProps } from "./components/library-progress.tsx";
 export {
   TimedMoment,

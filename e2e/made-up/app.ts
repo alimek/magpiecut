@@ -94,6 +94,7 @@ export const test = base.extend<{ madeUp: MadeUp }>({
       home,
       makeFilm: async (name) => {
         const button = (label: string) => screen.getByRole("button", label);
+        await screen.getByRole("tab", en.app.nav.film).click();
         await screen.getByRole("textbox", en.newFilm.titleLabel).fill(name);
         await screen.getByRole("textbox", en.newFilm.promptAriaLabel).fill("Colours that move.");
         await screen.getByRole("radio", en.newFilm.lengthOptions.s30).click();

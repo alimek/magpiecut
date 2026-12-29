@@ -31,7 +31,7 @@ import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs } from "../rules/edit-rules.ts";
 import { canConfirmPickerSelection } from "../rules/footage-rules.ts";
 
-export interface PickPhotosDialogProps {
+interface CommonProps {
   readonly api: DesktopApi;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -39,34 +39,45 @@ export interface PickPhotosDialogProps {
   readonly onPhotosAccessChange: (access: PhotosAccess) => void;
   readonly onOpenPhotosSettings: () => void;
   readonly onAddFromDisk: () => void;
+  readonly initialAlbumIds?: ReadonlyArray<AlbumId>;
+  readonly quality: DescriptionQuality;
+  readonly onError: (code: DesktopError) => void;
+  readonly t: Messages;
+}
+
+interface FilmSelection {
+  readonly onAddAlbums?: never;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly onDescriptionsLoaded: (items: ReadonlyArray<AssetDescription>) => void;
   readonly initialSelectedIds: ReadonlyArray<AssetId>;
-  readonly initialAlbumIds?: ReadonlyArray<AlbumId>;
-  readonly quality: DescriptionQuality;
   readonly onQualityChange: (quality: DescriptionQuality) => void;
   readonly onConfirm: (
     selectedIds: ReadonlyArray<AssetId>,
     chosenAlbumIds: ReadonlyArray<AlbumId>,
     albumTitlesByAsset: ReadonlyMap<AssetId, string>,
   ) => void;
-  readonly onError: (code: DesktopError) => void;
-  readonly t: Messages;
 }
+
+type AlbumSelection = { readonly [K in keyof Omit<FilmSelection, "onAddAlbums">]?: never } & {
+  readonly onAddAlbums: (albums: ReadonlyArray<Album>) => void;
+};
+export type PickPhotosDialogProps = CommonProps & (FilmSelection | AlbumSelection);
+const noDescriptions: ReadonlyMap<AssetId, AssetDescription> = new Map();
 
 type PickerFilter = "all" | "video" | "livePhoto" | "photo" | "undescribed";
 
 export function PickPhotosDialog({
   api,
+  onAddAlbums,
   open,
   onOpenChange,
   photosAccess,
   onPhotosAccessChange,
   onOpenPhotosSettings,
   onAddFromDisk,
-  descriptions,
+  descriptions = noDescriptions,
   onDescriptionsLoaded,
-  initialSelectedIds,
+  initialSelectedIds = [],
   initialAlbumIds = [],
   quality,
   onQualityChange,
@@ -74,6 +85,9 @@ export function PickPhotosDialog({
   onError,
   t,
 }: PickPhotosDialogProps) {
+  const wholeAlbums = !!onAddAlbums;
+  const title = wholeAlbums ? t.library.pick : t.pickPhotos.title;
+  const group = wholeAlbums ? t.library.albums : t.pickPhotos.inThisFilm;
   const [albums, setAlbums] = useState<ReadonlyArray<Album>>([]);
   const [albumsLoaded, setAlbumsLoaded] = useState(false);
   const [assetsByAlbum, setAssetsByAlbum] = useState<Map<AlbumId, ReadonlyArray<FootageItem>>>(
@@ -115,10 +129,10 @@ export function PickPhotosDialog({
           }
           setAssetsByAlbum((prev) => new Map(prev).set(albumId, reply.value));
           const ids = reply.value.map((item) => item.id);
-          if (ids.length > 0) {
+          if (!wholeAlbums && ids.length > 0) {
             const descReply = await api.getDescriptions(ids);
             if (descReply._tag === "Ok") {
-              onDescriptionsLoaded(descReply.value);
+              onDescriptionsLoaded?.(descReply.value);
             }
           }
           return reply.value;
@@ -134,7 +148,7 @@ export function PickPhotosDialog({
       loadsRef.current.set(albumId, loading);
       return loading;
     },
-    [api, onDescriptionsLoaded, onError],
+    [api, onDescriptionsLoaded, onError, wholeAlbums],
   );
 
   // Only list albums when the picker opens with access (never on app startup)
@@ -150,6 +164,12 @@ export function PickPhotosDialog({
       setAlbumsLoaded(true);
       if (reply._tag !== "Ok") {
         onError(reply.error);
+        return;
+      }
+      if (wholeAlbums) {
+        // Don't load the first smart album (potentially the entire Photos library) on open.
+        setAlbums(reply.value.filter((album) => !initialAlbumsRef.current.includes(album.id)));
+        setChosenAlbumIds([]);
         return;
       }
       setAlbums(reply.value);
@@ -171,7 +191,7 @@ export function PickPhotosDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, hasAccess, api, loadAlbumAssets, onError]);
+  }, [open, hasAccess, api, loadAlbumAssets, onError, wholeAlbums]);
 
   const handleRequestAccess = async () => {
     const reply = await api.requestPhotosAccess();
@@ -191,6 +211,9 @@ export function PickPhotosDialog({
   }, [albums, search]);
 
   const inFilmAlbumIdSet = useMemo(() => {
+    if (wholeAlbums) {
+      return new Set(chosenAlbumIds);
+    }
     const ids = new Set<AlbumId>();
     for (const album of albums) {
       const items = assetsByAlbum.get(album.id);
@@ -203,7 +226,7 @@ export function PickPhotosDialog({
       }
     }
     return ids;
-  }, [albums, assetsByAlbum, selectedSet, chosenAlbumIds]);
+  }, [albums, assetsByAlbum, selectedSet, chosenAlbumIds, wholeAlbums]);
 
   const inFilmAlbums = useMemo(
     () => filteredAlbums.filter((album) => inFilmAlbumIdSet.has(album.id)),
@@ -324,6 +347,10 @@ export function PickPhotosDialog({
       setChosenAlbumIds((prev) => prev.filter((id) => id !== albumId));
       setBrowsedAlbumId(albumId);
     }
+    if (wholeAlbums) {
+      openAlbum(albumId);
+      return;
+    }
     const items = await loadAlbumAssets(albumId);
     setSelectedSet((prev) => {
       const next = new Set(prev);
@@ -369,7 +396,7 @@ export function PickPhotosDialog({
       <Dialog
         open={open}
         onOpenChange={onOpenChange}
-        title={t.pickPhotos.title}
+        title={title}
         closeLabel={t.common.close}
         size="md"
         layout="padded"
@@ -403,7 +430,11 @@ export function PickPhotosDialog({
           tone={isDenied ? "warning" : "neutral"}
           title={isDenied ? t.pickPhotos.accessDeniedTitle : t.pickPhotos.accessNeededTitle}
           description={
-            isDenied ? t.pickPhotos.accessDeniedDescription : t.pickPhotos.accessNeededDescription
+            isDenied
+              ? t.pickPhotos.accessDeniedDescription
+              : wholeAlbums
+                ? t.library.access
+                : t.pickPhotos.accessNeededDescription
           }
         />
       </Dialog>
@@ -417,7 +448,7 @@ export function PickPhotosDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t.pickPhotos.title}
+      title={title}
       closeLabel={t.common.close}
       size="xl"
       layout="edgeToEdge"
@@ -435,79 +466,95 @@ export function PickPhotosDialog({
         />
       }
       footer={
-        <>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-ink">
-                {removesAll
-                  ? t.pickPhotos.nothingSelected
-                  : t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
-              </span>
-              {selectedIdsArray.length > 0 ? (
-                <Button size="sm" variant="ghost" onClick={handleClearSelection}>
-                  {t.pickPhotos.clearSelection}
-                </Button>
-              ) : null}
-            </div>
-            <span className="text-xs text-muted">
-              {removesAll
-                ? t.pickPhotos.filesLeaveFilm(initialSelectedIds.length)
-                : t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {removesAll ? null : (
-              <div className="flex flex-col items-end gap-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-secondary">{t.pickPhotos.qualityLabel}</span>
-                  <SegmentedControl
-                    ariaLabel={t.pickPhotos.qualityLabel}
-                    value={quality}
-                    onValueChange={(value) => {
-                      if (value === "quick" || value === "automatic" || value === "high") {
-                        onQualityChange(value);
-                      }
-                    }}
-                    options={[
-                      { value: "quick", label: t.pickPhotos.qualityQuick },
-                      { value: "automatic", label: t.pickPhotos.qualityAuto },
-                      { value: "high", label: t.pickPhotos.qualityHigh },
-                    ]}
-                  />
-                </div>
-                <span className="text-xs text-muted">{t.pickPhotos.qualityHint}</span>
-              </div>
-            )}
-
+        onAddAlbums ? (
+          <div className="flex w-full items-center gap-3">
+            <span className="flex-1 text-sm text-secondary">{t.library.pickHint}</span>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t.common.cancel}
             </Button>
             <Button
               variant="primary"
-              disabled={!canConfirm}
-              onClick={() => {
-                const albumTitlesByAsset = new Map<AssetId, string>();
-                for (const album of albums) {
-                  const items = assetsByAlbum.get(album.id);
-                  if (!items) {
-                    continue;
-                  }
-                  for (const item of items) {
-                    if (selectedSet.has(item.id) && !albumTitlesByAsset.has(item.id)) {
-                      albumTitlesByAsset.set(item.id, album.title);
-                    }
-                  }
-                }
-                onConfirm(selectedIdsArray, [...inFilmAlbumIdSet], albumTitlesByAsset);
-              }}
+              disabled={!chosenAlbumIds.length}
+              onClick={() => onAddAlbums(albums.filter((a) => inFilmAlbumIdSet.has(a.id)))}
             >
-              {removesAll
-                ? t.pickPhotos.removeFromFilm
-                : t.pickPhotos.useSelected(selectedIdsArray.length)}
+              {t.library.addAlbums(chosenAlbumIds.length)}
             </Button>
           </div>
-        </>
+        ) : (
+          <>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-ink">
+                  {removesAll
+                    ? t.pickPhotos.nothingSelected
+                    : t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
+                </span>
+                {selectedIdsArray.length > 0 ? (
+                  <Button size="sm" variant="ghost" onClick={handleClearSelection}>
+                    {t.pickPhotos.clearSelection}
+                  </Button>
+                ) : null}
+              </div>
+              <span className="text-xs text-muted">
+                {removesAll
+                  ? t.pickPhotos.filesLeaveFilm(initialSelectedIds.length)
+                  : t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              {removesAll ? null : (
+                <div className="flex flex-col items-end gap-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-secondary">{t.pickPhotos.qualityLabel}</span>
+                    <SegmentedControl
+                      ariaLabel={t.pickPhotos.qualityLabel}
+                      value={quality}
+                      onValueChange={(value) => {
+                        if (value === "quick" || value === "automatic" || value === "high") {
+                          onQualityChange?.(value);
+                        }
+                      }}
+                      options={[
+                        { value: "quick", label: t.pickPhotos.qualityQuick },
+                        { value: "automatic", label: t.pickPhotos.qualityAuto },
+                        { value: "high", label: t.pickPhotos.qualityHigh },
+                      ]}
+                    />
+                  </div>
+                  <span className="text-xs text-muted">{t.pickPhotos.qualityHint}</span>
+                </div>
+              )}
+
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                {t.common.cancel}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!canConfirm}
+                onClick={() => {
+                  const albumTitlesByAsset = new Map<AssetId, string>();
+                  for (const album of albums) {
+                    const items = assetsByAlbum.get(album.id);
+                    if (!items) {
+                      continue;
+                    }
+                    for (const item of items) {
+                      if (selectedSet.has(item.id) && !albumTitlesByAsset.has(item.id)) {
+                        albumTitlesByAsset.set(item.id, album.title);
+                      }
+                    }
+                  }
+                  onConfirm?.(selectedIdsArray, [...inFilmAlbumIdSet], albumTitlesByAsset);
+                }}
+              >
+                {removesAll
+                  ? t.pickPhotos.removeFromFilm
+                  : t.pickPhotos.useSelected(selectedIdsArray.length)}
+              </Button>
+            </div>
+          </>
+        )
       }
     >
       {loadingAlbums ? (
@@ -519,31 +566,27 @@ export function PickPhotosDialog({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Left album sidebar on bg-sidebar, edge-to-edge */}
           <aside className="flex w-76 shrink-0 flex-col border-r border-border-subtle bg-sidebar p-3">
-            <ScrollArea ariaLabel={t.pickPhotos.inThisFilm} className="min-h-0 flex-1">
+            <ScrollArea ariaLabel={group} className="min-h-0 flex-1">
               <div className="flex flex-col gap-4">
                 {inFilmAlbums.length > 0 ? (
                   <div className="flex flex-col gap-1">
-                    <div className="px-2 text-xs font-medium text-muted">
-                      {t.pickPhotos.inThisFilm}
-                    </div>
-                    <LazyGrid
-                      items={inFilmAlbums}
-                      ariaLabel={t.pickPhotos.inThisFilm}
-                      className="grid-cols-1 gap-1"
-                    >
+                    <div className="px-2 text-xs font-medium text-muted">{group}</div>
+                    <LazyGrid items={inFilmAlbums} ariaLabel={group} className="grid-cols-1 gap-1">
                       {(album) => {
                         const loaded = assetsByAlbum.get(album.id);
                         const selectedInAlbum = loaded
                           ? loaded.filter((item) => selectedSet.has(item.id)).length
                           : 0;
-                        const checked = loaded
-                          ? computeCheckedState(selectedInAlbum, loaded.length)
-                          : true;
+                        const checked = wholeAlbums
+                          ? true
+                          : loaded
+                            ? computeCheckedState(selectedInAlbum, loaded.length)
+                            : true;
                         return (
                           <SidebarRow
                             title={album.title}
                             meta={
-                              loaded
+                              loaded && !wholeAlbums
                                 ? t.pickPhotos.albumCount(selectedInAlbum, loaded.length)
                                 : String(album.assetCount)
                             }
@@ -615,7 +658,7 @@ export function PickPhotosDialog({
 
             <FilterChips
               size="sm"
-              ariaLabel={t.pickPhotos.title}
+              ariaLabel={title}
               value={[filter]}
               onValueChange={(next) => {
                 const value = next[0];
@@ -640,15 +683,19 @@ export function PickPhotosDialog({
                   count: counts.livePhotos,
                 },
                 { value: "photo", label: t.pickPhotos.filters.photos, count: counts.photos },
-                {
-                  value: "undescribed",
-                  label: t.pickPhotos.filters.undescribed,
-                  count: counts.undescribed,
-                },
+                ...(wholeAlbums
+                  ? []
+                  : [
+                      {
+                        value: "undescribed",
+                        label: t.pickPhotos.filters.undescribed,
+                        count: counts.undescribed,
+                      },
+                    ]),
               ]}
             />
 
-            <ScrollArea ariaLabel={t.pickPhotos.title} className="min-h-0 flex-1 pr-2">
+            <ScrollArea ariaLabel={title} className="min-h-0 flex-1 pr-2">
               {visibleAlbums.length === 0 ? (
                 <p className="m-0 py-8 text-center text-sm text-muted">
                   {t.pickPhotos.openAlbumHint}
@@ -659,9 +706,11 @@ export function PickPhotosDialog({
                     const isLoading = loadingAlbumIds.has(album.id);
                     const allItems = assetsByAlbum.get(album.id) ?? [];
                     const items = allItems.filter(matchesFilter);
-                    const selectedInAlbum = allItems.filter((item) =>
-                      selectedSet.has(item.id),
-                    ).length;
+                    const selectedInAlbum = wholeAlbums
+                      ? inFilmAlbumIdSet.has(album.id)
+                        ? allItems.length
+                        : 0
+                      : allItems.filter((item) => selectedSet.has(item.id)).length;
                     const allSelected = selectedInAlbum === allItems.length && allItems.length > 0;
 
                     return (
@@ -714,7 +763,9 @@ export function PickPhotosDialog({
                             className="grid-cols-3 gap-2.5 md:grid-cols-4 xl:grid-cols-6"
                           >
                             {(item) => {
-                              const isSelected = selectedSet.has(item.id);
+                              const isSelected = wholeAlbums
+                                ? allSelected
+                                : selectedSet.has(item.id);
                               const isDescribed = !needsDescription(
                                 descriptions.get(item.id),
                                 quality,
@@ -730,19 +781,27 @@ export function PickPhotosDialog({
                                 <button
                                   type="button"
                                   aria-pressed={isSelected}
-                                  aria-label={item.filename}
-                                  onClick={() => toggleAsset(album.id, item.id)}
+                                  aria-label={
+                                    wholeAlbums
+                                      ? album.title + " · " + item.filename
+                                      : item.filename
+                                  }
+                                  onClick={() =>
+                                    wholeAlbums
+                                      ? void toggleAlbum(album.id, !allSelected)
+                                      : toggleAsset(album.id, item.id)
+                                  }
                                   className="block w-full rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                                 >
                                   <MediaThumbnail
                                     media={<ThumbnailImage src={thumbnailUrl(item.id)} />}
-                                    selectable
+                                    selectable={!wholeAlbums}
                                     selected={isSelected}
                                     dimmed={!isSelected}
                                     cloud={item.availability === "cloudOnly"}
                                     cloudLabel={t.common.cloudOnly}
                                     duration={durationLabel}
-                                    {...(isDescribed
+                                    {...(!wholeAlbums && isDescribed
                                       ? {
                                           badge: t.pickPhotos.describedBadge,
                                           badgeTone: "positive",

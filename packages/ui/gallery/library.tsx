@@ -1,5 +1,12 @@
+import { SceneArt } from "./artwork.tsx";
 import { useState } from "react";
-import { LibraryProgress, MomentStrip, TimedMoment } from "../src/index.ts";
+import {
+  Button,
+  LibrarySourceRow,
+  LibraryProgress,
+  MomentStrip,
+  TimedMoment,
+} from "../src/index.ts";
 
 const moments = [
   { time: "0:00–0:03", label: "The camera settles, a little shaky", tone: "muted", duration: 3 },
@@ -24,6 +31,20 @@ export function LibraryGallery({ notify }: { readonly notify: (text: string) => 
       <h2 className="border-b border-border-subtle pb-2 text-lg font-semibold">
         Library progress and moments
       </h2>
+      <div className="rounded-lg border border-border bg-card">
+        <LibrarySourceRow
+          pictures={[1, 2, 3].map((seed) => (
+            <SceneArt key={seed} seed={seed} />
+          ))}
+          title="Trip to the coast"
+          detail="312 files, 41 only in iCloud"
+          action={
+            <Button size="sm" onClick={() => notify("Remove album")}>
+              Remove
+            </Button>
+          }
+        />
+      </div>
       <LibraryProgress
         label={paused ? "Paused at 214 of 524 files" : "Describing 214 of 524 files"}
         value={214}

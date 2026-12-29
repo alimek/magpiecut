@@ -35,7 +35,14 @@ The original is only read. Temporary audio stays on the Mac. The microphone is n
 
 Films now share one local SQLite database. On the first run the app imports existing description files in batches, leaving the old files as a recovery copy. If the import stops, the next run picks up missing notes without overwriting newer ones. Project files stay in place. If SQLite reports corruption, the app sets the damaged database aside and starts a fresh one. Only the original JSON notes can be recovered automatically.
 
-The following controls are built into `DesktopApi` for the [library screens](../design/README.md) in [#102](https://github.com/alimek/magpiecut/issues/102).
+In **Library**, choose **Quick** or **Every second**. Every second uses Automatic sampling. The button counts only files that need a description at that quality. The line beside it names the destination and explains what stays on the Mac.
+
+- **Pause** keeps completed descriptions. **Continue** resumes work. A pause explains what to fix. Use Settings to choose a different model. **Try again** retries failed files.
+- When files need a download, confirm the displayed count or continue with local files only. The approval covers only the items in that offer, even if a source changes while the dialog is open.
+- Search for a word or the beginning of a word. Results include times, speech and sounds. Selecting a result opens the matching moment. Click a timed row to play a local video from that point. The strip shows the relative lengths and ratings of scenes. **Describe again** keeps the old note searchable until the replacement succeeds.
+- **Use in a film** adds the file to the current film selection. It does not insert a shot into the cut.
+
+### Queue and search rules
 
 - The queue starts paused. After confirmation it uses the chosen tool, quality and language, including for new items in [chosen sources](footage.md#shared-library). It runs alongside editing, preview and export. Restarting keeps the user's pause or resumes unfinished work.
 - Progress separates completed, waiting, failed and iCloud items. Each cloud-only Photos item needs approval for its own download. Two requests can run together. Each takes up to four photos or one video. High quality and a user’s own model take one item per request. The queue uses the model selected for describing. The library reports the fraction completed after each part of a long video. Each item in progress counts as waiting until its note is saved. Pausing keeps the finished notes.

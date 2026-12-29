@@ -1,3 +1,4 @@
+import { libraryEn } from "./library.ts";
 import { pluralEn } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
@@ -15,6 +16,7 @@ export const en: Messages = {
     settingsLabel: "Settings",
     versionLabel: (version) => `Version ${version}`,
     nav: {
+      library: "Library",
       film: "Film",
       footage: "Footage",
       edit: "Edit",
@@ -377,6 +379,7 @@ export const en: Messages = {
     unusableFilesToast: (count) =>
       `${count} ${pluralEn(count, "file was", "files were")} skipped because the format is unsupported.`,
   },
+  library: libraryEn,
   pickPhotos: {
     title: "What from Photos goes into the film?",
     searchPlaceholder: "Search album or date",
