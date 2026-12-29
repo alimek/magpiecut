@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/alimek/magpiecut/compare/v0.2.2...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* check for and install updates from Settings ([#124](https://github.com/alimek/magpiecut/issues/124)) ([6f7b6b9](https://github.com/alimek/magpiecut/commit/6f7b6b93d8e3da7a4079f50b3fd84006e1f05db7))
+
+
+### Bug Fixes
+
+* describe a library about ten times faster ([#126](https://github.com/alimek/magpiecut/issues/126)) ([809481b](https://github.com/alimek/magpiecut/commit/809481b47ab824ef725236d69feca9bd86393d42))
+
 ## [0.2.2](https://github.com/alimek/magpiecut/compare/v0.2.1...v0.2.2) (2026-12-29)
 
 
