@@ -29,6 +29,7 @@ export const pl: Messages = {
     notifications: "Powiadomienia",
     working: "Praca w toku…",
     loading: "Ładowanie…",
+    busyReason: (stageLabel) => `Poczekaj na zakończenie „${stageLabel}” lub anuluj.`,
     cancelled: "Przerwano zadanie.",
     off: "Wył.",
     local: "Na tym Macu",
@@ -75,6 +76,7 @@ export const pl: Messages = {
     },
     macosVoice: "Głosy macOS",
     musicFile: "Plik audio",
+    checking: "Sprawdzanie…",
     noneInstalledTitle: "Brak zainstalowanego narzędzia AI",
     noneInstalledDescription:
       "Zainstaluj Claude Code, Codex albo Antigravity, aby MagpieCut mógł opisywać materiały i układać montaż.",
@@ -116,11 +118,13 @@ export const pl: Messages = {
       `Nie udało się odczytać ${count} ${pluralPl(count, "pliku projektu", "plików projektu", "plików projektu")}`,
     damagedProjectsDescription:
       "Uszkodzone pliki zostały nietknięte na dysku. Przywróć je z kopii zapasowej, jeśli są potrzebne.",
+    saveFailedTitle: "Nie udało się zapisać zmian",
+    saveFailedDescription:
+      "Tytuł i opis są nadal tutaj. Spróbuj zapisać ponownie, zanim przejdziesz do innego filmu.",
     heading: "Jaki film robimy?",
     titlePlaceholder: "Tytuł filmu",
     titleLabel: "Tytuł filmu",
-    promptPlaceholder:
-      "Opisz historię, nastrój i tempo. Na przykład: zacznij spokojnie od drogi i krajobrazów, potem wędrówka, a na koniec ognisko.",
+    promptPlaceholder: "Opisz historię, nastrój i tempo, jakie ma mieć ten film.",
     promptHint: "Możesz też wkleić gotowy tekst lektora.",
     promptAriaLabel: "Opis filmu",
     photosRowTitle: (count) =>
@@ -235,7 +239,7 @@ export const pl: Messages = {
     },
     meta: {
       recorded: "Nagrano",
-      fileId: "ID pliku",
+      fileId: "Nazwa pliku",
       source: "Źródło",
       original: "Oryginał",
       inCloud: "W iCloud",
@@ -283,7 +287,17 @@ export const pl: Messages = {
     promptAriaLabel: "Poproś o zmianę w montażu",
     sendLabel: "Wyślij poprawkę",
     thinkingLabel: "Poprawianie montażu…",
-    suggestions: ["Więcej ogniska", "Szybsze cięcia"],
+    thinkingWithElapsed: (elapsed) => `Poprawianie montażu… ${elapsed}`,
+    suggestions: {
+      shortenScene: (name) => `Skróć scenę „${name}”`,
+      shorterOverall: "Skróć cały film",
+      fasterPace: "Szybsze cięcia",
+      slowerPace: "Spokojniejsze tempo",
+    },
+    recordScriptInviteTitle: "Tekst lektora jest gotowy do nagrania",
+    recordScriptInviteDescription: "Wybierz głos i nagraj kwestie, aby usłyszeć je na osi czasu.",
+    recordScriptInviteAction: "Otwórz Dźwięk",
+    recordScriptLaneInvite: "Tekst lektora gotowy — kliknij, aby wybrać głos i nagrać",
     tracks: {
       captions: "Napisy",
       video: "Obraz",
@@ -302,6 +316,11 @@ export const pl: Messages = {
       onlyBasicNotice:
         "Zainstalowane są tylko podstawowe głosy. Pobierz lepsze w Ustawienia systemowe → Dostępność → Czytana zawartość.",
       voicePickerLabel: "Głos",
+      voiceQuality: {
+        premium: "Premium",
+        enhanced: "Rozszerzony",
+        standard: "Podstawowy",
+      },
       linesHeading: "Kwestie",
       rerecordVoice: "Nagraj lektora",
       recordingVoice: "Nagrywanie…",
@@ -315,6 +334,8 @@ export const pl: Messages = {
   },
   exportDialog: {
     title: (filmName, version) => `Eksport: ${filmName}, wersja ${version}`,
+    checkingFiles: "Sprawdzanie plików dla tej wersji…",
+    lookupFailedTitle: "Nie udało się sprawdzić plików do eksportu",
     cloudNotice: (count) =>
       `Najpierw pobierzemy z iCloud ${count} ${pluralPl(count, "oryginał", "oryginały", "oryginałów")}.`,
     localNotice: (count) =>
@@ -324,8 +345,24 @@ export const pl: Messages = {
       "Co najmniej jedno zdanie wychodzi poza koniec filmu. Wróć do montażu, aby je skrócić lub wydłużyć ostatnie ujęcie.",
     backToFix: "Wróć do montażu",
     mp4Title: "Gotowy film MP4",
-    mp4Description: (resolution, codec) =>
-      `${resolution}, ${codec}, z muzyką, lektorem i napisami. Renderuje się na tym Macu.`,
+    mp4Description: (resolution, codec, contents) => {
+      const extras: Array<string> = [];
+      if (contents.hasVoice) {
+        extras.push("lektorem");
+      }
+      if (contents.hasMusic) {
+        extras.push("muzyką");
+      }
+      if (contents.hasTitles) {
+        extras.push("napisami");
+      }
+      if (extras.length === 0) {
+        return `${resolution}, ${codec}. Renderuje się na tym Macu.`;
+      }
+      const joined =
+        extras.length === 1 ? extras[0] : `${extras.slice(0, -1).join(", ")} i ${extras.at(-1)}`;
+      return `${resolution}, ${codec}, z ${joined}. Renderuje się na tym Macu.`;
+    },
     davinciTitle: "Projekt do DaVinci Resolve",
     davinciDescription: "Oś czasu do dalszego montażu. Wystarczy darmowa wersja.",
     finalcutTitle: "Projekt do Final Cut Pro",
@@ -333,11 +370,24 @@ export const pl: Messages = {
     resolutionLabel: "Rozdzielczość",
     codecLabel: "Kodek",
     includedHeading: "Znajdziesz w DaVinci",
-    includedItems: [
-      "Ujęcia w pełnej jakości",
-      "Lektor i muzyka na osobnych ścieżkach",
-      "Mapa i napisy jako warstwy wideo",
-    ],
+    includedItems: (contents) => {
+      const items: Array<string> = ["Ujęcia w pełnej jakości"];
+      if (contents.hasVoice && contents.hasMusic) {
+        items.push("Lektor i muzyka na osobnych ścieżkach");
+      } else if (contents.hasVoice) {
+        items.push("Lektor na osobnej ścieżce");
+      } else if (contents.hasMusic) {
+        items.push("Muzyka na osobnej ścieżce");
+      }
+      if (contents.hasGraphics && contents.hasTitles) {
+        items.push("Grafiki i napisy jako warstwy wideo");
+      } else if (contents.hasGraphics) {
+        items.push("Grafiki jako warstwy wideo");
+      } else if (contents.hasTitles) {
+        items.push("Napisy jako warstwy wideo");
+      }
+      return items;
+    },
     finishHeading: "Dokończysz tam ręcznie",
     finishItems: ["Korekcja kolorów", "Efekty i przejścia DaVinci", "Końcowy render"],
     exportButton: "Eksportuj",
@@ -353,9 +403,19 @@ export const pl: Messages = {
     footageDetail: (count) =>
       `Kopie ${count} ${pluralPl(count, "ujęcia użytego", "ujęć użytych", "ujęć użytych")} w filmie`,
     audioRow: "Dźwięk",
-    audioDetail: "Lektor i muzyka jako osobne pliki",
+    audioDetail: (contents) =>
+      contents.hasVoice && contents.hasMusic
+        ? "Lektor i muzyka jako osobne pliki"
+        : contents.hasVoice
+          ? "Lektor jako osobny plik"
+          : "Muzyka jako osobny plik",
     graphicsRow: "Grafiki",
-    graphicsDetail: "Mapa i napisy z przezroczystym tłem",
+    graphicsDetail: (contents) =>
+      contents.hasGraphics && contents.hasTitles
+        ? "Grafiki i napisy z przezroczystym tłem"
+        : contents.hasGraphics
+          ? "Grafiki z przezroczystym tłem"
+          : "Napisy z przezroczystym tłem",
     howToOpenHeading: "Jak otworzyć w DaVinci",
     howToOpenBody:
       "Wybierz File → Import → Timeline i wskaż plik .fcpxml. Nie usuwaj folderu Media, bo projekt z niego korzysta. Oryginały w Photos zostają bez zmian.",

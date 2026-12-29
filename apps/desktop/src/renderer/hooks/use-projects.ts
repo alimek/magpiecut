@@ -46,34 +46,76 @@ export function useProjects({
   const [selectedAssetIds, setSelectedAssetIds] = useState<ReadonlyArray<AssetId>>([]);
   const [selectedAssets, setSelectedAssets] = useState<ReadonlyArray<FootageItem>>([]);
   const [descriptions, setDescriptions] = useState<Map<AssetId, AssetDescription>>(() => new Map());
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dirtyRef = useRef<{ projectId: ProjectId; name: string; brief: Brief } | null>(null);
+  const revisionRef = useRef(0);
+  const dirtyRef = useRef<{
+    readonly projectId: ProjectId;
+    readonly name: string;
+    readonly brief: Brief;
+    readonly revision: number;
+  } | null>(null);
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
 
-  const flushProjectUpdate = useCallback(async () => {
+  const flushProjectUpdate = useCallback(async (): Promise<boolean> => {
     if (saveTimerRef.current !== null) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    const pending = dirtyRef.current;
-    if (!pending) {
-      return;
+
+    const runSerialized = async (): Promise<boolean> => {
+      while (dirtyRef.current !== null) {
+        const snapshot = dirtyRef.current;
+        const reply = await api.updateProject(snapshot.projectId, {
+          name: snapshot.name,
+          brief: snapshot.brief,
+        });
+        if (reply._tag !== "Ok") {
+          setSaveFailed(true);
+          onError(reply.error);
+          return false;
+        }
+        setProjects((prev) => prev.map((p) => (p.id === reply.value.id ? reply.value : p)));
+        setSaveFailed(false);
+        if (dirtyRef.current?.revision === snapshot.revision) {
+          dirtyRef.current = null;
+        }
+      }
+      return true;
+    };
+
+    if (inFlightRef.current !== null) {
+      const priorOk = await inFlightRef.current;
+      if (!priorOk) {
+        return false;
+      }
+      if (dirtyRef.current === null) {
+        return true;
+      }
     }
-    dirtyRef.current = null;
-    const reply = await api.updateProject(pending.projectId, {
-      name: pending.name,
-      brief: pending.brief,
-    });
-    if (reply._tag === "Ok") {
-      setProjects((prev) => prev.map((p) => (p.id === reply.value.id ? reply.value : p)));
-    } else {
-      onError(reply.error);
+
+    const task = runSerialized();
+    inFlightRef.current = task;
+    try {
+      return await task;
+    } finally {
+      if (inFlightRef.current === task) {
+        inFlightRef.current = null;
+      }
     }
   }, [api, onError]);
 
   const scheduleProjectSave = useCallback(
     (projectId: ProjectId, nextName: string, nextBrief: Brief) => {
-      dirtyRef.current = { projectId, name: nextName, brief: nextBrief };
+      revisionRef.current += 1;
+      dirtyRef.current = {
+        projectId,
+        name: nextName,
+        brief: nextBrief,
+        revision: revisionRef.current,
+      };
+      setSaveFailed(false);
       if (saveTimerRef.current !== null) {
         clearTimeout(saveTimerRef.current);
       }
@@ -85,12 +127,34 @@ export function useProjects({
   );
 
   useEffect(() => {
+    const flushNow = () => {
+      void flushProjectUpdate();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushNow();
+      }
+    };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (dirtyRef.current !== null || inFlightRef.current !== null) {
+        flushNow();
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushNow);
+    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushNow);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       if (saveTimerRef.current !== null) {
         clearTimeout(saveTimerRef.current);
       }
+      flushNow();
     };
-  }, []);
+  }, [flushProjectUpdate]);
 
   const mergeDescriptions = useCallback((found: ReadonlyArray<AssetDescription>) => {
     if (found.length === 0) {
@@ -181,28 +245,40 @@ export function useProjects({
   );
 
   const selectProject = useCallback(
-    async (projectId: ProjectId) => {
-      await flushProjectUpdate();
+    async (projectId: ProjectId): Promise<boolean> => {
+      const saved = await flushProjectUpdate();
+      if (!saved) {
+        return false;
+      }
       const found = projects.find((p) => p.id === projectId);
       if (found) {
         await loadProjectDetails(found);
       }
+      return true;
     },
     [flushProjectUpdate, loadProjectDetails, projects],
   );
 
-  const startNewFilm = useCallback(async () => {
-    await flushProjectUpdate();
+  const startNewFilm = useCallback(async (): Promise<boolean> => {
+    const saved = await flushProjectUpdate();
+    if (!saved) {
+      return false;
+    }
     openedRef.current = null;
     setActiveProjectId(null);
     setFilmName("");
     setBrief(makeDefaultBrief(language));
     setSelectedAssetIds([]);
     setSelectedAssets([]);
+    setSaveFailed(false);
+    return true;
   }, [flushProjectUpdate, language]);
 
   const ensureProjectExists = useCallback(async (): Promise<Project | null> => {
-    await flushProjectUpdate();
+    const saved = await flushProjectUpdate();
+    if (!saved) {
+      return null;
+    }
     if (activeProject) {
       return activeProject;
     }
@@ -312,6 +388,7 @@ export function useProjects({
     selectedAssetIds,
     selectedAssets,
     descriptions,
+    saveFailed,
     updateFilmName,
     updateBrief,
     flushProjectUpdate,

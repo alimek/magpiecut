@@ -35,15 +35,20 @@ import {
 import type { ConversationMessage, TimelineClip, TimelineTrack } from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { VoiceOption } from "../hooks/use-edit-session.ts";
+import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
 import { useRealWaveforms } from "../hooks/use-waveforms.ts";
 import type { Messages } from "../i18n/index.ts";
 import {
   buildExtendLastShotEdit,
+  buildRevisionSuggestions,
   computeChangedIds,
   cutDurationFrames,
+  describeCutContents,
   extractMusicKeywords,
   findCutVoiceProblems,
+  formatElapsedSeconds,
   formatFramesShort,
+  sortVoicesByQuality,
   translateVideoEdit,
 } from "../rules/edit-rules.ts";
 import type { CutVoiceProblem } from "../rules/edit-rules.ts";
@@ -62,8 +67,10 @@ export interface EditScreenProps {
   readonly selectedVoiceId: string;
   readonly onSelectVoiceId: (voiceId: string) => void;
   readonly revising: boolean;
+  readonly revisingStartedAt: number | null;
   readonly preparingMedia: boolean;
   readonly recordingVoice: boolean;
+  readonly busyReason: string | null;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly onManualEdit: (edit: CutEdit) => void;
@@ -104,8 +111,10 @@ export function EditScreen({
   selectedVoiceId,
   onSelectVoiceId,
   revising,
+  revisingStartedAt,
   preparingMedia,
   recordingVoice,
+  busyReason,
   onSelectVersion,
   onRevise,
   onManualEdit,
@@ -134,6 +143,9 @@ export function EditScreen({
     return drafts;
   });
   const previewRef = useRef<CutPreviewHandle | null>(null);
+  const reviseElapsed = useElapsedSeconds(revising ? revisingStartedAt : null);
+  const sortedVoices = useMemo(() => sortVoicesByQuality(voices), [voices]);
+  const cutContents = useMemo(() => (cut ? describeCutContents(cut) : null), [cut]);
 
   const fps = Math.max(1, Math.round(project.frameRate.numerator / project.frameRate.denominator));
   const totalFrames = useMemo(() => (cut ? Math.max(1, cutDurationFrames(cut)) : 1), [cut]);
@@ -331,6 +343,7 @@ export function EditScreen({
       changed: Boolean(previousCut),
     }));
 
+    const suggestions = buildRevisionSuggestions(cut, fps, t.edit.suggestions);
     const actions = previousCut
       ? [
           {
@@ -339,18 +352,12 @@ export function EditScreen({
             onClick: () => onSelectVersion(previousCut.version),
           },
         ]
-      : [
-          {
-            id: "sug-1",
-            label: t.edit.suggestions[0],
-            onClick: () => onRevise(t.edit.suggestions[0]),
-          },
-          {
-            id: "sug-2",
-            label: t.edit.suggestions[1],
-            onClick: () => onRevise(t.edit.suggestions[1]),
-          },
-        ];
+      : suggestions.map((label, idx) => ({
+          id: `sug-${idx + 1}`,
+          label,
+          disabled: Boolean(busyReason),
+          onClick: () => onRevise(label),
+        }));
 
     return [
       { id: `u-${cut.id}`, role: "user", text: cut.instruction },
@@ -371,6 +378,7 @@ export function EditScreen({
     changesByCutId,
     onSelectVersion,
     onRevise,
+    busyReason,
     t,
   ]);
 
@@ -417,6 +425,7 @@ export function EditScreen({
     }
   };
 
+  const activeVoiceId = selectedVoiceId || sortedVoices[0]?.id || "";
   const voiceLines = cut.voiceScript ?? cut.voice;
   const handleRerecordVoice = () => {
     const corrections: Array<{ readonly id: ClipId; readonly text: string }> = [];
@@ -426,7 +435,7 @@ export function EditScreen({
         corrections.push({ id: line.id, text: draft });
       }
     }
-    onRecordVoiceOver(selectedVoiceId || voices[0]?.id || "", corrections);
+    onRecordVoiceOver(activeVoiceId, corrections);
   };
 
   const missingCloudCount = preview?.missingAssetIds.length ?? 0;
@@ -532,28 +541,52 @@ export function EditScreen({
                     </p>
                   ) : null}
 
-                  {voices.length > 0 ? (
-                    <div
-                      className="flex flex-col gap-1"
-                      role="radiogroup"
-                      aria-label={t.edit.audioPanel.voicePickerLabel}
-                    >
-                      {voices.map((voice) => (
-                        <SidebarRow
-                          key={voice.id}
-                          title={voice.name}
-                          subtitle={voice.language}
-                          selected={voice.id === (selectedVoiceId || voices[0]?.id)}
-                          onClick={() => onSelectVoiceId(voice.id)}
-                        />
-                      ))}
-                    </div>
+                  {sortedVoices.length > 0 ? (
+                    <label className="flex flex-col gap-1">
+                      <span className="text-xs font-medium text-muted">
+                        {t.edit.audioPanel.voicePickerLabel}
+                      </span>
+                      <select
+                        aria-label={t.edit.audioPanel.voicePickerLabel}
+                        value={activeVoiceId}
+                        onChange={(event) => onSelectVoiceId(event.target.value)}
+                        className="h-control-md w-full rounded-md border border-border bg-input px-2.5 text-sm text-ink outline-none focus:border-focus"
+                      >
+                        {sortedVoices.map((voice) => {
+                          const qualityLabel =
+                            voice.quality === "premium"
+                              ? t.edit.audioPanel.voiceQuality.premium
+                              : voice.quality === "enhanced"
+                                ? t.edit.audioPanel.voiceQuality.enhanced
+                                : t.edit.audioPanel.voiceQuality.standard;
+                          return (
+                            <option key={voice.id} value={voice.id}>
+                              {voice.name} ({qualityLabel})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
                   ) : null}
 
                   {voiceLines.length === 0 ? (
                     <p className="m-0 text-xs text-muted">{t.edit.audioPanel.noVoiceLines}</p>
                   ) : (
                     <div className="flex flex-col gap-2">
+                      <Button
+                        size="sm"
+                        variant={cutContents?.hasUnrecordedScript ? "primary" : "secondary"}
+                        loading={recordingVoice}
+                        disabled={sortedVoices.length === 0 || Boolean(busyReason)}
+                        {...(busyReason ? { title: busyReason } : null)}
+                        onClick={handleRerecordVoice}
+                        className="w-full"
+                      >
+                        {recordingVoice
+                          ? t.edit.audioPanel.recordingVoice
+                          : t.edit.audioPanel.rerecordVoice}
+                      </Button>
+
                       <span className="text-xs font-medium text-muted">
                         {t.edit.audioPanel.linesHeading}
                       </span>
@@ -580,17 +613,6 @@ export function EditScreen({
                           </div>
                         );
                       })}
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={recordingVoice}
-                        disabled={voices.length === 0}
-                        onClick={handleRerecordVoice}
-                      >
-                        {recordingVoice
-                          ? t.edit.audioPanel.recordingVoice
-                          : t.edit.audioPanel.rerecordVoice}
-                      </Button>
                     </div>
                   )}
                 </section>
@@ -607,7 +629,13 @@ export function EditScreen({
                       {cut.music[0]?.title ?? t.edit.audioPanel.noMusicSelected}
                     </div>
                   </div>
-                  <Button size="sm" variant="secondary" onClick={onPickMusic}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={Boolean(busyReason)}
+                    {...(busyReason ? { title: busyReason } : null)}
+                    onClick={onPickMusic}
+                  >
                     {t.edit.audioPanel.pickMusicFile}
                   </Button>
                   <div className="flex flex-col gap-1">
@@ -641,9 +669,25 @@ export function EditScreen({
                   size="sm"
                   variant="secondary"
                   loading={preparingMedia}
+                  disabled={Boolean(busyReason) && !preparingMedia}
+                  {...(busyReason ? { title: busyReason } : null)}
                   onClick={onPrepareMedia}
                 >
                   {preparingMedia ? t.edit.downloadingOriginals : t.edit.downloadOriginals}
+                </Button>
+              }
+            />
+          ) : null}
+
+          {cutContents?.hasUnrecordedScript && leftTab !== "audio" ? (
+            <Banner
+              tone="neutral"
+              title={t.edit.recordScriptInviteTitle}
+              description={t.edit.recordScriptInviteDescription}
+              className="w-full max-w-3xl"
+              action={
+                <Button size="sm" variant="primary" onClick={() => setLeftTab("audio")}>
+                  {t.edit.recordScriptInviteAction}
                 </Button>
               }
             />
@@ -760,13 +804,15 @@ export function EditScreen({
             }
             messages={conversationMessages}
             loading={revising}
-            loadingLabel={t.edit.thinkingLabel}
+            loadingLabel={t.edit.thinkingWithElapsed(formatElapsedSeconds(reviseElapsed))}
             footer={
               <PromptField
                 placeholder={t.edit.promptPlaceholder}
                 ariaLabel={t.edit.promptAriaLabel}
                 sendLabel={t.edit.sendLabel}
                 loading={revising}
+                disabled={Boolean(busyReason)}
+                {...(busyReason && !revising ? { description: busyReason } : null)}
                 onSubmit={onRevise}
               />
             }
@@ -790,6 +836,16 @@ export function EditScreen({
           }
         }}
       >
+        {cutContents?.hasUnrecordedScript ? (
+          <button
+            type="button"
+            onClick={() => setLeftTab("audio")}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 border-0 border-b border-border-subtle bg-panel px-4 py-1.5 text-xs font-medium text-ink transition-colors duration-100 hover:bg-control focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+          >
+            <MicIcon size={13} className="text-change" />
+            <span>{t.edit.recordScriptLaneInvite}</span>
+          </button>
+        ) : null}
         <Timeline
           ariaLabel={t.edit.timelineAriaLabel}
           tracks={tracks}

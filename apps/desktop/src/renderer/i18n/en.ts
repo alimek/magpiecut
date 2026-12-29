@@ -29,6 +29,7 @@ export const en: Messages = {
     notifications: "Notifications",
     working: "Working…",
     loading: "Loading…",
+    busyReason: (stageLabel) => `Wait until "${stageLabel}" finishes or cancel it.`,
     cancelled: "Work cancelled.",
     off: "Off",
     local: "On this Mac",
@@ -74,6 +75,7 @@ export const en: Messages = {
     },
     macosVoice: "macOS voices",
     musicFile: "Audio file",
+    checking: "Checking…",
     noneInstalledTitle: "No AI tool installed",
     noneInstalledDescription:
       "Install Claude Code, Codex, or Antigravity so MagpieCut can describe footage and plan cuts.",
@@ -114,11 +116,13 @@ export const en: Messages = {
       `${count} ${pluralEn(count, "project file could not be read", "project files could not be read")}`,
     damagedProjectsDescription:
       "Damaged files were left untouched on disk. Restore them from backup if you need them.",
+    saveFailedTitle: "Could not save your changes",
+    saveFailedDescription:
+      "Your title and description are still kept here. Try saving again before leaving this film.",
     heading: "What film are we making?",
     titlePlaceholder: "Film title",
     titleLabel: "Film title",
-    promptPlaceholder:
-      "Describe the story, mood, and pacing. For example: start calm on the coast road, then the hike, and finish by the campfire.",
+    promptPlaceholder: "Describe the story, mood, and pacing you want for this film.",
     promptHint: "You can also paste a ready voice-over script.",
     promptAriaLabel: "Film description",
     photosRowTitle: (count) =>
@@ -233,7 +237,7 @@ export const en: Messages = {
     },
     meta: {
       recorded: "Recorded",
-      fileId: "File ID",
+      fileId: "File name",
       source: "Source",
       original: "Original",
       inCloud: "In iCloud",
@@ -282,7 +286,18 @@ export const en: Messages = {
     promptAriaLabel: "Ask for an edit change",
     sendLabel: "Send revision",
     thinkingLabel: "Revising cut…",
-    suggestions: ["More campfire", "Faster cuts"],
+    thinkingWithElapsed: (elapsed) => `Revising cut… ${elapsed}`,
+    suggestions: {
+      shortenScene: (name) => `Shorten "${name}"`,
+      shorterOverall: "Make the whole film shorter",
+      fasterPace: "Faster cuts",
+      slowerPace: "Slower, calmer pacing",
+    },
+    recordScriptInviteTitle: "Voice-over script is ready to record",
+    recordScriptInviteDescription:
+      "Choose a voice and record the lines to hear them on the timeline.",
+    recordScriptInviteAction: "Open Audio",
+    recordScriptLaneInvite: "Voice-over script ready — click to pick a voice and record",
     tracks: {
       captions: "Captions",
       video: "Video",
@@ -301,6 +316,11 @@ export const en: Messages = {
       onlyBasicNotice:
         "Only basic system voices are installed. Download Enhanced or Premium voices in System Settings → Accessibility → Spoken Content.",
       voicePickerLabel: "Voice",
+      voiceQuality: {
+        premium: "Premium",
+        enhanced: "Enhanced",
+        standard: "Standard",
+      },
       linesHeading: "Lines",
       rerecordVoice: "Record voice-over",
       recordingVoice: "Recording…",
@@ -314,6 +334,8 @@ export const en: Messages = {
   },
   exportDialog: {
     title: (filmName, version) => `Export: ${filmName}, version ${version}`,
+    checkingFiles: "Checking files for this version…",
+    lookupFailedTitle: "Could not check files for export",
     cloudNotice: (count) =>
       `First we will download ${count} ${pluralEn(count, "original", "originals")} from iCloud.`,
     localNotice: (count) =>
@@ -323,8 +345,24 @@ export const en: Messages = {
       "At least one line extends past the end of the film. Go back to edit to shorten it or extend the last shot.",
     backToFix: "Back to edit",
     mp4Title: "Ready MP4 film",
-    mp4Description: (resolution, codec) =>
-      `${resolution}, ${codec}, with music, voice-over, and captions. Rendered on this Mac.`,
+    mp4Description: (resolution, codec, contents) => {
+      const extras: Array<string> = [];
+      if (contents.hasVoice) {
+        extras.push("voice-over");
+      }
+      if (contents.hasMusic) {
+        extras.push("music");
+      }
+      if (contents.hasTitles) {
+        extras.push("captions");
+      }
+      if (extras.length === 0) {
+        return `${resolution}, ${codec}. Rendered on this Mac.`;
+      }
+      const joined =
+        extras.length === 1 ? extras[0] : `${extras.slice(0, -1).join(", ")} and ${extras.at(-1)}`;
+      return `${resolution}, ${codec}, with ${joined}. Rendered on this Mac.`;
+    },
     davinciTitle: "DaVinci Resolve project",
     davinciDescription: "Timeline for further editing. Works with the free version.",
     finalcutTitle: "Final Cut Pro project",
@@ -332,11 +370,24 @@ export const en: Messages = {
     resolutionLabel: "Resolution",
     codecLabel: "Codec",
     includedHeading: "Included in DaVinci",
-    includedItems: [
-      "Full-quality shots",
-      "Voice-over and music on separate tracks",
-      "Map and captions as video layers",
-    ],
+    includedItems: (contents) => {
+      const items: Array<string> = ["Full-quality shots"];
+      if (contents.hasVoice && contents.hasMusic) {
+        items.push("Voice-over and music on separate tracks");
+      } else if (contents.hasVoice) {
+        items.push("Voice-over on a separate track");
+      } else if (contents.hasMusic) {
+        items.push("Music on a separate track");
+      }
+      if (contents.hasGraphics && contents.hasTitles) {
+        items.push("Graphics and captions as video layers");
+      } else if (contents.hasGraphics) {
+        items.push("Graphics as video layers");
+      } else if (contents.hasTitles) {
+        items.push("Captions as video layers");
+      }
+      return items;
+    },
     finishHeading: "Finish by hand there",
     finishItems: ["Color grading", "DaVinci effects and transitions", "Final render"],
     exportButton: "Export",
@@ -352,9 +403,19 @@ export const en: Messages = {
     footageDetail: (count) =>
       `Copies of ${count} ${pluralEn(count, "shot", "shots")} used in the film`,
     audioRow: "Audio",
-    audioDetail: "Voice-over and music as separate files",
+    audioDetail: (contents) =>
+      contents.hasVoice && contents.hasMusic
+        ? "Voice-over and music as separate files"
+        : contents.hasVoice
+          ? "Voice-over as a separate file"
+          : "Music as a separate file",
     graphicsRow: "Graphics",
-    graphicsDetail: "Map and captions with transparent background",
+    graphicsDetail: (contents) =>
+      contents.hasGraphics && contents.hasTitles
+        ? "Graphics and captions with transparent background"
+        : contents.hasGraphics
+          ? "Graphics with transparent background"
+          : "Captions with transparent background",
     howToOpenHeading: "How to open in DaVinci",
     howToOpenBody:
       "Choose File → Import → Timeline and pick the .fcpxml file. Keep the Media folder alongside it. Originals in Photos stay untouched.",

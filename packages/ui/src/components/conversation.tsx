@@ -14,6 +14,7 @@ export interface ConversationChangeItem {
 export interface ConversationAction {
   readonly id: string;
   readonly label: string;
+  readonly disabled?: boolean;
   readonly onClick: () => void;
 }
 
@@ -138,7 +139,13 @@ export function Conversation({
               {message.actions && message.actions.length > 0 ? (
                 <div className="mt-1 flex flex-wrap gap-2">
                   {message.actions.map((action) => (
-                    <Button key={action.id} variant="secondary" size="sm" onClick={action.onClick}>
+                    <Button
+                      key={action.id}
+                      variant="secondary"
+                      size="sm"
+                      disabled={Boolean(action.disabled)}
+                      onClick={action.onClick}
+                    >
                       {action.label}
                     </Button>
                   ))}

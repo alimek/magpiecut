@@ -51,6 +51,18 @@ export const safeName = (name: string) =>
   )
     .slice(0, 60)
     .join("") || "Film";
+
+export const exportFileName = (
+  filmName: string,
+  version: number,
+  target: ExportOptions["formats"][number],
+): string => {
+  const base = `${safeName(filmName)} v${version}`;
+  if (target === "mp4") {
+    return `${base}.mp4`;
+  }
+  return target === "davinci" ? `${base} (DaVinci).fcpxml` : `${base} (Final Cut).fcpxml`;
+};
 export function films(
   library: MediaLibrary["Service"],
   scratch: string,
@@ -222,7 +234,7 @@ export function films(
     }
     const files: Array<string> = [];
     for (const target of new Set(formats)) {
-      const name = "Film-v" + cut.version + (target === "mp4" ? ".mp4" : "-" + target + ".fcpxml");
+      const name = exportFileName(project.name, cut.version, target);
       const outputPath = join(output, name);
       if (target === "mp4") {
         report("browser", 0, 1);

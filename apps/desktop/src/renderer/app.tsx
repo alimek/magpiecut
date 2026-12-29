@@ -23,10 +23,10 @@ import { useJobs } from "./hooks/use-jobs.ts";
 import { useProjects } from "./hooks/use-projects.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
-import { cutDurationFrames, formatFramesShort } from "./rules/edit-rules.ts";
+import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
 import { EditScreen } from "./screens/edit-screen.tsx";
 import { ExportDialog } from "./screens/export-dialog.tsx";
-import type { ExportInfo } from "./screens/export-dialog.tsx";
+import type { ExportInfoState } from "./screens/export-dialog.tsx";
 import { ExportedDialog } from "./screens/exported-dialog.tsx";
 import { FootageScreen } from "./screens/footage-screen.tsx";
 import { NewFilmScreen } from "./screens/new-film-screen.tsx";
@@ -95,10 +95,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [pickPhotosOpen, setPickPhotosOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null);
+  const [exportInfoState, setExportInfoState] = useState<ExportInfoState | null>(null);
+  const exportLookupSeqRef = useRef(0);
   const [descriptionQuality, setDescriptionQuality] = useState<DescriptionQuality>("automatic");
 
   const [tools, setTools] = useState<Tools>(EMPTY_TOOLS);
+  const [toolsLoaded, setToolsLoaded] = useState(false);
   const [photosAccess, setPhotosAccess] = useState<PhotosAccess>("notDetermined");
   const [appVersion, setAppVersion] = useState("");
 
@@ -127,6 +129,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   const setCutVersionRef = useRef<(version: number | null) => void>(() => {});
   const refreshPreviewRef = useRef<() => void>(() => {});
+  const activeProjectIdRef = useRef<ProjectId | null>(null);
 
   const proj = useProjects({
     api,
@@ -151,14 +154,18 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   useEffect(() => {
     setCutVersionRef.current = edit.setActiveCutVersion;
     refreshPreviewRef.current = edit.refreshPreview;
-  }, [edit.setActiveCutVersion, edit.refreshPreview]);
+    activeProjectIdRef.current = proj.activeProjectId;
+  }, [edit.setActiveCutVersion, edit.refreshPreview, proj.activeProjectId]);
 
   const jobs = useJobs({
     api,
     onDescribed: proj.mergeDescription,
     onCutReady: useCallback(
-      (cut, kind) => {
+      (cut, kind, jobProjectId) => {
         void proj.reloadProjects(false);
+        if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
+          return;
+        }
         edit.setActiveCutVersion(cut.version);
         if (kind === "plan") {
           setActiveTab("edit");
@@ -166,7 +173,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       },
       [proj, edit],
     ),
-    onPrepareCompleted: useCallback(() => {
+    onPrepareCompleted: useCallback((jobProjectId) => {
+      if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
+        return;
+      }
       refreshPreviewRef.current();
     }, []),
     onCancelled: useCallback(() => {
@@ -178,6 +188,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   // Bootstrap startup data (reads nothing from Photos on start)
   useEffect(() => {
     let active = true;
+    const stopTools = api.onToolsChanged(() => {
+      void api.getTools().then((reply) => {
+        if (!active) {
+          return;
+        }
+        if (reply._tag === "Ok") {
+          setTools(reply.value);
+        }
+        setToolsLoaded(true);
+      });
+    });
     void Promise.all([api.getTools(), api.photosAccess(), api.getAppVersion()]).then(
       ([toolsReply, accessReply, versionReply]) => {
         if (!active) {
@@ -186,6 +207,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         if (toolsReply._tag === "Ok") {
           setTools(toolsReply.value);
         }
+        setToolsLoaded(true);
         if (accessReply._tag === "Ok") {
           setPhotosAccess(accessReply.value);
         }
@@ -197,6 +219,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     void proj.reloadProjects(true);
     return () => {
       active = false;
+      stopTools();
     };
     // Run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,19 +232,32 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     void api.setMenuState({ language, canExport: canOpenExport });
   }, [api, language, canOpenExport]);
 
+  const fetchExportInfo = useCallback(
+    async (projectId: ProjectId, version: number) => {
+      const seq = exportLookupSeqRef.current + 1;
+      exportLookupSeqRef.current = seq;
+      setExportInfoState({ _tag: "loading", projectId, version });
+      const infoReply = await api.getExportInfo(projectId, version);
+      if (exportLookupSeqRef.current !== seq) {
+        return;
+      }
+      if (infoReply._tag === "Ok") {
+        setExportInfoState({ _tag: "ready", projectId, version, info: infoReply.value });
+      } else {
+        setExportInfoState({ _tag: "error", projectId, version, error: infoReply.error });
+      }
+    },
+    [api],
+  );
+
   const openExportDialog = useCallback(async () => {
     if (!proj.activeProject || !edit.activeCut) {
       return;
     }
     setActiveTab("edit");
     setExportOpen(true);
-    const infoReply = await api.getExportInfo(proj.activeProject.id, edit.activeCut.version);
-    if (infoReply._tag === "Ok") {
-      setExportInfo(infoReply.value);
-    } else {
-      showError(infoReply.error);
-    }
-  }, [api, proj.activeProject, edit.activeCut, showError]);
+    await fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
+  }, [proj.activeProject, edit.activeCut, fetchExportInfo]);
 
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
   useEffect(() => {
@@ -229,9 +265,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       if (action === "settings") {
         setSettingsOpen(true);
       } else if (action === "new-film") {
-        void proj.startNewFilm().then(() => {
-          edit.setActiveCutVersion(null);
-          setActiveTab("film");
+        void proj.startNewFilm().then((ok) => {
+          if (ok) {
+            edit.setActiveCutVersion(null);
+            setActiveTab("film");
+          }
         });
       } else if (action === "export") {
         void openExportDialog();
@@ -260,9 +298,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         setActiveTab("footage");
         return;
       }
-      await proj.ensureProjectExists();
+      const project = await proj.ensureProjectExists();
+      if (!project) {
+        return;
+      }
       setActiveTab("footage");
-      await jobs.startDescribe(ids, quality, language);
+      await jobs.startDescribe(ids, quality, language, project.id);
     },
     [proj, jobs, language],
   );
@@ -336,18 +377,22 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       if (reply.value === "open") {
         await proj.selectProject(projectId);
       } else if (reply.value === "new") {
-        await proj.startNewFilm();
-        edit.setActiveCutVersion(null);
+        const ok = await proj.startNewFilm();
+        if (ok) {
+          edit.setActiveCutVersion(null);
+        }
       }
     },
     [api, t, proj, edit],
   );
 
+  const busyReason = jobs.activeJob ? t.common.busyReason(t.jobStages[jobs.activeJob.stage]) : null;
+
   const handleAssetContextMenu = useCallback(
     async (asset: FootageItem, isDescribed: boolean) => {
       const items = [
         { id: "inspect", label: t.contextMenu.inspectClip },
-        ...(!isDescribed && tools.describe
+        ...(!isDescribed && tools.describe && !busyReason
           ? [{ id: "describe", label: t.contextMenu.describeClip }]
           : []),
       ];
@@ -356,7 +401,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         requestDescribe([asset.id]);
       }
     },
-    [api, t, tools.describe, requestDescribe],
+    [api, t, tools.describe, busyReason, requestDescribe],
   );
 
   const handleTimelineClipContextMenu = useCallback(
@@ -412,6 +457,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const activeDurationLabel = edit.activeCut
     ? formatFramesShort(cutDurationFrames(edit.activeCut), activeFps)
     : "0:00";
+  const activeCutContents = useMemo(
+    () => (edit.activeCut ? describeCutContents(edit.activeCut) : null),
+    [edit.activeCut],
+  );
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
@@ -437,15 +486,19 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           projects={proj.projects}
           activeProjectId={proj.activeProjectId}
           damagedCount={proj.damagedCount}
+          saveFailed={proj.saveFailed}
           filmName={proj.filmName}
           brief={proj.brief}
           onFilmNameChange={proj.updateFilmName}
           onBriefChange={proj.updateBrief}
+          onFlushBrief={() => void proj.flushProjectUpdate()}
           onSelectProject={(id) => void proj.selectProject(id)}
           onFilmContextMenu={(id) => void handleFilmContextMenu(id)}
           onStartNewFilm={() =>
-            void proj.startNewFilm().then(() => {
-              edit.setActiveCutVersion(null);
+            void proj.startNewFilm().then((ok) => {
+              if (ok) {
+                edit.setActiveCutVersion(null);
+              }
             })
           }
           selectedAssets={proj.selectedAssets}
@@ -455,9 +508,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onOpenPickPhotos={() => setPickPhotosOpen(true)}
           onAddFromDisk={() => void proj.addFromDisk()}
           tools={tools}
+          toolsLoaded={toolsLoaded}
           onOpenSettings={() => setSettingsOpen(true)}
           onPrimaryAction={() => requestDescribe()}
           primaryBusy={jobs.activeJob?.kind === "describe"}
+          busyReason={busyReason}
           t={t}
         />
       ) : activeTab === "footage" ? (
@@ -474,6 +529,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
               : null
           }
+          planningStartedAt={jobs.activeJob?.kind === "plan" ? jobs.activeJob.startedAt : null}
+          busyReason={busyReason}
           canDescribe={tools.describe !== null}
           canPlan={tools.plan !== null}
           onCancelJob={() => void jobs.cancelJob()}
@@ -509,8 +566,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           selectedVoiceId={edit.selectedVoiceId}
           onSelectVoiceId={edit.setSelectedVoiceId}
           revising={jobs.activeJob?.kind === "revise"}
+          revisingStartedAt={jobs.activeJob?.kind === "revise" ? jobs.activeJob.startedAt : null}
           preparingMedia={jobs.activeJob?.kind === "prepare"}
           recordingVoice={jobs.activeJob?.kind === "voice"}
+          busyReason={busyReason}
           onSelectVersion={edit.setActiveCutVersion}
           onRevise={(instruction) => {
             if (!proj.activeProject || !edit.activeCut) {
@@ -572,13 +631,26 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         />
       ) : null}
 
-      {proj.activeProject && edit.activeCut ? (
+      {proj.activeProject && edit.activeCut && activeCutContents ? (
         <ExportDialog
           open={exportDialogOpen}
-          onOpenChange={setExportOpen}
+          onOpenChange={(next) => {
+            setExportOpen(next);
+            if (!next) {
+              exportLookupSeqRef.current += 1;
+              setExportInfoState(null);
+            }
+          }}
+          projectId={proj.activeProject.id}
           filmName={proj.activeProject.name}
           version={edit.activeCut.version}
-          exportInfo={exportInfo}
+          cutContents={activeCutContents}
+          exportInfoState={exportInfoState}
+          onRetryExportInfo={() => {
+            if (proj.activeProject && edit.activeCut) {
+              void fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
+            }
+          }}
           exportingJob={
             jobs.activeJob?.kind === "export"
               ? {
@@ -588,6 +660,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
                 }
               : null
           }
+          busyReason={busyReason}
           onExport={(options) => {
             if (proj.activeProject && edit.activeCut) {
               void jobs.startExport(proj.activeProject.id, edit.activeCut.version, options);
@@ -598,7 +671,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         />
       ) : null}
 
-      {proj.activeProject && edit.activeCut && jobs.exportedResult ? (
+      {proj.activeProject && edit.activeCut && activeCutContents && jobs.exportedResult ? (
         <ExportedDialog
           open
           onOpenChange={(open) => {
@@ -610,6 +683,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           folderPath={jobs.exportedResult.folderPath}
           durationLabel={activeDurationLabel}
           usedShotsCount={edit.activeCut.video.length}
+          cutContents={activeCutContents}
           files={jobs.exportedResult.files}
           folderId={jobs.exportedResult.folderId}
           onShowInFinder={(folderId) => void api.showInFinder(folderId)}
@@ -670,6 +744,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         language={language}
         onLanguageChange={onLanguageChange}
         tools={tools}
+        toolsLoaded={toolsLoaded}
         appVersion={appVersion}
         onChooseTool={(role, toolId) => void handleChooseTool(role, toolId)}
         t={t}

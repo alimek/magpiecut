@@ -44,6 +44,7 @@ export interface ButtonProps {
   readonly trailingIcon?: ReactNode;
   readonly pendingAnnouncement?: string;
   readonly className?: string;
+  readonly title?: string;
   readonly "aria-label"?: string;
   readonly onClick?: (event: MouseEvent<HTMLElement>) => void | Promise<void>;
 }
@@ -60,6 +61,7 @@ export function Button({
   trailingIcon,
   pendingAnnouncement,
   className,
+  title,
   "aria-label": ariaLabel,
   onClick,
 }: ButtonProps) {
@@ -70,6 +72,7 @@ export function Button({
       {...(loading ? { "aria-busy": true, "data-loading": "" } : null)}
       {...(pendingAnnouncement !== undefined ? { pendingAnnouncement } : null)}
       {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : null)}
+      {...(title !== undefined ? { title } : null)}
       {...(pressed !== undefined ? { "aria-pressed": pressed } : null)}
       {...(pressed ? { "data-pressed": "" } : null)}
       {...(onClick !== undefined ? { onClick } : null)}

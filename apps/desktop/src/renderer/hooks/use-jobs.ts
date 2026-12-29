@@ -11,7 +11,7 @@ import type {
   JobId,
   ProjectId,
 } from "@magpiecut/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
 import type { CutVoiceProblem } from "../rules/edit-rules.ts";
@@ -22,6 +22,8 @@ export interface ActiveJob {
   readonly stage: JobStage;
   readonly done: number;
   readonly total: number;
+  readonly startedAt: number;
+  readonly projectId: ProjectId | null;
 }
 
 export interface ExportedResult {
@@ -33,8 +35,8 @@ export interface ExportedResult {
 export interface UseJobsOptions {
   readonly api: DesktopApi;
   readonly onDescribed: (description: AssetDescription) => void;
-  readonly onCutReady: (cut: Cut, kind: JobEvent["kind"]) => void;
-  readonly onPrepareCompleted: () => void;
+  readonly onCutReady: (cut: Cut, kind: JobEvent["kind"], projectId: ProjectId | null) => void;
+  readonly onPrepareCompleted: (projectId: ProjectId | null) => void;
   readonly onCancelled: () => void;
   readonly onError: (code: DesktopError) => void;
 }
@@ -55,18 +57,22 @@ export function useJobs({
     Map<string, ReadonlyArray<CutVoiceProblem>>
   >(() => new Map());
   const [exportedResult, setExportedResult] = useState<ExportedResult | null>(null);
+  const jobProjectRef = useRef<Map<JobId, ProjectId>>(new Map());
 
   useEffect(() => {
     return api.onJobEvent((event) => {
+      const projectId = jobProjectRef.current.get(event.jobId) ?? null;
       switch (event._tag) {
         case "Progress":
-          setActiveJob({
+          setActiveJob((prev) => ({
             jobId: event.jobId,
             kind: event.kind,
             stage: event.stage,
             done: event.done,
             total: event.total,
-          });
+            startedAt: prev?.jobId === event.jobId ? prev.startedAt : Date.now(),
+            projectId: projectId ?? (prev?.jobId === event.jobId ? prev.projectId : null),
+          }));
           break;
         case "Described":
           onDescribed(event.description);
@@ -82,7 +88,7 @@ export function useJobs({
             next.set(event.cut.id, event.voiceProblems);
             return next;
           });
-          onCutReady(event.cut, event.kind);
+          onCutReady(event.cut, event.kind, projectId);
           break;
         case "Exported":
           setExportedResult({
@@ -92,16 +98,19 @@ export function useJobs({
           });
           break;
         case "Completed":
+          jobProjectRef.current.delete(event.jobId);
           setActiveJob(null);
           if (event.kind === "prepare") {
-            onPrepareCompleted();
+            onPrepareCompleted(projectId);
           }
           break;
         case "Cancelled":
+          jobProjectRef.current.delete(event.jobId);
           setActiveJob(null);
           onCancelled();
           break;
         case "Failed":
+          jobProjectRef.current.delete(event.jobId);
           setActiveJob(null);
           onError(event.error);
           break;
@@ -109,20 +118,40 @@ export function useJobs({
     });
   }, [api, onDescribed, onCutReady, onPrepareCompleted, onCancelled, onError]);
 
+  const trackJob = (
+    jobId: JobId,
+    kind: JobEvent["kind"],
+    stage: JobStage,
+    total: number,
+    projectId: ProjectId | null,
+  ) => {
+    if (projectId) {
+      jobProjectRef.current.set(jobId, projectId);
+    }
+    setActiveJob({
+      jobId,
+      kind,
+      stage,
+      done: 0,
+      total,
+      startedAt: Date.now(),
+      projectId,
+    });
+  };
+
   const startDescribe = useCallback(
-    async (assetIds: ReadonlyArray<AssetId>, quality: DescriptionQuality, language: Language) => {
+    async (
+      assetIds: ReadonlyArray<AssetId>,
+      quality: DescriptionQuality,
+      language: Language,
+      projectId: ProjectId | null = null,
+    ) => {
       const reply = await api.describe(assetIds, quality, language);
       if (reply._tag !== "Ok") {
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "describe",
-        stage: "describing",
-        done: 0,
-        total: assetIds.length,
-      });
+      trackJob(reply.value, "describe", "describing", assetIds.length, projectId);
       return true;
     },
     [api, onError],
@@ -135,13 +164,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "plan",
-        stage: "planning",
-        done: 0,
-        total: 1,
-      });
+      trackJob(reply.value, "plan", "planning", 0, projectId);
       return true;
     },
     [api, onError],
@@ -154,13 +177,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "revise",
-        stage: "planning",
-        done: 0,
-        total: 1,
-      });
+      trackJob(reply.value, "revise", "planning", 0, projectId);
       return true;
     },
     [api, onError],
@@ -173,13 +190,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "prepare",
-        stage: "downloading",
-        done: 0,
-        total: 1,
-      });
+      trackJob(reply.value, "prepare", "downloading", 1, projectId);
       return true;
     },
     [api, onError],
@@ -197,13 +208,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "voice",
-        stage: "recording",
-        done: 0,
-        total: Math.max(1, corrections.length),
-      });
+      trackJob(reply.value, "voice", "recording", Math.max(1, corrections.length), projectId);
       return true;
     },
     [api, onError],
@@ -217,13 +222,7 @@ export function useJobs({
         return false;
       }
       if (reply.value) {
-        setActiveJob({
-          jobId: reply.value,
-          kind: "music",
-          stage: "music",
-          done: 0,
-          total: 1,
-        });
+        trackJob(reply.value, "music", "music", 1, projectId);
       }
       return true;
     },
@@ -237,13 +236,7 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      setActiveJob({
-        jobId: reply.value,
-        kind: "export",
-        stage: "copying",
-        done: 0,
-        total: 1,
-      });
+      trackJob(reply.value, "export", "copying", 1, projectId);
       return true;
     },
     [api, onError],
