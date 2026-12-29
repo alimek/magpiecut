@@ -57,6 +57,8 @@ export const MediaAsset = Schema.Struct({
   /** `cloudOnly` means the original has to be downloaded before it can be used in a film. */
   availability: Schema.Literals(["local", "cloudOnly"]),
   capturedAt: Schema.optionalKey(Schema.String),
+  /** A disk camera clock without a UTC offset. Only this reading is certain. */
+  cameraTime: Schema.optionalKey(Schema.String),
   /** Missing for still photos. */
   durationMs: Schema.optionalKey(Milliseconds),
   filename: Schema.String,
@@ -119,7 +121,7 @@ export type AssetDescription = typeof AssetDescription.Type;
 
 export const DescriptionQuality = Schema.Literals(["quick", "automatic", "high"]);
 export type DescriptionQuality = typeof DescriptionQuality.Type;
-export const DESCRIPTION_PROMPT_VERSION = 2;
+export const DESCRIPTION_PROMPT_VERSION = 3;
 export const needsDescription = (
   description: AssetDescription | undefined,
   quality: DescriptionQuality,

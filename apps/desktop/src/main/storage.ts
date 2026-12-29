@@ -121,6 +121,7 @@ export const projectReferences = (project: Project) => [
 ];
 
 const Consent = S.Struct({
+  version: S.optionalKey(S.Int),
   role: S.Literals(["describe", "plan", "pictures", "chat", "models", "libraryChat"]),
   tool: Tool,
   destination: S.optionalKey(S.String),

@@ -8,7 +8,7 @@ Choose Photos albums, the whole Photos library, disk folders or individual files
 - Originals stay where they are and are only read. The app stores identifiers. Only clips used in a film are copied into its folder.
 - Removing a shot from the timeline leaves the original and the descriptions intact. Earlier versions retain the source references they need.
 - The app asks for access to Photos after a user action, never on start. When access is denied or limited, it opens the Photos privacy pane in System Settings and re-reads access when the window regains focus; without access, the picker hides search and selection controls and offers adding from disk.
-- Browsing never downloads from iCloud. The helper keeps network access off unless the user chooses a download or confirms an export with the iCloud count shown. The player downloads only the items it reported missing.
+- Browsing never downloads from iCloud. The helper keeps iCloud downloads off unless the user chooses a download or confirms an export with the iCloud count shown. The player downloads only the items it reported missing.
 - An edited photo or video is used the way it looks after the edit. Edits that Photos only plays back, such as slow motion, use the camera's file.
 - A Live Photo is one item. In a film it is used as a still or as its short video. In the library, its details show the picture when the moving part isn’t on this Mac.
 - When ffprobe can't read a video, macOS is asked about it. Only a file that neither can read is reported as damaged, and the error log says what each answered.
@@ -19,6 +19,7 @@ Choose Photos albums, the whole Photos library, disk folders or individual files
 On first start, **Library** asks what the AI may use in films. A saved film still opens on its last version. On the Film tab, choose all described footage or one source before sending the first message.
 
 - Choose whole albums in the Photos picker. The small pictures preview an album. Clicking one selects or clears that entire album. **Whole library** includes everything Photos shares with MagpieCut. Switching back keeps the chosen albums.
+- Descriptions and search use names from chosen user albums only. **Whole library** includes all user albums containing the item. Smart and system album names are excluded. On macOS 27 and later, Photos can also supply captions and keywords. A chosen disk folder contributes only its name. Picking a single file shares no folder name.
 - Add folders or files from disk. Check the counts and previews, choose the model and sampling rate, then confirm **Describe**. **Add source** returns to the source list. Later additions use the current queue settings.
 - Select a source in the sidebar to browse just its items. **Everything** counts each file once. Filter by media type or queue status. The arrow keys move between items. Command-F focuses search and Escape closes the details or clears the search.
 

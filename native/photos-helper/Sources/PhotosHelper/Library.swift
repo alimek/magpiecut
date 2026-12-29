@@ -64,13 +64,26 @@ func listAlbums() throws {
   }
 }
 
-func listAlbum(id: String) async throws {
+// Only user-created collections can supply context. Favourites and the camera roll
+// can also be chosen in the picker, but their titles say nothing about the occasion.
+private func userAlbum(_ collection: PHAssetCollection) -> String? {
+  guard collection.assetCollectionType == .album else { return nil }
+  switch collection.assetCollectionSubtype {
+  case .albumRegular, .albumSyncedAlbum, .albumCloudShared:
+    return collection.localizedTitle
+  default: return nil
+  }
+}
+
+func listAlbum(id: String, context: Bool) async throws {
   try requireAccess()
   let found = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil)
   guard let collection = found.firstObject else {
     throw Failure(.albumNotFound, "The album is no longer in Photos")
   }
-  await emitAssets(all(PHAsset.fetchAssets(in: collection, options: mediaOptions())))
+  let assets = all(PHAsset.fetchAssets(in: collection, options: mediaOptions(context: context)))
+  let titles = [userAlbum(collection)].compactMap { $0 }
+  await emitAssets(assets, albums: context ? { _ in titles } : nil)
 }
 
 // MARK: - Items
@@ -99,7 +112,10 @@ func findAsset(local: String, cloud: String?) throws -> PHAsset {
   throw Failure(.assetNotFound, "The item is no longer in Photos")
 }
 
-private func emitAssets(_ assets: [PHAsset], requestedAs: [String: [String]] = [:]) async {
+private func emitAssets(
+  _ assets: [PHAsset], requestedAs: [String: [String]] = [:],
+  albums: ((String) -> [String])? = nil
+) async {
   // PhotoKit asks for one large lookup of cloud identifiers instead of many small ones.
   let cloud = cloudIdentifiers(for: assets.map(\.localIdentifier))
   let batchSize = 32
@@ -108,9 +124,10 @@ private func emitAssets(_ assets: [PHAsset], requestedAs: [String: [String]] = [
     let messages = await withTaskGroup(of: (Int, AssetMessage).self) { group in
       for (index, asset) in batch.enumerated() {
         let id = asset.localIdentifier
+        let titles = albums?(id)
         group.addTask {
           let message = await describe(
-            asset, cloudIdentifier: cloud[id], requestedAs: requestedAs[id] ?? [])
+            asset, cloudIdentifier: cloud[id], requestedAs: requestedAs[id] ?? [], albums: titles)
           return (index, message)
         }
       }
@@ -121,7 +138,7 @@ private func emitAssets(_ assets: [PHAsset], requestedAs: [String: [String]] = [
 }
 
 private func describe(
-  _ asset: PHAsset, cloudIdentifier: String?, requestedAs: [String]
+  _ asset: PHAsset, cloudIdentifier: String?, requestedAs: [String], albums: [String]?
 ) async -> AssetMessage {
   var resources: [AssetMessage.Resource] = []
   for (role, resource) in contentResources(of: asset) {
@@ -129,7 +146,17 @@ private func describe(
       .init(
         role: role, filename: resource.originalFilename, isLocal: await isOnThisMac(resource)))
   }
+  var context = albums.map { PhotoContext(albums: $0) }
+  // Photos 9xx ships with the macOS 27 SDK. The deployment target remains macOS 15.
+  #if canImport(Photos, _version: 900)
+    if #available(macOS 27, *), context != nil {
+      let metadata = asset.extendedMetadata
+      context?.caption = metadata.caption
+      context?.keywords = metadata.keywords.isEmpty ? nil : metadata.keywords
+    }
+  #endif
   return AssetMessage(
+    context: context,
     localIdentifier: asset.localIdentifier,
     cloudIdentifier: cloudIdentifier,
     requestedAs: requestedAs,
@@ -148,8 +175,11 @@ private func describe(
 
 // MARK: - Fetching
 
-private func mediaOptions() -> PHFetchOptions {
+private func mediaOptions(context: Bool = false) -> PHFetchOptions {
   let options = PHFetchOptions()
+  #if canImport(Photos, _version: 900)
+    if #available(macOS 27, *) { options.prefetchAssetExtendedMetadata = context }
+  #endif
   options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
   options.predicate = NSPredicate(
     format: "mediaType == %d OR mediaType == %d",
@@ -192,7 +222,20 @@ private func localIdentifiers(for cloud: [String]) -> [String: String] {
 
 func listLibrary() async throws {
   try requireAccess()
-  await emitAssets(all(PHAsset.fetchAssets(with: mediaOptions())))
+  // One fetch per album, never a membership query per picture. Only a whole-library
+  // scan visits albums other than the ones selected individually.
+  var albums: [String: [String]] = [:]
+  let collections = PHAssetCollection.fetchAssetCollections(
+    with: .album, subtype: .any, options: nil)
+  for collection in all(collections) {
+    guard let title = userAlbum(collection) else { continue }
+    for asset in all(PHAsset.fetchAssets(in: collection, options: mediaOptions())) {
+      albums[asset.localIdentifier, default: []].append(title)
+    }
+  }
+  await emitAssets(all(PHAsset.fetchAssets(with: mediaOptions(context: true)))) {
+    albums[$0] ?? []
+  }
 }
 
 private final class Observer: NSObject, PHPhotoLibraryChangeObserver {

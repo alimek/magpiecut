@@ -61,6 +61,7 @@ export const breaksOffBefore = (
 
 type Facts = {
   readonly capturedAt?: string;
+  readonly cameraTime?: string;
   readonly height: number;
   readonly location?: { readonly latitude: number; readonly longitude: number };
   readonly width: number;
@@ -125,8 +126,11 @@ export const videoFacts = ({ format, streams = [] }: ProbeOutput): VideoFacts | 
 
   const tags = format?.tags ?? {};
   // Apple's own tag keeps the time zone and survives an export, unlike `creation_time`.
-  const capturedAt =
-    parseDate(tags["com.apple.quicktime.creationdate"]) ?? parseDate(tags["creation_time"]);
+  const original = tags["com.apple.quicktime.creationdate"];
+  const date = parseDate(original) ? original : tags["creation_time"];
+  const capturedAt = parseDate(date);
+  const cameraTime =
+    capturedAt && date?.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.\d+)?$/u);
   const location = parsePlace(tags["com.apple.quicktime.location.ISO6709"] ?? tags["location"]);
   const frameRate = frameRateOf(parseRate(video.avg_frame_rate), parseRate(video.r_frame_rate));
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
@@ -134,6 +138,7 @@ export const videoFacts = ({ format, streams = [] }: ProbeOutput): VideoFacts | 
 
   return {
     ...(capturedAt === undefined ? null : { capturedAt }),
+    ...(cameraTime && { cameraTime: cameraTime[1] + " " + cameraTime[2] }),
     durationMs,
     ...(frameRate === undefined ? null : { frameRate }),
     hasAudio: streams.some((stream) => stream.codec_type === "audio"),
@@ -145,6 +150,7 @@ export const videoFacts = ({ format, streams = [] }: ProbeOutput): VideoFacts | 
 };
 
 export const pictureFacts = (file: PictureFile): PictureFacts => ({
+  ...(file.cameraTime && { cameraTime: file.cameraTime }),
   ...(file.capturedAt === undefined ? null : { capturedAt: file.capturedAt }),
   height: file.height,
   kind: "photo",
@@ -162,6 +168,7 @@ export const diskFileToAsset = (path: string, facts: FileFacts): MediaAsset => {
   const source = { _tag: "Disk", path } as const;
   return {
     availability: "local",
+    ...(facts.cameraTime && { cameraTime: facts.cameraTime }),
     ...(facts.capturedAt === undefined ? null : { capturedAt: facts.capturedAt }),
     ...(facts.kind === "photo" ? null : { durationMs: facts.durationMs }),
     filename: basename(path),

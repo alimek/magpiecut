@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { MediaAsset } from "@magpiecut/core";
 import { Effect, Stream } from "effect";
+import { captureTime } from "../src/describe.ts";
 import { describeFootage, needsDescription } from "../src/index.ts";
 import type { AiTool } from "../src/index.ts";
 import { asset, description, scriptedTool } from "./footage.ts";
@@ -55,6 +56,18 @@ const collect = (
     }),
   );
 };
+
+it("uses the capture place's clock across midnight and daylight saving, or labels UTC", () => {
+  const winter = "2024-12-31T23:10:00Z";
+  expect(captureTime(winter, "Asia/Bangkok")).toEqual({ local: "2025-01-01 06:10:00" });
+  expect(captureTime(winter, "Europe/Warsaw")).toEqual({ local: "2025-01-01 00:10:00" });
+  expect(captureTime("2024-06-30T23:10:00Z", "Europe/Warsaw")).toEqual({
+    local: "2024-07-01 01:10:00",
+  });
+  expect(captureTime(winter)).toEqual({ utc: "2024-12-31T23:10:00.000Z" });
+  expect(captureTime(winter, "Unknown")).toEqual(captureTime(winter));
+  expect(captureTime()).toBeUndefined();
+});
 
 describe("choosing what to describe", () => {
   it("skips footage already described with the same prompt", () => {

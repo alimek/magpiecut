@@ -48,7 +48,14 @@ struct Place: Encodable {
   let longitude: Double
 }
 
+struct PhotoContext: Encodable {
+  let albums: [String]
+  var caption: String?
+  var keywords: [String]?
+}
+
 struct AssetMessage: Encodable {
+  let context: PhotoContext?
   struct Resource: Encodable {
     let role: ResourceRole
     let filename: String
@@ -98,6 +105,7 @@ struct PictureMessage: Encodable {
   let width: Int
   let height: Int
   let capturedAt: String?
+  let cameraTime: String?
   let location: Place?
 }
 

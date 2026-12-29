@@ -121,12 +121,31 @@ it("never exports over an earlier export of the same version", () => {
 
 describe("permission to use a tool", () => {
   it("only carries approval across runs of the same job with the same tool", () => {
-    const saved = { consents: [{ role: "describe", tool: "codex" }] } as const;
+    const saved = { consents: [{ role: "describe", tool: "codex", version: 2 }] } as const;
     expect(hasConsent({}, saved.consents[0])).toBe(false);
     expect(hasConsent(saved, saved.consents[0])).toBe(true);
     expect(hasConsent(saved, { role: "plan", tool: "codex" })).toBe(false);
     expect(hasConsent(saved, { role: "pictures", tool: "codex" })).toBe(false);
     expect(hasConsent(saved, { role: "describe", tool: "claude" })).toBe(false);
+  });
+  it("asks again before sharing more context with an already approved destination", () => {
+    for (const role of ["describe", "libraryChat"] as const) {
+      const grant = { role, tool: "codex" } as const;
+      expect(hasConsent({ consents: [grant] }, grant)).toBe(false);
+      expect(hasConsent({ consents: [{ ...grant, version: 2 }] }, grant)).toBe(true);
+    }
+    const own = {
+      server: { address: "http://localhost:8000/v1", api: "openai", contextTokens: 4096 },
+      models: [],
+      checked: [],
+    } as const;
+    expect(hasConsent({ own }, { role: "describe", tool: "own" })).toBe(false);
+    expect(
+      hasConsent(
+        { consents: [{ role: "pictures", tool: "codex" }] },
+        { role: "pictures", tool: "codex" },
+      ),
+    ).toBe(true);
   });
   const available = {
     name: "Local CLI",
@@ -234,7 +253,9 @@ it("binds a remote model permission to the exact server and job", () => {
     models: [],
     checked: [],
   } as const;
-  const consents = [{ tool: "own", role: "describe", destination: own.server.address }] as const;
+  const consents = [
+    { tool: "own", role: "describe", version: 2, destination: own.server.address },
+  ] as const;
   expect(hasConsent({ own, consents }, { role: "describe", tool: "own" })).toBe(true);
   expect(hasConsent({ own, consents }, { role: "chat", tool: "own" })).toBe(false);
   expect(

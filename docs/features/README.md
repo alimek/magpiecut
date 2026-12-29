@@ -7,7 +7,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | Feature                         | State   | What it does                                                                      |
 | ------------------------------- | ------- | --------------------------------------------------------------------------------- |
 | [Footage](footage.md)           | Working | Finds photos, videos and Live Photos and detects replaced files on disk           |
-| [Descriptions](descriptions.md) | Working | Finds timed scenes, events, spoken phrases and sounds in selected footage         |
+| [Descriptions](descriptions.md) | Working | Describes footage in context and finds moments by place, album, speech or sound   |
 | [AI tools](tools.md)            | Working | Chooses a tool, model and thinking level for descriptions and film chat           |
 | [Your model](tools.md)          | Working | Settings tests your server and lets you pick a model for each job                 |
 | [Film chat](corrections.md)     | Working | Starts with one message, searches the library and saves edits and chat steps      |

@@ -10,10 +10,12 @@ import {
 } from "@magpiecut/core";
 import { serverOption } from "./models";
 import type { modelServers } from "./models";
+import { descriptionPlaces } from "./description-places";
 import { descriptionFrames } from "./description-frames";
 import {
   setToolTemporaryRoot,
   describeFootage,
+  needsDescription,
   discoverTools,
   toolOptions,
   toolFailureReason,
@@ -157,15 +159,18 @@ function consentFor(choices: Tools, role: ToolRole): Consent | undefined {
 function destination(preferences: Preferences) {
   return preferences.own && modelAddress(preferences.own.server.address);
 }
+// Separate from the prompt version. Only a wider disclosure needs fresh consent.
+const contextConsent = (role: Consent["role"]) => role === "describe" || role === "libraryChat";
 export function hasConsent(preferences: Preferences, { role, tool }: Consent) {
   const endpoint = destination(preferences);
-  if (tool === "own" && endpoint?.local) {
+  if (tool === "own" && endpoint?.local && !contextConsent(role)) {
     return true;
   }
   return (
     preferences.consents?.some(
       (entry) =>
         entry.role === role &&
+        (!contextConsent(role) || entry.version === 2) &&
         entry.tool === tool &&
         (tool !== "own" || (!!endpoint && entry.destination === endpoint.address)),
     ) ?? false
@@ -235,8 +240,11 @@ export function editing(
     if (consent.tool === "own" && !endpoint) {
       return false;
     }
-    const grant =
-      consent.tool === "own" && endpoint ? { ...consent, destination: endpoint.address } : consent;
+    const grant = {
+      ...consent,
+      ...(contextConsent(consent.role) && { version: 2 }),
+      ...(consent.tool === "own" && endpoint && { destination: endpoint.address }),
+    };
     if (!(yield* ask(grant))) {
       return false;
     }
@@ -363,6 +371,7 @@ export function editing(
     const tool = tools.find((item) => item.info.id === selected);
     return { selected, sources: tool?.speech ? [tool.speech] : [] };
   });
+  const locate = descriptionPlaces(store.db, library);
   const describe = Effect.fnUntraced(function* (
     assets: ReadonlyArray<MediaAsset>,
     quality: DescriptionQuality,
@@ -381,22 +390,28 @@ export function editing(
         existing.delete(id);
       }
     }
+    // Lookups run alongside frame preparation and are cancelled with this request.
+    // Read the latest names at prompt time, including on video parts and retries.
+    const located = assets.filter(
+      ({ id, location }) => location && needsDescription(existing.get(id), quality),
+    );
+    if (located.length) {
+      yield* Effect.forkChild(locate(located, language).pipe(Effect.ignore));
+    }
     const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads, language);
-    const ask: typeof tool.ask = (request) => requests.withPermit(tool.ask(request));
-    yield* describeFootage(
-      { ...tool, ask },
-      {
-        assets,
-        existing,
-        loadFrames: (asset, input, part) =>
-          loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
-        onProgress: onPart,
-        ...((model !== "default" || tool.info.id === "own") && { model }),
-        ...(thinking && { thinking }),
-        quality,
-        language,
-      },
-    ).pipe(
+    yield* describeFootage(tool, {
+      assets,
+      requests,
+      existing,
+      context: (asset) => store.db.context(asset.id),
+      loadFrames: (asset, input, part) =>
+        loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
+      onProgress: onPart,
+      ...((model !== "default" || tool.info.id === "own") && { model }),
+      ...(thinking && { thinking }),
+      quality,
+      language,
+    }).pipe(
       Stream.runForEach((description) =>
         Effect.gen(function* () {
           yield* store.saveDescription(description);

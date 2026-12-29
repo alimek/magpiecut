@@ -1,7 +1,14 @@
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AssetId, DESCRIPTION_PROMPT_VERSION, needsDescription, ProjectId } from "@magpiecut/core";
+import { DatabaseSync } from "node:sqlite";
+import {
+  AlbumId,
+  AssetId,
+  DESCRIPTION_PROMPT_VERSION,
+  needsDescription,
+  ProjectId,
+} from "@magpiecut/core";
 import type { AssetDescription, MediaAsset, Project } from "@magpiecut/core";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -88,6 +95,71 @@ describe("library choices", () => {
     }
   });
 
+  it("pauses an older running queue before refresh and remembers an explicit restart", async () => {
+    db.reconcile("all", [item(boat)]);
+    const old = { ...note(), promptVersion: DESCRIPTION_PROMPT_VERSION - 1 };
+    db.save(old);
+    db.resume(options);
+    db.close();
+    const previous = new DatabaseSync(join(root, "library.sqlite"));
+    previous.prepare("UPDATE settings SET promptVersion=?").run(old.promptVersion);
+    previous.close();
+    db = await open();
+    expect(db.state([])).toMatchObject({ paused: "paused", waiting: 1, renew: 1, options });
+    expect(db.description(boat.id)).toEqual(old);
+    expect(db.search({ text: "zolty" })).toHaveLength(1);
+    db.resume(options);
+    db.save(note());
+    db.close();
+    db = await open();
+    db.reconcile("all", [item(boat), item(clip("new"))]);
+    expect(db.state([])).toMatchObject({ paused: null, waiting: 1, renew: 0, done: 1 });
+  });
+
+  it("only sends approximate positions and caches a separate name for each language", () => {
+    const a = { ...boat, location: { latitude: 7.68123, longitude: 98.77234 } };
+    const b = { ...clip("boat2"), location: { latitude: 7.68124, longitude: 98.77233 } };
+    db.reconcile("all", [item(a), item(b)]);
+    const [lookup] = db.locate([a], "pl");
+    if (!lookup) {
+      throw new Error("Missing lookup");
+    }
+    expect(lookup).toMatchObject({ latitude: 7.68, longitude: 98.77 });
+    db.savePlace(lookup.area, { name: "Tajlandia" });
+    expect(db.locate([b], "pl")).toEqual([]);
+    expect(db.context(b.id).place).toBe("Tajlandia");
+    expect(db.locate([b], "en")).toHaveLength(1);
+    expect(db.context(b.id).place).toBeUndefined();
+  });
+
+  it("keeps only the context of chosen sources, even when the same item remains", () => {
+    db.add("one", { _tag: "Album", albumId: AlbumId.make("one"), title: "Rejs" }, "Rejs");
+    db.reconcile("all", [{ ...item(boat), context: { albums: ["Rejs", "Wakacje"] } }]);
+    db.reconcile("one", [
+      { ...item(boat), context: { albums: ["Rejs"], caption: "Poranek", keywords: ["Wyspy"] } },
+    ]);
+    db.save(note());
+    expect(db.search({ text: "wakacje" })).toHaveLength(2);
+    db.remove("all");
+    expect(db.context(boat.id)).toEqual({
+      albums: ["Rejs"],
+      caption: "Poranek",
+      keywords: ["Wyspy"],
+    });
+    expect(db.search({ text: "wakacje" })).toHaveLength(0);
+    db.reconcile("one", [{ ...item(boat), context: { albums: ["Wycieczka"] } }]);
+    expect(db.search({ text: "rejs" })).toHaveLength(0);
+    expect(db.search({ text: "wyci" })).toHaveLength(2);
+  });
+
+  it("uses only the chosen folder name and ignores individual file names", () => {
+    db.add("f", { _tag: "Folder", path: "private/trip" }, "trip");
+    db.add("file", { _tag: "File", path: "private/trip/file.mov" }, "file.mov");
+    db.reconcile("f", [item(boat)]);
+    db.reconcile("file", [item(boat)]);
+    expect(db.context(boat.id)).toEqual({ folders: ["trip"] });
+  });
+
   it("only approves cloud items shown in this offer and still chosen", () => {
     const first = clip("first", true),
       second = clip("second", true),
@@ -152,6 +224,36 @@ describe("library choices", () => {
 });
 
 describe("finding the exact moment", () => {
+  it("finds late place names and album names together with the exact moment in both searches", async () => {
+    db.reconcile("all", [{ ...item(boat), context: { albums: ["Letnie wyprawy"] } }]);
+    db.save(note());
+    const [request] = db.locate([boat], "en");
+    if (!request) {
+      throw new Error("Missing lookup");
+    }
+    const { area } = request;
+    db.savePlace(area, { name: "Brzegi, Małopolska, Polska", timeZone: "Europe/Warsaw" });
+    db.close();
+    db = await open();
+    expect(db.locate([boat], "en")).toEqual([]);
+    expect(db.context(boat.id).timeZone).toBe("Europe/Warsaw");
+    const scope = { sourceId: null, assetIds: [] };
+    const query = {
+      text: "polska malop brzegi wypraw zolty",
+      quality: "strong",
+      sourceId: "all",
+    } as const;
+    expect(db.search(query)).toHaveLength(1);
+    expect(db.searchFilm(scope, query).hits).toEqual(db.search(query));
+    expect(db.search({ ...query, quality: "skip" })).toHaveLength(0);
+    expect(db.searchFilm(scope, {}).overview?.places).toEqual([
+      { name: "Brzegi, Małopolska, Polska", files: 1 },
+    ]);
+    expect(db.description(boat.id)).toEqual(note());
+    db.reconcile("all", [item({ ...boat, location: { latitude: 55, longitude: 10 } })]);
+    expect(db.search({ text: "brzegi" })).toEqual([]);
+  });
+
   it("matches words across fields and folds accents in either direction without interpreting syntax", () => {
     db.reconcile("all", [item(boat)]);
     db.save(note());

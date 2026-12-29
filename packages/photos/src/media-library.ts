@@ -13,7 +13,7 @@ import { diskFileToAsset, macVideoFacts, pictureFacts, toResolvedMedia } from ".
 import type { FileFacts } from "./disk-file.ts";
 import { HelperFailed, MediaGone, MediaUnreadable, WriteFailed } from "./errors.ts";
 import type { MediaLibraryError } from "./errors.ts";
-import type { HelperMessage, PhotosItem } from "./helper-messages.ts";
+import type { HelperMessage, PhotoContext, PhotosItem } from "./helper-messages.ts";
 import { partsOf, photosItemToAsset } from "./photos-item.ts";
 import { makeCutShortCheck, makePhotosHelper, makeVideoProbe } from "./programs.ts";
 
@@ -78,7 +78,18 @@ export class MediaLibrary extends Context.Service<
     /** Shows the system's permission prompt if the user has not answered it before. */
     readonly requestPhotosAccess: Effect.Effect<PhotosAccess, MediaLibraryError>;
 
-    readonly listLibrary: Effect.Effect<ReadonlyArray<MediaAsset>, MediaLibraryError>;
+    /** Only an explicit library scan may read captions and user album names. */
+    readonly scanPhotos: (
+      album?: AlbumId,
+    ) => Effect.Effect<
+      ReadonlyArray<{ asset: MediaAsset; context: PhotoContext | undefined }>,
+      MediaLibraryError
+    >;
+    readonly placeName: (
+      latitude: number,
+      longitude: number,
+      language: "en" | "pl",
+    ) => Effect.Effect<{ name: string; timeZone?: string } | undefined, MediaLibraryError>;
     readonly listFiles: (
       path: string,
       folder: boolean,
@@ -536,9 +547,25 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     copyOriginal,
     getAssets,
     isCutShort: makeCutShortCheck(spawner, config.ffprobePath),
-    listLibrary: ask("asset", ["library"]).pipe(
-      Effect.map((items) => items.map(photosItemToAsset)),
-    ),
+    scanPhotos: (album) =>
+      ask(
+        "asset",
+        album === undefined ? ["library"] : ["album", "--id", album, "--context", "yes"],
+      ).pipe(
+        Effect.map((items) =>
+          items.map((item) => ({ asset: photosItemToAsset(item), context: item.context })),
+        ),
+      ),
+    placeName: (latitude, longitude, language) =>
+      ask("place", [
+        "place",
+        "--latitude",
+        String(latitude),
+        "--longitude",
+        String(longitude),
+        "--language",
+        language,
+      ]).pipe(Effect.map(([place]) => place)),
     listFiles: (path, folder) =>
       ask("file", ["files", "--path", path, "--folder", folder ? "yes" : "no"]),
     watchPhotos: (changed) =>

@@ -157,7 +157,8 @@ export const en: Messages = {
     toolLine: {
       checking: "Checking installed AI tools…",
       describe: (count, renew, quality, toolName) => {
-        const pictures = quality === "high" ? "as larger pictures" : "as small pictures";
+        const pictures =
+          quality === "high" ? "as larger pictures with context" : "as small pictures with context";
         const newCount = Math.max(0, count - renew);
         if (renew === 0) {
           return `${count} new ${pluralEn(count, "file", "files")}, ${pictures}, to ${toolName}.`;
@@ -236,7 +237,7 @@ export const en: Messages = {
       describe: "Connected. It can describe the library but can’t edit films.",
       edit: "Connected. It can edit films from descriptions but can’t see pictures.",
       neither: "This model can’t see pictures or use the timeline. Try another model.",
-      local: "Nothing leaves this Mac.",
+      local: "This model runs on this Mac.",
       errors: {
         https: "Use HTTPS for a server outside your local network.",
         name: "Enter the model name used by the server, then test again.",

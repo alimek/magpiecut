@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   AssetDescription,
+  AssetId,
   DESCRIPTION_PROMPT_VERSION,
   DescribingOptions,
   LibraryEntry,
@@ -19,9 +20,10 @@ import type {
   DescribingState,
   LibraryPage,
   LibraryQuery,
-  AssetId,
   Project,
 } from "@magpiecut/core";
+import type { DescriptionContext } from "@magpiecut/ai";
+import { PhotoContext } from "@magpiecut/photos";
 import { Effect, Schema as S } from "effect";
 
 export const Source = S.Union([
@@ -48,6 +50,10 @@ const schema = `
     item TEXT REFERENCES items(id), PRIMARY KEY(source,item)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS byItem ON members(item);
+  CREATE TABLE IF NOT EXISTS photoHints(
+    source TEXT, item TEXT, context TEXT NOT NULL, PRIMARY KEY(source,item),
+    FOREIGN KEY(source,item) REFERENCES members(source,item) ON DELETE CASCADE
+  ) WITHOUT ROWID;
   CREATE TEMP TABLE offered(id TEXT PRIMARY KEY) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS refresh(id TEXT PRIMARY KEY) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS descriptions(
@@ -63,6 +69,9 @@ const schema = `
   CREATE INDEX IF NOT EXISTS byQuality ON moments(quality);
   CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(
     text, content='', contentless_delete=1, prefix='2 3 4', detail=none
+  );
+  CREATE TABLE IF NOT EXISTS places(
+    area TEXT PRIMARY KEY, name TEXT NOT NULL, timeZone TEXT
   );
   CREATE TABLE IF NOT EXISTS settings(
     id INTEGER PRIMARY KEY CHECK(id=1), options TEXT, paused TEXT DEFAULT 'paused', migrated INTEGER DEFAULT 0
@@ -113,6 +122,19 @@ export const openLibrary = (root: string) =>
       const db = await openFile(join(root, "library.sqlite"));
       try {
         db.exec(schema);
+        // An older queue may have been running when the app quit. Only an explicit
+        // resume authorizes refreshing its notes under a new prompt.
+        if (db.prepare("PRAGMA user_version").get()?.["user_version"] === 0) {
+          db.exec(`BEGIN IMMEDIATE;
+            ALTER TABLE items ADD COLUMN area TEXT;
+            CREATE INDEX byArea ON items(area) WHERE area IS NOT NULL;
+            ALTER TABLE settings ADD COLUMN promptVersion INTEGER DEFAULT 0;
+            PRAGMA user_version=1;
+            COMMIT;`);
+        }
+        db.prepare(
+          "UPDATE settings SET paused='paused' WHERE paused IS NULL AND promptVersion<?",
+        ).run(DESCRIPTION_PROMPT_VERSION);
         return libraryDatabase(db);
       } catch (error) {
         db.close();
@@ -122,6 +144,7 @@ export const openLibrary = (root: string) =>
     catch: () => "StorageFailed" as const,
   });
 
+const decodeContext = S.decodeUnknownSync(S.fromJsonString(PhotoContext));
 const decodeAsset = S.decodeUnknownSync(S.fromJsonString(MediaAsset));
 const decodeOptions = S.decodeUnknownSync(S.NullOr(S.fromJsonString(DescribingOptions)));
 const decodePause = S.decodeUnknownSync(S.NullOr(PauseReason));
@@ -226,27 +249,104 @@ function libraryDatabase(db: DatabaseSync) {
   );
   const index = prepareWrite("INSERT INTO words(rowid,text) VALUES(?,?)");
   const completed = prepareWrite("UPDATE items SET failed=0, approved=0 WHERE id=?");
+  // Keep the hints with the membership that granted access. A narrower selection
+  // must not inherit names from a previous whole-library scan of the same item.
+  const sourceHints = db.prepare(`SELECT h.context, s.name, json_extract(s.source,'$._tag') AS kind
+    FROM members m LEFT JOIN photoHints h USING(source,item)
+    JOIN sources s ON s.id=m.source WHERE m.item=? AND NOT s.unavailable`);
+  const itemPlace = db.prepare(
+    "SELECT name,timeZone FROM items JOIN places USING(area) WHERE id=?",
+  );
+  function context(id: AssetId): DescriptionContext {
+    const albums = new Set<string>();
+    const folders = new Set<string>();
+    let caption: string | undefined;
+    let keywords: ReadonlyArray<string> | undefined;
+    for (const row of sourceHints.all(id)) {
+      if (row["kind"] === "Folder") {
+        folders.add(String(row["name"]));
+      } else if (row["context"]) {
+        const hints = decodeContext(row["context"]);
+        for (const name of hints.albums) {
+          if (name.trim()) {
+            albums.add(name);
+          }
+        }
+        caption ??= hints.caption;
+        keywords ??= hints.keywords;
+      }
+    }
+    const place = itemPlace.get(id);
+    return {
+      ...(albums.size && { albums: [...albums] }),
+      ...(folders.size && { folders: [...folders] }),
+      ...(caption && { caption }),
+      ...(keywords?.length && { keywords }),
+      ...(place?.["name"] && { place: String(place["name"]) }),
+      ...(place?.["timeZone"] && { timeZone: String(place["timeZone"]) }),
+    };
+  }
+  const ranges = db.prepare("SELECT id,summary FROM moments WHERE item=?");
+  function indexNote({ assetId, summary, details }: AssetDescription) {
+    const { albums = [], folders = [], place = "" } = context(assetId);
+    const common = fold([summary, details, place, ...albums, ...folders].join(" "));
+    for (const row of ranges.all(assetId)) {
+      index.run(row["id"] ?? null, common + " " + fold(String(row["summary"])));
+    }
+  }
+  function reindex(id: AssetId) {
+    const note = description(id);
+    if (note) {
+      clearText.run(id);
+      indexNote(note);
+    }
+  }
+  const setArea = prepareWrite("UPDATE items SET area=? WHERE id=? AND area IS NOT ?");
+  const knownArea = db.prepare("SELECT 1 FROM places WHERE area=?");
+  // One write transaction per batch, even when all eight photos have GPS.
+  function locate(assets: ReadonlyArray<MediaAsset>, language: "en" | "pl") {
+    return transaction(() =>
+      assets.flatMap(({ id, location }) => {
+        if (!location) {
+          return [];
+        }
+        // About a kilometre. The cache and the helper see exactly the same point.
+        const latitude = Number(location.latitude.toFixed(2));
+        const longitude = Number(location.longitude.toFixed(2));
+        const area = JSON.stringify([language, latitude, longitude]);
+        if (setArea.run(area, id, area).changes) {
+          reindex(id);
+        }
+        return knownArea.get(area) ? [] : [{ area, latitude, longitude, id }];
+      }),
+    );
+  }
+  function savePlace(area: string, place: { name: string; timeZone?: string }) {
+    transaction(() => {
+      prepareWrite("INSERT OR REPLACE INTO places VALUES(?,?,?)").run(
+        area,
+        place.name,
+        place.timeZone ?? null,
+      );
+      // A late answer still makes finished notes searchable without another AI request.
+      for (const row of db.prepare("SELECT id FROM items WHERE area=?").all(area)) {
+        reindex(AssetId.make(String(row["id"])));
+      }
+    });
+  }
   function put(note: AssetDescription) {
-    const { assetId: id, summary, details, moments } = note;
+    const { assetId: id, summary, moments } = note;
     clearText.run(id);
     clearMoments.run(id);
     write.run(id, JSON.stringify(note), note.promptVersion ?? 0, note.inputQuality);
-    const context = fold(summary + " " + details);
     // Stills and old notes with no ranges have one whole-item match.
     for (const moment of moments.length
       ? moments
       : [{ startMs: 0, endMs: null, summary, quality: "good", kind: "scene" }]) {
       const kind = moment.kind ?? "scene";
-      const { lastInsertRowid } = addMoment.run(
-        id,
-        moment.startMs,
-        moment.endMs,
-        kind,
-        moment.quality,
-        moment.summary,
-      );
-      index.run(lastInsertRowid, context + " " + fold(moment.summary));
+      addMoment.run(id, moment.startMs, moment.endMs, kind, moment.quality, moment.summary);
     }
+    indexNote(note);
     completed.run(id);
     prepareWrite("DELETE FROM refresh WHERE id=?").run(id);
   }
@@ -256,10 +356,11 @@ function libraryDatabase(db: DatabaseSync) {
     ON CONFLICT(id) DO UPDATE SET asset=excluded.asset, mediaKind=excluded.mediaKind,
       captured=excluded.captured,duration=excluded.duration,latitude=excluded.latitude,
       longitude=excluded.longitude,cloud=excluded.cloud,
+      area=CASE WHEN items.latitude IS excluded.latitude AND items.longitude IS excluded.longitude THEN items.area END,
       failed=CASE WHEN items.cloud<>excluded.cloud THEN 0 ELSE items.failed END
     WHERE items.asset<>excluded.asset`);
   function rememberItem(asset: MediaAsset, stamp: string | null) {
-    saveItem.run(
+    return saveItem.run(
       asset.id,
       JSON.stringify(asset),
       stamp,
@@ -271,7 +372,11 @@ function libraryDatabase(db: DatabaseSync) {
       Number(asset.availability === "cloudOnly"),
     );
   }
-  const link = prepareWrite("INSERT OR IGNORE INTO members VALUES(?,?)");
+  const link = prepareWrite("INSERT OR IGNORE INTO members(source,item) VALUES(?,?)");
+  const setHints = prepareWrite(
+    "INSERT OR REPLACE INTO photoHints(source,item,context) VALUES(?,?,?)",
+  );
+  const clearHints = prepareWrite("DELETE FROM photoHints WHERE source=? AND item=?");
   const hasItem = db.prepare("SELECT 1 FROM items WHERE id=?");
   const findItem = db.prepare("SELECT asset,stamp FROM items WHERE id=?");
   function stored(id: AssetId) {
@@ -294,30 +399,72 @@ function libraryDatabase(db: DatabaseSync) {
   }
   function reconcile(
     id: string,
-    items: ReadonlyArray<{ asset: MediaAsset; stamp: string | null }>,
+    items: ReadonlyArray<{
+      asset: MediaAsset;
+      stamp: string | null;
+      context?: PhotoContext | undefined;
+    }>,
   ) {
     transaction(() => {
-      if (!db.prepare("SELECT 1 FROM sources WHERE id=?").get(id)) {
+      const source = db.prepare("SELECT unavailable FROM sources WHERE id=?").get(id);
+      if (!source) {
         return;
       }
       prepareWrite("UPDATE sources SET unavailable=0 WHERE id=?").run(id);
-      const old = new Set(
+      const old = new Map(
         db
-          .prepare("SELECT item FROM members WHERE source=?")
+          .prepare(
+            "SELECT item,context FROM members LEFT JOIN photoHints USING(source,item) WHERE source=?",
+          )
           .all(id)
-          .map((row) => String(row["item"])),
+          .map((row) => [AssetId.make(String(row["item"])), row["context"]]),
       );
-      for (const { asset, stamp } of items) {
-        rememberItem(asset, stamp);
-        if (!old.delete(asset.id)) {
+      for (const { asset, stamp, context } of items) {
+        const changed = rememberItem(asset, stamp).changes;
+        const hints =
+          context && (context.albums.length || context.caption || context.keywords?.length)
+            ? JSON.stringify(context)
+            : null;
+        const previous = old.get(asset.id);
+        if (previous === undefined) {
           link.run(id, asset.id);
         }
+        if (previous !== hints) {
+          if (hints) {
+            setHints.run(id, asset.id, hints);
+          } else if (previous) {
+            clearHints.run(id, asset.id);
+          }
+        }
+        // A corrected GPS position invalidates the previously indexed name too.
+        if (previous !== hints || source["unavailable"] || changed) {
+          reindex(asset.id);
+        }
+        old.delete(asset.id);
       }
       const unlink = prepareWrite("DELETE FROM members WHERE source=? AND item=?");
-      for (const item of old) {
+      for (const item of old.keys()) {
         unlink.run(id, item);
+        reindex(item);
       }
       forgetRemoved();
+    });
+  }
+  function hideSource(id: string, remove: boolean) {
+    transaction(() => {
+      const members = db.prepare("SELECT item FROM members WHERE source=?").all(id);
+      prepareWrite(
+        remove ? "DELETE FROM sources WHERE id=?" : "UPDATE sources SET unavailable=1 WHERE id=?",
+      ).run(id);
+      for (const row of members) {
+        reindex(AssetId.make(String(row["item"])));
+      }
+      if (remove) {
+        db.exec(
+          "UPDATE settings SET paused='paused',options=NULL WHERE NOT EXISTS (SELECT 1 FROM sources)",
+        );
+        forgetRemoved();
+      }
     });
   }
   function countMatches(query: LibraryQuery) {
@@ -347,7 +494,7 @@ function libraryDatabase(db: DatabaseSync) {
           : `items WHERE id IN (${activeSource})`;
     const args =
       sourceId === undefined ? [JSON.stringify(assetIds)] : sourceId === null ? [] : [sourceId];
-    const items = `(SELECT id,mediaKind,captured,latitude,longitude FROM ${scope})`;
+    const items = `(SELECT id,mediaKind,captured,latitude,longitude,area FROM ${scope})`;
     const counts = db
       .prepare(`SELECT count(*) AS files, count(d.id) AS described
       FROM ${items} i LEFT JOIN descriptions d ON i.id=d.id`)
@@ -363,17 +510,25 @@ function libraryDatabase(db: DatabaseSync) {
       max(captured) AS latest FROM ${items} GROUP BY mediaKind`)
       .all(...args);
     const places = db
-      .prepare(`SELECT round(latitude,1) AS lat, round(longitude,1) AS lon,
-      count(*) AS files FROM ${items} WHERE latitude IS NOT NULL AND longitude IS NOT NULL
-      GROUP BY lat,lon ORDER BY files DESC LIMIT 8`)
-      .all(...args);
+      .prepare(`SELECT nullif(name,'') AS place,
+      CASE WHEN coalesce(name,'')='' THEN round(latitude,1) END AS lat,
+      CASE WHEN coalesce(name,'')='' THEN round(longitude,1) END AS lon,
+      count(*) AS files FROM ${items} LEFT JOIN places USING(area)
+      WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+      GROUP BY place,lat,lon ORDER BY files DESC LIMIT 8`)
+      .all(...args)
+      .map(({ place, lat, lon, files }) => (place ? { name: place, files } : { lat, lon, files }));
     const sources =
       sourceId === undefined
         ? []
         : db
-            .prepare(`SELECT substr(name,1,80) AS name,
-      count(*) AS files FROM sources s JOIN members m ON s.id=m.source WHERE NOT unavailable
-      ${sourceId === null ? "" : "AND s.id=?"} GROUP BY s.id ORDER BY files DESC LIMIT 12`)
+            .prepare(`SELECT substr(title,1,80) AS name,files FROM (
+        SELECT CASE WHEN json_extract(s.source,'$._tag')='Album'
+          THEN json_extract(h.context,'$.albums[0]') ELSE s.name END AS title,
+          count(*) AS files FROM members m LEFT JOIN photoHints h USING(source,item)
+          JOIN sources s ON s.id=m.source WHERE NOT unavailable
+          ${sourceId === null ? "" : "AND s.id=?"} GROUP BY s.id
+      ) WHERE title IS NOT NULL ORDER BY files DESC LIMIT 12`)
             .all(...args);
     return { waiting, overview: { files, described, kinds, places, sources } };
   }
@@ -533,6 +688,9 @@ function libraryDatabase(db: DatabaseSync) {
   }
   return {
     counts,
+    context,
+    locate,
+    savePlace,
     countMatches,
     offerDownloads,
     acceptDownloads,
@@ -588,23 +746,17 @@ function libraryDatabase(db: DatabaseSync) {
         name,
       );
     },
-    unavailable: (id: string) => {
-      prepareWrite("UPDATE sources SET unavailable=1 WHERE id=?").run(id);
-    },
-    remove: (id: string) =>
-      transaction(() => {
-        prepareWrite("DELETE FROM sources WHERE id=?").run(id);
-        db.exec(
-          "UPDATE settings SET paused='paused',options=NULL WHERE NOT EXISTS (SELECT 1 FROM sources)",
-        );
-        forgetRemoved();
-      }),
+    unavailable: (id: string) => hideSource(id, false),
+    remove: (id: string) => hideSource(id, true),
     pause: (reason: PauseReason) => {
       prepareWrite("UPDATE settings SET paused=?").run(reason);
     },
     resume: (options: DescribingOptions) =>
       transaction(() => {
-        prepareWrite("UPDATE settings SET paused=NULL, options=?").run(JSON.stringify(options));
+        prepareWrite("UPDATE settings SET paused=NULL, options=?,promptVersion=?").run(
+          JSON.stringify(options),
+          DESCRIPTION_PROMPT_VERSION,
+        );
         db.exec("UPDATE items SET failed=0");
       }),
     fail: (id: AssetId) => {
