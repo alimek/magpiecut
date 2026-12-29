@@ -1,8 +1,10 @@
 import { toolGuideUrl } from "@magpiecut/ai";
-import type { ToolOption } from "@magpiecut/core";
+import type { ToolOption, Tools } from "@magpiecut/core";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  buildPausedJobModel,
   buildToolJobRowModel,
+  getJobBlockReason,
   isToolOptionSelectable,
   parseToolChoiceValue,
 } from "../src/renderer/rules/tool-rules";
@@ -171,5 +173,173 @@ describe("tool job row rules", () => {
     expect(model.isOff).toBe(true);
     expect(model.selectValue).toBe("off");
     expect(model.problem).toBeNull();
+  });
+});
+
+describe("job readiness and paused describing rules", () => {
+  it("explains when an installed tool can plan but cannot describe", () => {
+    const tools: Tools = {
+      installed: [
+        {
+          id: "claude",
+          canAnswerAsJson: true,
+          canLookAtPictures: false,
+          canMakePictures: false,
+        },
+      ],
+      describe: null,
+      plan: { tool: "claude", model: "opus" },
+      pictures: null,
+      jobs: [
+        {
+          role: "describe",
+          preference: "automatic",
+          selected: null,
+          options: [{ ...baseOption, version: null, blocked: "missing" }],
+          lastFailure: null,
+        },
+        {
+          role: "plan",
+          preference: "automatic",
+          selected: "claude",
+          options: [baseOption],
+          lastFailure: null,
+        },
+      ],
+    };
+
+    expect(getJobBlockReason("describe", tools, true)).toEqual({
+      kind: "roleUnsupported",
+      action: "settings",
+      guideToolId: "claude",
+    });
+    expect(getJobBlockReason("plan", tools, true)).toBeNull();
+  });
+
+  it("explains when a job is turned off or has a blocked tool", () => {
+    const signedOutClaude: ToolOption = {
+      ...baseOption,
+      account: "signedOut",
+      blocked: "signedOut",
+    };
+    const tools: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+      ],
+      describe: null,
+      plan: null,
+      pictures: null,
+      jobs: [
+        {
+          role: "describe",
+          preference: null,
+          selected: null,
+          options: [baseOption],
+          lastFailure: null,
+        },
+        {
+          role: "plan",
+          preference: "automatic",
+          selected: null,
+          options: [signedOutClaude],
+          lastFailure: null,
+        },
+      ],
+    };
+
+    expect(getJobBlockReason("describe", tools, true)).toEqual({
+      kind: "turnedOff",
+      action: "settings",
+    });
+    expect(getJobBlockReason("plan", tools, true)).toEqual({
+      kind: "signedOut",
+      toolName: "Claude Code",
+      action: "settings",
+    });
+    expect(getJobBlockReason("plan", tools, false)).toBeNull();
+  });
+
+  it("builds a paused describing model preferring a ready alternative without auto-switching", () => {
+    const missingAntigravity: ToolOption = {
+      ...baseOption,
+      id: "antigravity",
+      name: "Antigravity",
+      command: "agy",
+      version: null,
+      blocked: "missing",
+    };
+    const tools: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+        { id: "codex", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: true },
+      ],
+      describe: { tool: "claude", model: "haiku" },
+      plan: { tool: "claude", model: "opus" },
+      pictures: "codex",
+      jobs: [
+        {
+          role: "describe",
+          preference: "automatic",
+          selected: "claude",
+          options: [baseOption, codexReady, missingAntigravity, unverifiedOption],
+          lastFailure: { tool: "claude", reason: "limitReached" },
+        },
+      ],
+    };
+
+    const paused = buildPausedJobModel("describe", tools);
+    expect(paused).not.toBeNull();
+    expect(paused?.failedToolId).toBe("claude");
+    expect(paused?.failureReason).toBe("limitReached");
+    expect(paused?.defaultSelection).toBe("codex");
+    expect(paused?.options.map((o) => o.option.id)).toEqual(["claude", "codex", "antigravity"]);
+    expect(paused?.options[0]).toMatchObject({
+      isFailedTool: true,
+      reason: "limitReached",
+    });
+    expect(paused?.options[1]).toMatchObject({
+      isFailedTool: false,
+      selectable: true,
+      reason: null,
+    });
+    expect(paused?.options[2]).toMatchObject({
+      selectable: false,
+      reason: "missing",
+      guideToolId: "antigravity",
+    });
+  });
+
+  it("leaves defaultSelection null when no verified tool can run", () => {
+    const signedOutClaude: ToolOption = {
+      ...baseOption,
+      account: "signedOut",
+      blocked: "signedOut",
+    };
+    const perUseCodex: ToolOption = {
+      ...codexReady,
+      cost: { _tag: "PerUse" },
+      blocked: "checkAccount",
+    };
+    const tools: Tools = {
+      installed: [
+        { id: "claude", canAnswerAsJson: true, canLookAtPictures: true, canMakePictures: false },
+      ],
+      describe: null,
+      plan: null,
+      pictures: null,
+      jobs: [
+        {
+          role: "describe",
+          preference: "automatic",
+          selected: null,
+          options: [signedOutClaude, perUseCodex],
+          lastFailure: { tool: "claude", reason: "signedOut" },
+        },
+      ],
+    };
+
+    const paused = buildPausedJobModel("describe", tools);
+    expect(paused?.defaultSelection).toBeNull();
+    expect(paused?.options[1]?.reason).toBe("perUse");
   });
 });

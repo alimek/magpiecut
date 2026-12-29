@@ -51,6 +51,7 @@ export const pl: Messages = {
     newFilm: "Nowy film",
     inspectClip: "Pokaż szczegóły",
     describeClip: "Opisz to ujęcie",
+    removeFromFilm: "Usuń z filmu",
     jumpToClip: "Przejdź do ujęcia",
     trimShorter: "Skróć o 1 s",
     trimLonger: "Wydłuż o 1 s",
@@ -123,6 +124,44 @@ export const pl: Messages = {
     needsAttentionTitle: "Narzędzie AI wymaga uwagi",
     needsAttentionDescription:
       "Zainstalowane narzędzie AI nie może teraz pracować. Otwórz Ustawienia, aby zobaczyć przyczynę.",
+    blockReasons: {
+      turnedOff: (role) =>
+        role === "describe"
+          ? "Opisywanie jest wyłączone w Ustawieniach."
+          : "Planowanie jest wyłączone w Ustawieniach.",
+      roleUnsupported: (role) =>
+        role === "describe"
+          ? "Zainstalowane narzędzia AI nie potrafią opisywać materiałów."
+          : "Zainstalowane narzędzia AI nie potrafią układać montażu.",
+      missingAll: (role) =>
+        role === "describe"
+          ? "Zainstaluj narzędzie AI, aby opisywać materiały."
+          : "Zainstaluj narzędzie AI, aby ułożyć montaż.",
+      missingChoice: (_role, toolName) =>
+        toolName
+          ? `Narzędzie ${toolName} nie jest zainstalowane. Wybierz inne w Ustawieniach.`
+          : "Wybrane narzędzie AI nie jest zainstalowane.",
+      incompatible: (_role, toolName) =>
+        toolName
+          ? `Narzędzie ${toolName} wymaga aktualizacji.`
+          : "Wybrane narzędzie AI wymaga aktualizacji.",
+      signedOut: (_role, toolName) =>
+        toolName ? `Narzędzie ${toolName} jest wylogowane.` : "Narzędzie AI jest wylogowane.",
+      limitReached: (_role, toolName) =>
+        toolName ? `Narzędzie ${toolName} wyczerpało limit.` : "Narzędzie AI wyczerpało limit.",
+      perUse: (_role, toolName) =>
+        toolName
+          ? `Narzędzie ${toolName} jest płatne za użycie, więc tryb automatyczny je pomija.`
+          : "Płatne za użycie, więc tryb automatyczny je pomija.",
+      checkAccount: (_role, toolName) =>
+        toolName
+          ? `Sprawdź konto ${toolName} w Ustawieniach.`
+          : "Sprawdź konto narzędzia AI w Ustawieniach.",
+      failed: (_role, toolName) =>
+        toolName
+          ? `Narzędzie ${toolName} przerwało ostatnią pracę.`
+          : "Narzędzie AI przerwało ostatnią pracę.",
+    },
   },
   settings: {
     title: "Ustawienia",
@@ -262,13 +301,15 @@ export const pl: Messages = {
     describeCta: (count) => `Opisz ${count} ${pluralPl(count, "plik", "pliki", "plików")}`,
     openFootageCta: "Przejrzyj materiały",
     buildFilmCta: "Ułóż film",
+    chooseFootageAction: "Wybierz materiały",
     photosDeniedTitle: "Brak dostępu do Zdjęć",
     photosDeniedDescription:
       "Włącz dostęp w Ustawieniach systemowych albo dodaj pliki bezpośrednio z dysku.",
     photosLimitedTitle: "Ograniczony dostęp do Zdjęć",
     photosLimitedDescription:
-      "MagpieCut widzi tylko wybrane elementy. Możesz rozszerzyć wybór albo dodać pliki z dysku.",
+      "MagpieCut widzi tylko wybrane elementy. Otwórz Ustawienia systemowe, aby dodać więcej, albo dodaj pliki z dysku.",
     grantPhotosAccess: "Przyznaj dostęp do Zdjęć",
+    openSystemSettings: "Otwórz Ustawienia systemowe",
     unusableFilesToast: (count) =>
       `Pominięto ${count} ${pluralPl(count, "plik", "pliki", "plików")} w nieobsługiwanym formacie.`,
   },
@@ -295,18 +336,27 @@ export const pl: Messages = {
     footerSelected: (selected, count, renew) =>
       `Wybrano ${selected}, do opisania ${count}${renew ? ` (${renew} ponownie)` : ""}`,
     footerDetails: (alreadyDescribed, cloudOnly) =>
-      `${alreadyDescribed} opisanych. ${cloudOnly} z wczytanych jest tylko w iCloud.`,
+      `Opisane: ${alreadyDescribed}.${cloudOnly ? ` Tylko w iCloud: ${cloudOnly} z wczytanych.` : ""}`,
     qualityLabel: "Jakość do opisu",
     qualityAuto: "Automatyczna",
     qualityHigh: "Wysoka",
-    qualityHint: "Wysoka jakość oznacza ponowne wysłanie większych klatek dla opisów z podglądu.",
+    qualityHint: "Wysoka wysyła większe klatki ponownie dla opisów z podglądu.",
     useSelected: (count) => `Użyj ${count} wybranych`,
+    clearSelection: "Wyczyść wybór",
     emptyTitle: "Brak pasujących plików",
     emptyDescription: "Wybierz inny album lub wyczyść aktywny filtr.",
     accessNeededTitle: "Przyznaj dostęp do Zdjęć",
     accessNeededDescription:
-      "MagpieCut czyta miniatury i pobiera oryginały dopiero dla ujęć użytych w filmie.",
+      "MagpieCut czyta miniatury i pobiera oryginały dopiero dla ujęć użytych w filmie. W Zdjęciach nic nie zmieniamy.",
     allowPhotos: "Włącz dostęp do Zdjęć",
+    accessDeniedTitle: "Brak dostępu do Zdjęć",
+    accessDeniedDescription:
+      "Dostęp do Zdjęć jest wyłączony w Ustawieniach systemowych. Włącz go i wróć do MagpieCut albo dodaj pliki z dysku.",
+    openSystemSettings: "Otwórz Ustawienia systemowe",
+    addFromDisk: "Dodaj z dysku",
+    limitedNoticeTitle: "Ograniczony dostęp do Zdjęć",
+    limitedNoticeDescription:
+      "Widać tu tylko wybrane elementy. Otwórz Ustawienia systemowe, aby dodać więcej.",
   },
   footage: {
     searchPlaceholder: "Szukaj w opisach",
@@ -325,11 +375,19 @@ export const pl: Messages = {
     nothingDescribedTitle: "Nic jeszcze nie opisano",
     nothingDescribedDescription:
       "Opisz wybrane pliki, aby MagpieCut znalazł mocne momenty i ułożył film.",
+    remainingBannerTitle: (count) =>
+      `${count} ${pluralPl(count, "plik czeka", "pliki czekają", "plików czeka")} na opis`,
+    remainingBannerDescription: "Opisz pozostałe pliki, aby AI mogło użyć ich w kolejnym montażu.",
     emptyTitle: "Brak pasujących materiałów",
     emptyDescription: "Wyczyść wyszukiwanie albo dodaj kolejne pliki do filmu.",
     inspectorAriaLabel: "Szczegóły ujęcia",
     inspectorEmpty: "Wybierz ujęcie, aby zobaczyć opis i momenty.",
     notDescribedYet: "Jeszcze nieopisane",
+    removeFromFilm: "Usuń z filmu",
+    removeOriginalsNote: "Oryginały zostają na miejscu.",
+    removeUsedInVersionsNote: (versions) =>
+      `Użyte w ${versions.length === 1 ? "wersji" : "wersjach"} ${joinPl.format(versions.map(String))}. Usunięcie nie zmienia gotowych wersji ani oryginału.`,
+    removedToast: "Usunięto z filmu. Oryginał zostaje na miejscu.",
     momentsHeading: "Momenty w ujęciu",
     momentQuality: {
       strong: "Mocny",
@@ -347,6 +405,46 @@ export const pl: Messages = {
     footerNote: "Zapisujemy opis i ID. Oryginał pobierzemy dopiero, gdy ujęcie trafi do filmu.",
     buildFilm: "Ułóż film",
     buildingFilm: "Układanie filmu…",
+    buildNeedsFootage: "Dodaj materiały do filmu, zanim ułożysz montaż.",
+    buildNeedsDescriptions: "Opisz co najmniej jedno ujęcie, zanim ułożysz film.",
+    paused: {
+      bannerTitle: "Opisywanie wstrzymane",
+      bannerDescription: (toolName, reason, done, total) =>
+        `${toolName}: ${reason}. Zachowano ${done} z ${total}. Nic nie wysłano do innego narzędzia.`,
+      chooseWhatsNext: "Wybierz, co dalej",
+      dialogTitle: "Opisywanie wstrzymane",
+      dialogDescription: (toolName, reason, done, remaining) =>
+        `${toolName}: ${reason}. Zachowano ${done} ${pluralPl(done, "opis", "opisy", "opisów")}, do zrobienia ${pluralPl(remaining, "został", "zostały", "zostało")} ${remaining}. Nic nie trafi do innej firmy bez Twojej decyzji.`,
+      toolsGroupLabel: "Narzędzia do opisywania materiałów",
+      stoppedHereBadge: "Tu przerwano",
+      costSubscription: "W ramach subskrypcji",
+      costSubscriptionQuota: "Korzysta z limitu konta",
+      costPerUse: "Płatne za użycie, nigdy automatycznie",
+      costFree: "Darmowe na tym Macu",
+      copies: {
+        local: "Zostaje na tym Macu",
+        images: "Zachowuje kopie obrazów",
+        conversationsAndImages: "Zachowuje rozmowy i obrazy",
+        noSession: "Nie zachowuje tej sesji",
+        provider: "Według warunków dostawcy",
+      },
+      reasons: {
+        missing: "Niezainstalowane",
+        incompatible: "Wymaga aktualizacji",
+        signedOut: "Wylogowane",
+        limitReached: "Limit wyczerpany",
+        checkAccount: "Nie udało się sprawdzić konta",
+        unverified: "Niezweryfikowane do tego zadania",
+        noVoices: "Brak głosów systemowych",
+        failed: "Zakończyło się błędem",
+        perUse: "Płatne za użycie, więc tryb automatyczny je pomija",
+      },
+      continueWith: (toolName) => `Kontynuuj z ${toolName}`,
+      tryAgainWith: (toolName) => `Spróbuj ponownie z ${toolName}`,
+      keepWhatsDone: "Zostaw to, co gotowe",
+      noReadyToolsNote:
+        "Żadne narzędzie nie jest teraz gotowe. Zaloguj się, poczekaj na odnowienie limitu albo zainstaluj narzędzie i wróć do MagpieCut.",
+    },
   },
   edit: {
     tabs: {

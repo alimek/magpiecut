@@ -383,6 +383,19 @@ export function useProjects({
     await saveFootage(merged);
   }, [api, selectedAssetIds, mergeDescriptions, onError, onWarning, saveFootage, t]);
 
+  const removeAsset = useCallback(
+    async (assetId: AssetId) => {
+      const nextIds = selectedAssetIds.filter((id) => id !== assetId);
+      if (nextIds.length === selectedAssetIds.length) {
+        return;
+      }
+      setSelectedAssetIds(nextIds);
+      setSelectedAssets((prev) => prev.filter((item) => item.id !== assetId));
+      await saveFootage(nextIds);
+    },
+    [selectedAssetIds, saveFootage],
+  );
+
   const mergeDescription = useCallback(
     (description: AssetDescription) => mergeDescriptions([description]),
     [mergeDescriptions],
@@ -417,6 +430,7 @@ export function useProjects({
     ensureProjectExists,
     confirmPhotosSelection,
     addFromDisk,
+    removeAsset,
     mergeDescription,
     mergeDescriptions,
     appendCutToProject,

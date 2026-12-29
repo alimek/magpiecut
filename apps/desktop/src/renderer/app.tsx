@@ -1,4 +1,5 @@
 import type {
+  AlbumId,
   AssetId,
   Cut,
   CutEdit,
@@ -49,6 +50,10 @@ import { NewFilmScreen } from "./screens/new-film-screen.tsx";
 import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
 const EMPTY_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
+
+function isFocusableElement(el: Element | null): el is HTMLElement {
+  return el !== null && "focus" in el && typeof el.focus === "function";
+}
 
 export function App() {
   const api = typeof window !== "undefined" ? window.magpie : undefined;
@@ -120,6 +125,58 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [exportInfoState, setExportInfoState] = useState<ExportInfoState | null>(null);
   const exportLookupSeqRef = useRef(0);
   const [descriptionQuality, setDescriptionQuality] = useState<DescriptionQuality>("automatic");
+  const filmMainRef = useRef<HTMLElement | null>(null);
+  const footageMainRef = useRef<HTMLElement | null>(null);
+  const pickerReturnFocusRef = useRef<HTMLElement | null>(null);
+  const shouldFocusTabRef = useRef(false);
+  const [rememberedAlbums, setRememberedAlbums] = useState<
+    ReadonlyMap<string, ReadonlyArray<AlbumId>>
+  >(() => new Map());
+
+  const switchTab = useCallback((tab: ScreenTab, moveFocus = true) => {
+    shouldFocusTabRef.current = moveFocus;
+    setActiveTab(tab);
+  }, []);
+
+  useEffect(() => {
+    if (!shouldFocusTabRef.current) {
+      return;
+    }
+    shouldFocusTabRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (activeTab === "film") {
+        filmMainRef.current?.focus();
+      } else if (activeTab === "footage") {
+        footageMainRef.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeTab]);
+
+  const openPickPhotos = useCallback(() => {
+    const active = document.activeElement;
+    pickerReturnFocusRef.current = isFocusableElement(active) ? active : null;
+    setPickPhotosOpen(true);
+  }, []);
+
+  const handlePickPhotosOpenChange = useCallback(
+    (next: boolean) => {
+      setPickPhotosOpen(next);
+      if (!next) {
+        const target = pickerReturnFocusRef.current;
+        requestAnimationFrame(() => {
+          if (target?.isConnected) {
+            target.focus();
+          } else if (activeTab === "film") {
+            filmMainRef.current?.focus();
+          } else if (activeTab === "footage") {
+            footageMainRef.current?.focus();
+          }
+        });
+      }
+    },
+    [activeTab],
+  );
 
   const [tools, setTools] = useState<Tools>(EMPTY_TOOLS);
   const [toolsLoaded, setToolsLoaded] = useState(false);
@@ -231,10 +288,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         }
         edit.setActiveCutVersion(cut.version);
         if (kind === "plan") {
-          setActiveTab("edit");
+          switchTab("edit", false);
         }
       },
-      [proj, edit],
+      [proj, edit, switchTab],
     ),
     onPrepareCompleted: useCallback((jobProjectId) => {
       if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
@@ -246,11 +303,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       if (voiceEndRef.current(event)) {
         return;
       }
-      if (event._tag === "Cancelled") {
+      if (event._tag === "Completed" && event.kind === "describe") {
+        void reloadTools();
+      } else if (event._tag === "Cancelled") {
         toaster.show(t.common.cancelled, { tone: "neutral" });
       } else if (event._tag === "Failed") {
         if (event.error === "MusicUnusable" && event.reason === "tooShort") {
           toaster.show(t.edit.audioPanel.musicTooShort, { tone: "error" });
+        } else if (
+          activeTab === "footage" &&
+          event.kind === "describe" &&
+          (event.error === "ToolFailed" || event.error === "ToolTimedOut")
+        ) {
+          // The banner on this screen says it, with "Choose what's next".
+          void reloadTools();
         } else {
           showJobError(event.error);
         }
@@ -377,9 +443,28 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       }
     });
     void proj.reloadProjects(true);
+    let checkingPhotos = false;
+    const onWindowFocus = () => {
+      if (checkingPhotos) {
+        return;
+      }
+      checkingPhotos = true;
+      void api
+        .photosAccess()
+        .then((reply) => {
+          if (active && reply._tag === "Ok") {
+            setPhotosAccess(reply.value);
+          }
+        })
+        .finally(() => {
+          checkingPhotos = false;
+        });
+    };
+    window.addEventListener("focus", onWindowFocus);
     return () => {
       active = false;
       stopTools();
+      window.removeEventListener("focus", onWindowFocus);
     };
     // Run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -450,7 +535,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       void proj.startNewFilm().then((ok) => {
         if (ok) {
           edit.setActiveCutVersion(null);
-          setActiveTab("film");
+          switchTab("film", true);
         }
       });
     } else if (action === "export") {
@@ -497,8 +582,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const exportDialogOpen = exportOpen && !jobs.exportedResult;
 
   const requireAiConsent = useCallback(
-    (role: "describe" | "plan", action: () => void) => {
-      const current = tools[role];
+    (role: "describe" | "plan", action: () => void, toolsOverride?: Tools) => {
+      const current = (toolsOverride ?? tools)[role];
       if (!current) {
         showError("ToolMissing");
         return;
@@ -520,21 +605,21 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       downloads: ReadonlyArray<AssetId> = [],
     ) => {
       if (ids.length === 0) {
-        setActiveTab("footage");
+        switchTab("footage", true);
         return;
       }
       const project = await proj.ensureProjectExists();
       if (!project) {
         return;
       }
-      setActiveTab("footage");
+      switchTab("footage", true);
       await jobs.startDescribe(ids, quality, language, downloads, project.id);
     },
-    [proj, jobs, language],
+    [proj, jobs, language, switchTab],
   );
 
   const requestDescribe = useCallback(
-    (targetIds?: ReadonlyArray<AssetId>) => {
+    (targetIds?: ReadonlyArray<AssetId>, toolsOverride?: Tools) => {
       const candidateIds = targetIds ?? proj.selectedAssetIds;
       const candidates = new Set(candidateIds);
       const undescribedAssets = proj.selectedAssets.filter(
@@ -543,7 +628,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           needsDescription(proj.descriptions.get(item.id), descriptionQuality),
       );
       if (undescribedAssets.length === 0) {
-        setActiveTab("footage");
+        switchTab("footage", true);
         return;
       }
       const cloudIds = undescribedAssets.flatMap((a) =>
@@ -554,9 +639,13 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         setCloudPromptIds({ cloudIds, localIds });
         return;
       }
-      requireAiConsent("describe", () => {
-        void runDescribeIds(localIds, descriptionQuality);
-      });
+      requireAiConsent(
+        "describe",
+        () => {
+          void runDescribeIds(localIds, descriptionQuality);
+        },
+        toolsOverride,
+      );
     },
     [
       proj.selectedAssetIds,
@@ -565,7 +654,26 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       requireAiConsent,
       runDescribeIds,
       descriptionQuality,
+      switchTab,
     ],
+  );
+
+  const handleContinueDescribeWithTool = useCallback(
+    async (toolId: ToolId): Promise<boolean> => {
+      const reply = await api.chooseTool("describe", toolId);
+      if (reply._tag !== "Ok") {
+        showError(reply.error);
+        return false;
+      }
+      setTools(reply.value);
+      // Native consent was cancelled or the tool is unavailable: never send footage.
+      if (reply.value.describe?.tool !== toolId) {
+        return false;
+      }
+      requestDescribe(undefined, reply.value);
+      return true;
+    },
+    [api, showError, requestDescribe],
   );
 
   const handleChooseTool = useCallback(
@@ -590,14 +698,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api, showError],
   );
 
-  const handleRequestPhotosAccess = useCallback(async () => {
-    const reply = await api.requestPhotosAccess();
-    if (reply._tag === "Ok") {
-      setPhotosAccess(reply.value);
-    } else {
+  const handleOpenPhotosSettings = useCallback(async () => {
+    const reply = await api.openPhotosSettings();
+    if (reply._tag !== "Ok") {
       showError(reply.error);
     }
   }, [api, showError]);
+
+  const handleRemoveAsset = useCallback(
+    async (assetId: AssetId) => {
+      await proj.removeAsset(assetId);
+      toaster.show(t.footage.removedToast, { tone: "neutral" });
+    },
+    [proj, toaster, t],
+  );
 
   const handleFilmContextMenu = useCallback(
     async (projectId: ProjectId) => {
@@ -691,13 +805,19 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         ...(!isDescribed && tools.describe && !busyReason
           ? [{ id: "describe", label: t.contextMenu.describeClip }]
           : []),
+        { id: "remove", label: t.contextMenu.removeFromFilm, destructive: true },
       ];
       const reply = await api.showContextMenu(items);
-      if (reply._tag === "Ok" && reply.value === "describe") {
+      if (reply._tag !== "Ok" || !reply.value) {
+        return;
+      }
+      if (reply.value === "describe") {
         requestDescribe([asset.id]);
+      } else if (reply.value === "remove") {
+        void handleRemoveAsset(asset.id);
       }
     },
-    [api, t, tools.describe, busyReason, requestDescribe],
+    [api, t, tools.describe, busyReason, requestDescribe, handleRemoveAsset],
   );
 
   const handleManualEdit = useCallback(
@@ -776,6 +896,35 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [edit.activeCut],
   );
 
+  const photosSelectedIds = useMemo(() => {
+    const diskIds = new Set(
+      proj.selectedAssets.flatMap((item) => (item.source === "Disk" ? [item.id] : [])),
+    );
+    return proj.selectedAssetIds.filter((id) => !diskIds.has(id));
+  }, [proj.selectedAssetIds, proj.selectedAssets]);
+
+  const usedInCutsByAsset = useMemo(() => {
+    const map = new Map<AssetId, Array<number>>();
+    for (const cut of proj.activeProject?.cuts ?? []) {
+      const seenInCut = new Set<AssetId>();
+      for (const clip of cut.video) {
+        if (seenInCut.has(clip.assetId)) {
+          continue;
+        }
+        seenInCut.add(clip.assetId);
+        const list = map.get(clip.assetId);
+        if (list) {
+          list.push(cut.version);
+        } else {
+          map.set(clip.assetId, [cut.version]);
+        }
+      }
+    }
+    return map;
+  }, [proj.activeProject?.cuts]);
+
+  const projectAlbumKey = proj.activeProjectId ?? "__draft__";
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
       <TopBar
@@ -784,11 +933,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         canOpenFootage={proj.selectedAssets.length > 0 || proj.activeProject !== null}
         canOpenEdit={canOpenExport}
         canOpenExport={canOpenExport}
-        onSelectTab={(tab) => {
+        onSelectTab={(tab, reason) => {
           if (tab === "export") {
             void openExportDialog();
           } else {
-            setActiveTab(tab);
+            switchTab(tab, reason !== "list-navigation");
             setLimitsShownFrom(null);
           }
         }}
@@ -820,15 +969,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           descriptions={proj.descriptions}
           quality={descriptionQuality}
           photosAccess={photosAccess}
-          onRequestPhotosAccess={() => void handleRequestPhotosAccess()}
-          onOpenPickPhotos={() => setPickPhotosOpen(true)}
+          onOpenPhotosSettings={() => void handleOpenPhotosSettings()}
+          onOpenPickPhotos={openPickPhotos}
           onAddFromDisk={() => void proj.addFromDisk()}
           tools={tools}
           toolsLoaded={toolsLoaded}
           toolGuides={toolGuides}
           onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
           onOpenSettings={openSettings}
+          onCancelJob={() => void jobs.cancelJob()}
           updateNotice={updateNoticeNode}
+          mainRef={filmMainRef}
           onPrimaryAction={() => requestDescribe()}
           primaryBusy={jobs.activeJob?.kind === "describe"}
           busyReason={busyReason}
@@ -838,6 +989,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         <FootageScreen
           assets={proj.selectedAssets}
           descriptions={proj.descriptions}
+          usedInCutsByAsset={usedInCutsByAsset}
+          tools={tools}
+          toolsLoaded={toolsLoaded}
           quality={descriptionQuality}
           describing={jobs.activeJob?.kind === "describe"}
           planning={jobs.activeJob?.kind === "plan"}
@@ -846,10 +1000,14 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           busyReason={busyReason}
           canDescribe={tools.describe !== null}
           canPlan={tools.plan !== null}
+          mainRef={footageMainRef}
           onCancelJob={() => void jobs.cancelJob()}
           onDescribeRemaining={() => requestDescribe()}
+          onContinueDescribeWithTool={handleContinueDescribeWithTool}
+          onRetryDescribeWithTool={() => requestDescribe()}
+          onRemoveAsset={(assetId) => void handleRemoveAsset(assetId)}
           onAssetContextMenu={(asset, described) => void handleAssetContextMenu(asset, described)}
-          onAddFootage={() => setPickPhotosOpen(true)}
+          onAddFootage={openPickPhotos}
           onBuildFilm={() =>
             requireAiConsent("plan", () => {
               void proj.ensureProjectExists().then((project) => {
@@ -859,6 +1017,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               });
             })
           }
+          onOpenSettings={openSettings}
+          onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
           t={t}
         />
       ) : proj.activeProject ? (
@@ -923,7 +1083,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onRemoveMusic={() =>
             void edit.applyChange((project, version) => api.removeMusic(project, version))
           }
-          onBackToFootage={() => setActiveTab("footage")}
+          onBackToFootage={() => switchTab("footage", true)}
           updateNotice={updateNoticeNode}
           t={t}
         />
@@ -933,16 +1093,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         <PickPhotosDialog
           api={api}
           open={pickPhotosOpen}
-          onOpenChange={setPickPhotosOpen}
+          onOpenChange={handlePickPhotosOpenChange}
           photosAccess={photosAccess}
           onPhotosAccessChange={setPhotosAccess}
+          onOpenPhotosSettings={() => void handleOpenPhotosSettings()}
+          onAddFromDisk={() => void proj.addFromDisk()}
           descriptions={proj.descriptions}
           onDescriptionsLoaded={proj.mergeDescriptions}
-          initialSelectedIds={proj.selectedAssetIds}
+          initialSelectedIds={photosSelectedIds}
+          initialAlbumIds={rememberedAlbums.get(projectAlbumKey) ?? []}
           quality={descriptionQuality}
           onQualityChange={setDescriptionQuality}
-          onConfirm={(ids) => {
-            setPickPhotosOpen(false);
+          onConfirm={(ids, chosenAlbumIds) => {
+            setRememberedAlbums((prev) => new Map(prev).set(projectAlbumKey, chosenAlbumIds));
+            handlePickPhotosOpenChange(false);
             void proj.confirmPhotosSelection(ids);
           }}
           onError={showError}

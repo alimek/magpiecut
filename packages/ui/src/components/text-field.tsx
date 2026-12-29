@@ -25,6 +25,7 @@ export interface TextFieldProps {
   readonly loading?: boolean;
   readonly readOnly?: boolean;
   readonly name?: string;
+  readonly size?: "sm" | "md";
   readonly className?: string;
 }
 
@@ -46,6 +47,7 @@ export function TextField({
   loading = false,
   readOnly = false,
   name,
+  size = "md",
   className,
 }: TextFieldProps) {
   return (
@@ -60,7 +62,8 @@ export function TextField({
       ) : null}
       <InputGroup
         className={cx(
-          "flex h-input min-w-0 items-center gap-2 rounded-md border bg-input px-3 text-ink transition-colors duration-100 focus-within:border-focus focus-within:outline-2 focus-within:outline-border-subtle motion-reduce:transition-none",
+          "flex min-w-0 items-center gap-2 rounded-md border bg-input text-ink transition-colors duration-100 focus-within:border-focus focus-within:outline-2 focus-within:outline-border-subtle motion-reduce:transition-none",
+          size === "sm" ? "h-control-sm px-2.5" : "h-input px-3",
           error ? "border-danger" : "border-border hover:not-data-disabled:border-border-strong",
           disabled && "cursor-not-allowed opacity-45",
         )}
@@ -71,7 +74,10 @@ export function TextField({
         ) : null}
         <Input
           type={type}
-          className="h-full min-w-0 flex-1 border-0 bg-transparent font-sans text-md text-ink outline-none placeholder:text-muted"
+          className={cx(
+            "h-full min-w-0 flex-1 border-0 bg-transparent font-sans text-ink outline-none placeholder:text-muted",
+            size === "sm" ? "text-sm" : "text-md",
+          )}
           disabled={disabled}
           readOnly={readOnly}
           {...(placeholder !== undefined ? { placeholder } : null)}

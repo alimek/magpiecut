@@ -97,6 +97,13 @@ export {
   type ToolJobStatus,
   type ToolJobStatusTone,
 } from "./components/tool-job-row.tsx";
+export {
+  ToolOption,
+  ToolOptionList,
+  type ToolOptionListProps,
+  type ToolOptionProps,
+  type ToolOptionReasonTone,
+} from "./components/tool-option.tsx";
 export { Tooltip, type TooltipProps } from "./components/tooltip.tsx";
 export {
   UpdateNotice,

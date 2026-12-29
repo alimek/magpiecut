@@ -26,9 +26,10 @@ import {
   ToolGuideCard,
   ToolGuideRow,
 } from "@magpiecut/ui";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Messages } from "../i18n/index.ts";
 import { cutDurationFrames, formatFramesShort } from "../rules/edit-rules.ts";
+import { getJobBlockReason } from "../rules/tool-rules.ts";
 
 export interface NewFilmScreenProps {
   readonly projects: ReadonlyArray<Project>;
@@ -47,7 +48,7 @@ export interface NewFilmScreenProps {
   readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly photosAccess: PhotosAccess;
-  readonly onRequestPhotosAccess: () => void;
+  readonly onOpenPhotosSettings: () => void;
   readonly onOpenPickPhotos: () => void;
   readonly onAddFromDisk: () => void;
   readonly tools: Tools;
@@ -55,7 +56,9 @@ export interface NewFilmScreenProps {
   readonly toolGuides: ReadonlyArray<{ readonly id: Tool; readonly name: string }>;
   readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly onOpenSettings: () => void;
+  readonly onCancelJob: () => void;
   readonly updateNotice?: ReactNode;
+  readonly mainRef?: RefObject<HTMLElement | null>;
   readonly onPrimaryAction: () => void;
   readonly primaryBusy: boolean;
   readonly busyReason: string | null;
@@ -79,7 +82,7 @@ export function NewFilmScreen({
   descriptions,
   quality,
   photosAccess,
-  onRequestPhotosAccess,
+  onOpenPhotosSettings,
   onOpenPickPhotos,
   onAddFromDisk,
   tools,
@@ -87,7 +90,9 @@ export function NewFilmScreen({
   toolGuides,
   onOpenToolGuide,
   onOpenSettings,
+  onCancelJob,
   updateNotice,
+  mainRef,
   onPrimaryAction,
   primaryBusy,
   busyReason,
@@ -108,6 +113,9 @@ export function NewFilmScreen({
   );
 
   const canDescribe = toDescribeCount > 0 && tools.describe !== null;
+  const describeBlock =
+    toDescribeCount > 0 ? getJobBlockReason("describe", tools, toolsLoaded) : null;
+  const describeGuideId = describeBlock?.action === "guide" ? describeBlock.guideToolId : undefined;
   const primaryLabel =
     toDescribeCount > 0
       ? t.newFilm.describeCta(toDescribeCount)
@@ -126,10 +134,14 @@ export function NewFilmScreen({
   const voiceValue =
     brief.voiceLanguage === "pl" ? "pl" : brief.voiceLanguage === "none" ? "none" : "en";
 
+  const fullTools = tools.installed.filter(
+    (item) => item.canAnswerAsJson && item.canLookAtPictures,
+  );
+  const onlyFullTool =
+    tools.installed.length === 1 && fullTools.length === 1 ? fullTools[0] : undefined;
   const usableTools = tools.installed.filter(
     (item) => item.canAnswerAsJson || item.canLookAtPictures,
   );
-  const onlyTool = usableTools.length === 1 ? usableTools[0] : undefined;
   const allAiBlocked =
     tools.installed.length > 0 &&
     usableTools.length === 0 &&
@@ -214,7 +226,12 @@ export function NewFilmScreen({
       </aside>
 
       {/* Main content */}
-      <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-8 py-8">
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        aria-label={t.newFilm.heading}
+        className="min-h-0 flex-1 overflow-y-auto bg-canvas px-8 py-8 outline-none"
+      >
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
           {saveFailed ? (
             <Banner
@@ -264,12 +281,12 @@ export function NewFilmScreen({
                 </Button>
               }
             />
-          ) : toolsLoaded && onlyTool && projects.length === 0 ? (
+          ) : toolsLoaded && onlyFullTool && projects.length === 0 ? (
             <Banner
               tone="positive"
-              title={t.tools.oneToolReadyTitle(t.tools.fullNames[onlyTool.id])}
+              title={t.tools.oneToolReadyTitle(t.tools.fullNames[onlyFullTool.id])}
               description={
-                onlyTool.canMakePictures
+                onlyFullTool.canMakePictures
                   ? t.tools.oneToolReadyWithPictures
                   : t.tools.oneToolReadyNoPictures
               }
@@ -288,8 +305,8 @@ export function NewFilmScreen({
               description={t.newFilm.photosDeniedDescription}
               action={
                 <>
-                  <Button size="sm" variant="secondary" onClick={onRequestPhotosAccess}>
-                    {t.newFilm.grantPhotosAccess}
+                  <Button size="sm" variant="secondary" onClick={onOpenPhotosSettings}>
+                    {t.newFilm.openSystemSettings}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={onAddFromDisk}>
                     {t.newFilm.addFromDisk}
@@ -303,9 +320,14 @@ export function NewFilmScreen({
               title={t.newFilm.photosLimitedTitle}
               description={t.newFilm.photosLimitedDescription}
               action={
-                <Button size="sm" variant="secondary" onClick={onRequestPhotosAccess}>
-                  {t.newFilm.grantPhotosAccess}
-                </Button>
+                <>
+                  <Button size="sm" variant="secondary" onClick={onOpenPhotosSettings}>
+                    {t.newFilm.openSystemSettings}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={onAddFromDisk}>
+                    {t.newFilm.addFromDisk}
+                  </Button>
+                </>
               }
             />
           ) : null}
@@ -523,21 +545,54 @@ export function NewFilmScreen({
           {/* Footer CTA */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
             <p className="m-0 max-w-md text-xs text-secondary">
-              {busyReason && !primaryBusy ? busyReason : summaryText}
+              {busyReason && !primaryBusy
+                ? busyReason
+                : describeBlock
+                  ? t.tools.blockReasons[describeBlock.kind]("describe", describeBlock.toolName)
+                  : summaryText}
             </p>
-            <Button
-              variant="primary"
-              loading={primaryBusy}
-              disabled={
-                Boolean(busyReason) ||
-                selectedAssets.length === 0 ||
-                (toDescribeCount > 0 && !canDescribe)
-              }
-              {...(busyReason ? { title: busyReason } : null)}
-              onClick={onPrimaryAction}
-            >
-              {primaryLabel}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {busyReason && !primaryBusy ? (
+                <Button size="sm" variant="secondary" onClick={onCancelJob}>
+                  {t.common.cancel}
+                </Button>
+              ) : selectedAssets.length === 0 ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={photosAccess === "denied" ? onAddFromDisk : onOpenPickPhotos}
+                >
+                  {t.newFilm.chooseFootageAction}
+                </Button>
+              ) : describeBlock ? (
+                describeGuideId ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onOpenToolGuide(describeGuideId)}
+                  >
+                    {t.tools.installGuide}
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={onOpenSettings}>
+                    {t.common.openSettings}
+                  </Button>
+                )
+              ) : null}
+              <Button
+                variant="primary"
+                loading={primaryBusy}
+                disabled={
+                  Boolean(busyReason) ||
+                  selectedAssets.length === 0 ||
+                  (toDescribeCount > 0 && !canDescribe)
+                }
+                {...(busyReason ? { title: busyReason } : null)}
+                onClick={onPrimaryAction}
+              >
+                {primaryLabel}
+              </Button>
+            </div>
           </div>
         </div>
       </main>
