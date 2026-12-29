@@ -53,6 +53,7 @@ export interface PreviewPanelProps {
   readonly totalFrames: number;
   readonly fps: number;
   readonly voiceProblem: CutVoiceProblem | undefined;
+  readonly notice?: React.ReactNode;
   readonly preparingMedia: boolean;
   readonly busyReason: string | null;
   /** The microphone is on, so the film must stay quiet. */
@@ -75,6 +76,7 @@ export function PreviewPanel({
   totalFrames,
   fps,
   voiceProblem,
+  notice,
   preparingMedia,
   busyReason,
   playLocked,
@@ -118,6 +120,7 @@ export function PreviewPanel({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden px-5 py-4">
+      {notice}
       {lost.length > 0 ? (
         <Banner
           tone="warning"

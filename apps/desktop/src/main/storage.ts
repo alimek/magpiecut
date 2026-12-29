@@ -2,7 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { stat, mkdir, readFile, readdir, rename, writeFile, rm } from "node:fs/promises";
 
 import { join } from "node:path";
-import { Tool, ToolChoice, MediaAsset, AssetDescription, AssetId, Project } from "@magpiecut/core";
+import {
+  validHistory,
+  Tool,
+  ToolChoice,
+  MediaAsset,
+  AssetDescription,
+  AssetId,
+  Project,
+} from "@magpiecut/core";
 import type { ProjectId, Cut } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
 
@@ -184,8 +192,7 @@ export function storage(root: string) {
     const known = new Set(file.sources.map(sourceId));
     if (
       directory(file.project.id) !== dir ||
-      new Set(file.project.cuts.map((cut) => cut.version)).size !== file.project.cuts.length ||
-      new Set(file.project.cuts.map((cut) => cut.id)).size !== file.project.cuts.length ||
+      !validHistory(file.project.cuts) ||
       file.sources.some(
         (source) =>
           typeof source !== "string" &&
@@ -197,7 +204,11 @@ export function storage(root: string) {
       return yield* Effect.fail("DamagedFile" as const);
     }
     file.sources.forEach(remember);
-    return file.project;
+    if (file.project.changedAt) {
+      return file.project;
+    }
+    const info = yield* io(() => stat(join(dir, "project.json")));
+    return { ...file.project, changedAt: info.mtime.toISOString() };
   });
   const listProjects = Effect.gen(function* () {
     const folder = join(root, "projects");
@@ -225,9 +236,11 @@ export function storage(root: string) {
         damagedCount++;
       }
     }
+    projects.sort((a, b) => (b.changedAt ?? "").localeCompare(a.changedAt ?? ""));
     return { projects, damagedCount, newerCount };
   });
-  const write = Effect.fnUntraced(function* (project: Project) {
+  const write = Effect.fnUntraced(function* (input: Project) {
+    const project = { ...input, changedAt: new Date().toISOString() };
     const refs = yield* Effect.forEach(projectReferences(project), original);
     yield* save(
       directory(project.id),

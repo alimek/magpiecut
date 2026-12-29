@@ -113,6 +113,8 @@ export function TextField({
 }
 
 export interface PromptFieldProps {
+  readonly inputRef?: React.Ref<HTMLTextAreaElement>;
+  readonly sendDisabled?: boolean;
   readonly label?: string;
   readonly ariaLabel?: string;
   readonly placeholder?: string;
@@ -130,6 +132,8 @@ export interface PromptFieldProps {
 }
 
 export function PromptField({
+  inputRef,
+  sendDisabled = false,
   label,
   ariaLabel = "Prompt",
   placeholder,
@@ -156,7 +160,7 @@ export function PromptField({
   };
 
   const submitCurrent = () => {
-    if (disabled || loading) {
+    if (disabled || loading || sendDisabled) {
       return;
     }
     const trimmed = currentValue.trim();
@@ -198,6 +202,7 @@ export function PromptField({
           )}
         >
           <Textarea
+            ref={inputRef}
             name="prompt"
             rows={rows}
             autoResize
@@ -216,7 +221,7 @@ export function PromptField({
             shape="circle"
             label={sendLabel}
             loading={loading}
-            disabled={disabled || isEmpty}
+            disabled={disabled || sendDisabled || isEmpty}
             icon={<ArrowUpIcon size={15} />}
             className="shrink-0"
           />

@@ -221,6 +221,8 @@ export function editCut(
     id: context.id,
     createdAt: context.createdAt,
     instruction: context.instruction,
+    parentVersion: cut.version,
+    manual: true,
     version: cut.version + 1,
     video,
     titles,

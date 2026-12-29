@@ -13,6 +13,6 @@ export {
 export { toolGuideUrl, toolGuides, toolOptions } from "./catalog.ts";
 export { toolFailureReason } from "./errors.ts";
 export { findTools, discoverTools } from "./find-tools.ts";
-export { planCut, reviseCut } from "./plan.ts";
-export type { PlanOptions, Revision, ReviseOptions } from "./plan.ts";
+export { addPictures, planCut, reviseCut } from "./plan.ts";
+export type { PendingPictures, PlanOptions, Revision, ReviseOptions } from "./plan.ts";
 export type { AiTool, PictureRequest, ToolInfo } from "./tool.ts";

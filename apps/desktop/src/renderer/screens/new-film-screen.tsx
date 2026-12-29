@@ -56,7 +56,6 @@ export interface NewFilmScreenProps {
   readonly toolGuides: ReadonlyArray<{ readonly id: Tool; readonly name: string }>;
   readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly onOpenSettings: () => void;
-  readonly onCancelJob: () => void;
   readonly updateNotice?: ReactNode;
   readonly mainRef?: RefObject<HTMLElement | null>;
   readonly onPrimaryAction: () => void;
@@ -90,7 +89,6 @@ export function NewFilmScreen({
   toolGuides,
   onOpenToolGuide,
   onOpenSettings,
-  onCancelJob,
   updateNotice,
   mainRef,
   onPrimaryAction,
@@ -202,7 +200,13 @@ export function NewFilmScreen({
                   >
                     <SidebarRow
                       title={project.name}
-                      subtitle={subtitle}
+                      subtitle={
+                        latestCut &&
+                        project.changedAt &&
+                        Number.isFinite(Date.parse(project.changedAt))
+                          ? subtitle + ", " + t.history.changed(project.changedAt)
+                          : subtitle
+                      }
                       selected={project.id === activeProjectId}
                       onClick={() => onSelectProject(project.id)}
                       thumbnail={
@@ -552,11 +556,7 @@ export function NewFilmScreen({
                   : summaryText}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              {busyReason && !primaryBusy ? (
-                <Button size="sm" variant="secondary" onClick={onCancelJob}>
-                  {t.common.cancel}
-                </Button>
-              ) : selectedAssets.length === 0 ? (
+              {busyReason && !primaryBusy ? null : selectedAssets.length === 0 ? (
                 <Button
                   size="sm"
                   variant="secondary"

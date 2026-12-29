@@ -29,7 +29,16 @@ import { randomUUID } from "node:crypto";
 import { closing } from "./closing";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Cut, AssetId, ClipId, DesktopApi, LostFootage, Project } from "@magpiecut/core";
+import type {
+  Cut,
+  AssetId,
+  ClipId,
+  MenuAction,
+  Tool,
+  DesktopApi,
+  LostFootage,
+  Project,
+} from "@magpiecut/core";
 import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
@@ -61,7 +70,9 @@ type Handlers = {
   ) => Effect.Effect<Extract<Awaited<ReturnType<Calls[K]>>, { _tag: "Ok" }>["value"], unknown>;
 };
 
-const newVersion = (project: Project, instruction: string) => ({
+const newVersion = (project: Project, parentVersion: number, instruction: string) => ({
+  parentVersion,
+  manual: true,
   id: CutId.make(randomUUID()),
   version: Math.max(0, ...project.cuts.map((item) => item.version)) + 1,
   frameRate: project.frameRate,
@@ -139,8 +150,7 @@ export async function desktop(
       target.send(channel, value);
     }
   };
-  const sendMenuAction = (action: "new-film" | "settings" | "export") =>
-    send("magpie:menu", action);
+  const sendMenuAction = (action: MenuAction) => send("magpie:menu", action);
   const updater = updates((state) =>
     send("magpie:update", Schema.decodeUnknownSync(UpdateState)(state)),
   );
@@ -203,7 +213,7 @@ export async function desktop(
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
     return publicCut(cut);
   });
-  const plan = (id: ProjectId, revision?: { version: number; instruction: string }) =>
+  const plan = (id: ProjectId, revision?: { version: number; instruction: string; tool: Tool }) =>
     job.start(revision ? "revise" : "plan", (report, publish) =>
       Effect.gen(function* () {
         const project = yield* store.get(id);
@@ -229,7 +239,7 @@ export async function desktop(
         const result = yield* addOwnVoice({
           cut: text === null ? cut : yield* withText(cut, lineId, text),
           lineId,
-          newVersion: newVersion(project, "voice"),
+          newVersion: newVersion(project, version, "voice"),
           projectFolder: directory,
           take,
         });
@@ -284,7 +294,7 @@ export async function desktop(
       Effect.gen(function* () {
         const { cut, project } = yield* versionOf(id, version);
         const items = yield* source.get([...project.assetIds, ...usedIds(cut)]);
-        const next = newVersion(project, edit._tag);
+        const next = newVersion(project, version, edit._tag);
         const result = yield* Effect.fromResult(
           editCut(cut, edit, { ...next, assets: new Map(items.map((item) => [item.id, item])) }),
         );
@@ -313,7 +323,7 @@ export async function desktop(
           }
           const result = yield* recordVoiceOver({
             cut,
-            newVersion: newVersion(project, "voice"),
+            newVersion: newVersion(project, version, "voice"),
             voiceId,
             corrections,
             projectFolder: directory,
@@ -337,7 +347,10 @@ export async function desktop(
       Effect.gen(function* () {
         const { cut, project } = yield* versionOf(id, version);
         const { voiceScript } = yield* withText(cut, lineId, text);
-        return yield* saveCut(project, placeVoice(cut, voiceScript, newVersion(project, "voice")));
+        return yield* saveCut(
+          project,
+          placeVoice(cut, voiceScript, newVersion(project, version, "voice")),
+        );
       }).pipe(Semaphore.withPermit(lock)),
     removeRecording: (id, version, lineId) =>
       Effect.gen(function* () {
@@ -346,7 +359,10 @@ export async function desktop(
         if (!script) {
           return yield* Effect.fail("VoiceLineRejected" as const);
         }
-        return yield* saveCut(project, placeVoice(cut, script, newVersion(project, "voice")));
+        return yield* saveCut(
+          project,
+          placeVoice(cut, script, newVersion(project, version, "voice")),
+        );
       }).pipe(Semaphore.withPermit(lock)),
     microphoneAccess: () => microphoneAccess,
     openMicrophoneSettings: () => openMicrophoneSettings,
@@ -363,7 +379,7 @@ export async function desktop(
             const mixed = yield* addMusic({
               cut,
               file,
-              newVersion: newVersion(project, "music"),
+              newVersion: newVersion(project, version, "music"),
               projectFolder: directory,
             });
             publish({
@@ -379,7 +395,7 @@ export async function desktop(
     removeMusic: (id, version) =>
       Effect.gen(function* () {
         const { cut, project } = yield* versionOf(id, version);
-        const { frameRate: _, ...next } = newVersion(project, "music");
+        const { frameRate: _, ...next } = newVersion(project, version, "music");
         return yield* saveCut(project, { ...cut, ...next, music: [] });
       }).pipe(Semaphore.withPermit(lock)),
     photosAccess: () => library.photosAccess,
@@ -486,7 +502,15 @@ export async function desktop(
         }),
       ),
     planCut: (id) => plan(id),
-    reviseCut: (id, version, instruction) => plan(id, { version, instruction }),
+    reviseCut: (id, version, instruction, tool) => plan(id, { version, instruction, tool }),
+    retryPictures: (id, version, tool) =>
+      job.start("pictures", (report, publish) =>
+        Effect.gen(function* () {
+          const { project, cut } = yield* versionOf(id, version);
+          const { frameRate: _, ...next } = newVersion(project, version, "pictures");
+          yield* ai.retryPictures(project, cut, { ...cut, ...next }, tool, report, publish);
+        }).pipe(Semaphore.withPermit(lock)),
+      ),
     getPreview: (id, version) =>
       Effect.gen(function* () {
         const base = yield* versionOf(id, version);
@@ -543,10 +567,10 @@ export async function desktop(
     setUnsaved: (unsaved) => Effect.sync(() => close.setUnsaved(unsaved)),
     answerClose: (agreed) => Effect.sync(() => close.answer(agreed)),
     getAppVersion: () => Effect.succeed(app.getVersion()),
-    setMenuState: ({ language, canExport }) =>
+    setMenuState: ({ language, canExport, ...history }) =>
       Effect.sync(() => {
         menuLanguage = language;
-        setApplicationMenu(language, canExport, sendMenuAction, updater.checkFromMenu);
+        setApplicationMenu(language, canExport, sendMenuAction, updater.checkFromMenu, history);
       }),
     showContextMenu: (items) =>
       Effect.gen(function* () {

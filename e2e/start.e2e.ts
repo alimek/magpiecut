@@ -42,6 +42,7 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
       {
         name: "film",
         open: async () => {
+          await openTab(t.app.nav.film);
           await says(t.newFilm.diskRowTitle(3));
           await says(t.tools.names.claude);
         },

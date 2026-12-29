@@ -5,6 +5,7 @@ import type { Messages } from "../i18n/index.ts";
 export type ScreenTab = "film" | "footage" | "edit" | "export";
 
 export interface TopBarProps {
+  readonly status?: React.ReactNode;
   readonly filmTitle: string;
   readonly activeTab: ScreenTab;
   readonly canOpenFootage: boolean;
@@ -17,6 +18,7 @@ export interface TopBarProps {
 
 export function TopBar({
   filmTitle,
+  status,
   activeTab,
   canOpenFootage,
   canOpenEdit,
@@ -56,7 +58,9 @@ export function TopBar({
       </nav>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-        <span className="hidden text-xs text-muted md:inline">{t.app.savedLocally}</span>
+        {status ?? (
+          <span className="hidden text-xs text-muted md:inline">{t.app.savedLocally}</span>
+        )}
         <IconButton
           icon={<SettingsIcon size={15} />}
           label={t.app.settingsLabel}

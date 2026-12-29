@@ -345,6 +345,33 @@ export interface Messages {
       readonly noReadyToolsNote: string;
     };
   };
+  readonly history: {
+    readonly from: (n: number) => string;
+    readonly count: (done: number, total: number) => string;
+    readonly sending: (name: string) => string;
+    readonly failureTitle: string;
+    readonly unchangedFilm: string;
+    readonly stopped: (name: string) => string;
+    readonly changed: (iso: string) => string;
+    readonly title: string;
+    readonly search: string;
+    readonly empty: string;
+    readonly edit: string;
+    readonly revising: string;
+    readonly pictures: string;
+    readonly failed: string;
+    readonly invalidCut: string;
+    readonly paused: string;
+    readonly skipped: string;
+    readonly unchanged: (version: number) => string;
+    readonly choose: string;
+    readonly another: string;
+    readonly planTitle: string;
+    readonly pictureTitle: string;
+    readonly safe: string;
+    readonly later: string;
+    readonly dateTime: (iso: string) => string;
+  };
   readonly edit: {
     readonly tabs: {
       readonly script: string;
@@ -393,7 +420,18 @@ export interface Messages {
     };
     readonly timelineAriaLabel: string;
     readonly manualChanges: Readonly<
-      Record<"Move" | "Trim" | "Remove" | "Replace" | "voice" | "music", string>
+      Record<
+        | "Insert"
+        | "ResizeScene"
+        | "pictures"
+        | "Move"
+        | "Trim"
+        | "Remove"
+        | "Replace"
+        | "voice"
+        | "music",
+        string
+      >
     >;
     readonly fitTimeline: string;
     readonly lastShot: string;

@@ -8,7 +8,10 @@ The user asks for a change in plain words ("a shorter beginning and calmer music
 - A cut never changes. Every correction makes a new version, from any earlier one, so the user can always go back.
 - Ask for “show the whole picture” to fit a shot, or “fill the frame” to crop it. Choosing a shot in the Footage tab offers the same two.
 - AI changes only what the instruction needs and says what it changed.
-- Changes are found by comparing versions, so the app can mark exactly what is new.
+- Each correction records the version it started from. The length difference, changed shots and Back button all use that parent. New plans have no parent. Older files did not record one, so their cuts remain available in the list without a guessed comparison. A recorded parent must exist and have a lower version number.
+- In Edit, Undo follows the parent and Redo returns along the same path. Picking a version or editing it clears that path. In a text field the shortcuts edit the text.
+- The version list shows the request, duration and date. Search appears after ten versions. Opening a film with cuts returns to Edit at the last version shown on this Mac, or the latest one if needed. The Film tab still edits the brief and lists films by last change.
+- Suggestions fill the field. The app keeps the submitted correction and any new draft separately on this Mac while a job runs. After cancellation or failure, try again or edit the request. A [paused correction](tools.md) puts the words back in the field.
 - Titles, pictures and spoken lines follow the shot they start on. Removing the shot removes them.
 - A recording stays as long as its text stays. After an AI correction music stays as long as its brief stays, placed to end with the film. When a change by hand alters the length of the film, the app places the music again so both end together.
 

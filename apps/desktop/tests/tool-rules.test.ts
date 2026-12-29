@@ -3,6 +3,7 @@ import type { ToolOption, Tools } from "@magpiecut/core";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildPausedJobModel,
+  blockedCorrection,
   buildToolJobRowModel,
   getJobBlockReason,
   isToolOptionSelectable,
@@ -58,6 +59,22 @@ describe("tool guide allow-list", () => {
 });
 
 describe("tool job row rules", () => {
+  it("only pauses for the affected destination, respecting an explicit choice and Off", () => {
+    const job: ToolJob = {
+      role: "plan",
+      preference: "automatic",
+      selected: null,
+      lastFailure: null,
+      options: [
+        { ...baseOption, blocked: "missing" },
+        { ...codexReady, blocked: "signedOut" },
+      ],
+    };
+    expect(blockedCorrection(job, null)).toEqual({ tool: "codex", reason: "signedOut" });
+    expect(blockedCorrection(job, "claude")).toBeUndefined();
+    expect(blockedCorrection({ ...job, preference: "claude" }, null)).toBeUndefined();
+    expect(blockedCorrection({ ...job, preference: null }, null)).toBeUndefined();
+  });
   it("never offers unverified tools or tools billed per use", () => {
     const perUseCodex: ToolOption = {
       ...codexReady,

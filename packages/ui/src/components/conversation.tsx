@@ -37,6 +37,7 @@ export interface ConversationProps {
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
   readonly footer?: ReactNode;
+  readonly response?: ReactNode;
   readonly className?: string;
 }
 
@@ -50,6 +51,7 @@ export function Conversation({
   emptyTitle = "No notes yet",
   emptyDescription = "Describe what to adjust and each revision will list what changed.",
   footer,
+  response,
   className,
 }: ConversationProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -69,11 +71,12 @@ export function Conversation({
     };
   }, []);
 
+  const last = messages.at(-1)?.id;
   useEffect(() => {
     if (stickRef.current?.get().following) {
       stickRef.current.scrollToBottom();
     }
-  }, [messages.length, loading]);
+  }, [messages.length, loading, last]);
 
   return (
     <section
@@ -83,7 +86,7 @@ export function Conversation({
       )}
       aria-label={title}
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
         <h3 className="m-0 text-md font-semibold text-ink">{title}</h3>
         {headerActions}
       </header>
@@ -107,7 +110,7 @@ export function Conversation({
             return (
               <div
                 key={message.id}
-                className="max-w-5/6 self-end rounded-lg bg-control p-3 text-md text-ink"
+                className="max-w-5/6 shrink-0 self-end rounded-lg bg-control p-3 text-md wrap-anywhere whitespace-pre-wrap text-ink"
               >
                 {message.text}
               </div>
@@ -155,6 +158,7 @@ export function Conversation({
           );
         })}
 
+        {response}
         {loading ? (
           <div className="flex flex-col gap-2 text-md text-ink" aria-busy="true">
             <div className="inline-flex items-center gap-2 text-sm text-secondary">
@@ -175,7 +179,7 @@ export function Conversation({
         ) : null}
       </div>
 
-      {footer ? <div className="border-t border-border-subtle p-3">{footer}</div> : null}
+      {footer ? <div className="shrink-0 border-t border-border-subtle p-3">{footer}</div> : null}
     </section>
   );
 }

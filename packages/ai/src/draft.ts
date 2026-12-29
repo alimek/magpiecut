@@ -309,6 +309,7 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     graphics,
     id: context.id,
     instruction: context.instruction,
+    parentVersion: previous?.version ?? null,
     // The film may have a new length, and its music ends with it.
     music: track
       ? layMusic(track, filmEnd, frameRate)

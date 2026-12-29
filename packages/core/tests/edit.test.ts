@@ -1,6 +1,15 @@
 import { Result } from "effect";
 import { expect, it } from "vite-plus/test";
-import { AssetId, ClipId, CutId, diffCuts, editCut, findCutProblems } from "../src/index.ts";
+import {
+  AssetId,
+  ClipId,
+  CutId,
+  parentOf,
+  validHistory,
+  diffCuts,
+  editCut,
+  findCutProblems,
+} from "../src/index.ts";
 import type { Cut, CutEdit, EditContext, MediaAsset } from "../src/index.ts";
 
 const movie = AssetId.make("movie");
@@ -65,12 +74,25 @@ const cut: Cut = {
     },
   ],
 };
+it("never guesses a parent for older files, and follows branches across version numbers", () => {
+  const older = { ...cut, version: 2, id: CutId.make("old") };
+  const branch = { ...cut, version: 3, parentVersion: 1, id: CutId.make("branch") };
+  const history = [cut, older, branch];
+  expect(validHistory(history)).toBe(true);
+  expect(parentOf(history, older)).toBeUndefined();
+  expect(parentOf(history, branch)).toBe(cut);
+  expect(validHistory([older, branch])).toBe(false);
+  expect(validHistory([cut, { ...branch, parentVersion: 3 }])).toBe(false);
+  expect(validHistory([{ ...cut, parentVersion: 3 }, branch])).toBe(false);
+});
+
 function edit(operation: CutEdit) {
   const before = structuredClone(cut);
   const result = Result.getOrThrow(editCut(cut, operation, context));
   expect(cut).toEqual(before);
   expect(result).toMatchObject({
     version: 2,
+    parentVersion: 1,
     id: context.id,
     createdAt: "today",
     instruction: "edit",
