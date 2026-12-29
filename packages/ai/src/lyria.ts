@@ -12,13 +12,13 @@ interface MusicProvider {
 }
 
 // Only what is visible in the field (including any tempo) and the duration cross this boundary.
+// Lyria answers with MP3 unless asked for another format.
 export function lyriaRequest(description: string, seconds: number) {
   const length = Math.min(300, Math.max(45, Math.round(seconds)));
   return {
     model: "lyria-4",
     input: `${description.trim()}\nDuration: ${length} seconds. Instrumental only, no vocals.`,
     store: false,
-    response_format: { type: "audio", mime_type: "audio/mpeg" },
   };
 }
 
