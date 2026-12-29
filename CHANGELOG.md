@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/alimek/magpiecut/compare/v0.2.1...v0.2.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* find the Claude Code sign-in in the Keychain ([#121](https://github.com/alimek/magpiecut/issues/121)) ([5ba69ba](https://github.com/alimek/magpiecut/commit/5ba69ba6d137f380f11233cff34568650d6d5fef)), refs [#90](https://github.com/alimek/magpiecut/issues/90)
+
 ## [0.2.1](https://github.com/alimek/magpiecut/compare/v0.2.0...v0.2.1) (2026-12-29)
 
 
