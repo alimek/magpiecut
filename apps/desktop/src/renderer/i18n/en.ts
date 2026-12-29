@@ -60,8 +60,8 @@ export const en: Messages = {
     title: (count) => `${count} ${pluralEn(count, "file is", "files are")} only in iCloud`,
     description: (count, localCount) =>
       `${count} selected ${pluralEn(count, "item needs", "items need")} to download from iCloud before AI can describe ${pluralEn(count, "it", "them")}.${localCount > 0 ? ` ${localCount} ${pluralEn(localCount, "file is", "files are")} already on this Mac.` : ""} Nothing downloads until you choose.`,
-    downloadAndDescribe: (count) => `Download & describe (${count} in iCloud)`,
-    skipCloud: (localCount) => `Skip iCloud, describe ${localCount} on this Mac`,
+    downloadAndDescribe: "Download and describe all",
+    skipCloud: "Only files on this Mac",
   },
   tools: {
     names: {
@@ -368,7 +368,7 @@ export const en: Messages = {
     finalcutDescription: "The same timeline formatted for Final Cut.",
     resolutionLabel: "Resolution",
     codecLabel: "Codec",
-    includedHeading: "Included in DaVinci",
+    includedHeading: "Included in the project",
     includedItems: (contents) => {
       const items: Array<string> = ["Full-quality shots"];
       if (contents.hasVoice && contents.hasMusic) {
@@ -388,12 +388,14 @@ export const en: Messages = {
       return items;
     },
     finishHeading: "Finish by hand there",
-    finishItems: ["Color grading", "DaVinci effects and transitions", "Final render"],
+    finishItems: ["Color grading", "Effects and transitions", "Final render"],
     exportButton: "Export",
     destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
   },
   exportedDialog: {
-    title: "Film and project are ready",
+    filmReady: "Your film is ready",
+    projectReady: "Your project is ready",
+    filmAndProjectReady: "Film and project are ready",
     savedTo: (folder) => `Saved to ${folder}`,
     readyFilm: (duration) => `Ready film, ${duration}`,
     davinciTimeline: "DaVinci Resolve timeline",
@@ -409,15 +411,17 @@ export const en: Messages = {
           ? "Voice-over as a separate file"
           : "Music as a separate file",
     graphicsRow: "Graphics",
-    graphicsDetail: (contents) =>
-      contents.hasGraphics && contents.hasTitles
-        ? "Graphics and captions with transparent background"
-        : contents.hasGraphics
-          ? "Graphics with transparent background"
-          : "Captions with transparent background",
-    howToOpenHeading: "How to open in DaVinci",
-    howToOpenBody:
-      "Choose File → Import → Timeline and pick the .fcpxml file. Keep the Media folder alongside it. Originals in Photos stay untouched.",
+    graphicsDetail: "Pictures as separate files",
+    howToOpen: {
+      davinci: {
+        heading: "How to open it in DaVinci Resolve",
+        body: "Choose File → Import → Timeline and pick the .fcpxml file. Keep the whole folder: the project uses the files in it.",
+      },
+      finalcut: {
+        heading: "How to open it in Final Cut Pro",
+        body: "Choose File → Import → XML and pick the .fcpxml file. Keep the whole folder: the project uses the files in it.",
+      },
+    },
     showInFinder: "Show in Finder",
     backToEdit: "Back to edit",
   },

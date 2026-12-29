@@ -1,4 +1,4 @@
-import type { DesktopError, JobEvent, Tool } from "@magpiecut/core";
+import type { DesktopError, ExportFormat, JobEvent, Tool } from "@magpiecut/core";
 import type { CutContents, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
@@ -58,8 +58,8 @@ export interface Messages {
   readonly cloudDescribe: {
     readonly title: (count: number) => string;
     readonly description: (count: number, localCount: number) => string;
-    readonly downloadAndDescribe: (count: number) => string;
-    readonly skipCloud: (localCount: number) => string;
+    readonly downloadAndDescribe: string;
+    readonly skipCloud: string;
   };
   readonly tools: {
     readonly names: Record<Tool, string>;
@@ -322,7 +322,9 @@ export interface Messages {
     readonly destinationHint: (filmName: string) => string;
   };
   readonly exportedDialog: {
-    readonly title: string;
+    readonly filmReady: string;
+    readonly projectReady: string;
+    readonly filmAndProjectReady: string;
     readonly savedTo: (folder: string) => string;
     readonly readyFilm: (duration: string) => string;
     readonly davinciTimeline: string;
@@ -332,9 +334,11 @@ export interface Messages {
     readonly audioRow: string;
     readonly audioDetail: (contents: CutContents) => string;
     readonly graphicsRow: string;
-    readonly graphicsDetail: (contents: CutContents) => string;
-    readonly howToOpenHeading: string;
-    readonly howToOpenBody: string;
+    readonly graphicsDetail: string;
+    readonly howToOpen: Record<
+      Exclude<ExportFormat, "mp4">,
+      { readonly heading: string; readonly body: string }
+    >;
     readonly showInFinder: string;
     readonly backToEdit: string;
   };

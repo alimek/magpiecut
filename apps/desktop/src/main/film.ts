@@ -383,6 +383,16 @@ export function films(
       }
       files.push(name);
     }
+    if (!formats.some((target) => target !== "mp4")) {
+      // Only a timeline needs the copies of originals. They can take many gigabytes.
+      yield* io(async () => {
+        for (const name of await readdir(output)) {
+          if (!files.includes(name)) {
+            await rm(join(output, name), { recursive: true, force: true });
+          }
+        }
+      });
+    }
     yield* Effect.uninterruptible(io(() => rename(output, finalFolder)));
     const folderId = randomUUID();
     folders.set(folderId, finalFolder);
