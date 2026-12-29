@@ -70,7 +70,7 @@ export function SegmentedControl({
           disabled={option.disabled ?? false}
           className={cx(
             fill ? "grow px-1.5" : "px-3",
-            "relative z-1 inline-flex h-control-sm cursor-pointer items-center justify-center gap-1 rounded-sm border-0 bg-transparent font-sans text-sm font-medium whitespace-nowrap text-secondary transition-colors duration-100 hover:not-data-checked:not-data-disabled:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-checked:text-primary-ink data-disabled:cursor-not-allowed data-disabled:opacity-40 motion-reduce:transition-none",
+            "relative z-1 inline-flex h-control-sm cursor-pointer items-center justify-center gap-1 rounded-sm border-0 bg-transparent font-sans text-sm font-medium whitespace-nowrap text-secondary transition-colors duration-100 hover:not-data-checked:not-data-disabled:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-checked:text-primary-ink data-disabled:cursor-not-allowed data-disabled:opacity-40 motion-reduce:transition-none",
           )}
         >
           {option.label}

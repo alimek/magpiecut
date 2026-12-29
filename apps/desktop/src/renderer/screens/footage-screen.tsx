@@ -63,6 +63,7 @@ function JobProgressBar({
       value={total > 0 ? done : null}
       max={Math.max(1, total)}
       label={label({ done, total })}
+      valueLabel=""
       tone="accent"
     />
   );
@@ -216,6 +217,7 @@ export function FootageScreen({
                   value={describedCount}
                   max={Math.max(1, assets.length)}
                   label={t.footage.describedProgress(describedCount, assets.length)}
+                  valueLabel=""
                   tone="positive"
                 />
               </div>
@@ -271,7 +273,7 @@ export function FootageScreen({
             <LazyGrid
               items={filteredAssets}
               ariaLabel={t.app.nav.footage}
-              className="mb-6 grid-cols-3 gap-4 xl:grid-cols-4"
+              className="mb-6 grid-cols-3 gap-4 xl:grid-cols-4 2xl:grid-cols-5"
             >
               {(item) => {
                 const desc = descriptions.get(item.id);

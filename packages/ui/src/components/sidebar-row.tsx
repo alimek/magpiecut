@@ -20,7 +20,7 @@ export interface SidebarRowProps {
 }
 
 const ROW_BASE =
-  "flex w-full cursor-pointer items-center gap-3 rounded-md border border-transparent bg-transparent p-2 text-left text-ink transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
+  "flex w-full items-center gap-3 rounded-md border p-2 text-left text-ink transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
 export function SidebarRow({
   title,
@@ -54,8 +54,9 @@ export function SidebarRow({
 
   const stateClasses = cx(
     ROW_BASE,
-    selected ? "border-border-subtle bg-control" : !disabled && "hover:bg-card",
-    disabled && "cursor-not-allowed opacity-40",
+    selected ? "border-border-subtle bg-control" : "border-transparent bg-transparent",
+    !selected && !disabled && "hover:bg-card",
+    disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer",
     className,
   );
 

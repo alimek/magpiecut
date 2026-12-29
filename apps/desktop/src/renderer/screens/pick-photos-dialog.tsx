@@ -341,7 +341,7 @@ export function PickPhotosDialog({
               <span className="text-xs text-muted">{t.pickPhotos.qualityHint}</span>
             </div>
 
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t.common.cancel}
             </Button>
             <Button
@@ -376,7 +376,7 @@ export function PickPhotosDialog({
           {/* Left album sidebar */}
           <ScrollArea
             ariaLabel={t.pickPhotos.inThisFilm}
-            className="w-60 shrink-0 border-r border-border-subtle pr-3"
+            className="w-72 shrink-0 border-r border-border-subtle pr-3"
           >
             <div className="flex flex-col gap-4">
               {inFilmAlbums.length > 0 ? (

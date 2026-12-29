@@ -21,6 +21,7 @@ export interface ProgressProps {
   readonly max?: number;
   readonly label?: string;
   readonly ariaLabel?: string;
+  /** Instead of the percentage. An empty one hides it, when the label already says how much. */
   readonly valueLabel?: string;
   readonly tone?: ProgressTone;
   readonly className?: string;
@@ -52,7 +53,7 @@ export function Progress({
           ) : (
             <span />
           )}
-          {valueLabel ? (
+          {valueLabel === "" ? null : valueLabel ? (
             <span className="font-mono text-xs text-muted tabular-nums" aria-hidden="true">
               {valueLabel}
             </span>

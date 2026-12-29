@@ -73,7 +73,7 @@ export function ExportedDialog({
       title={title}
       description={t.exportedDialog.savedTo(folderPath)}
       closeLabel={t.common.close}
-      size="md"
+      size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={() => onShowInFinder(folderId)}>

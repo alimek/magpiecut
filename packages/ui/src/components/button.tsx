@@ -7,15 +7,15 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_BASE =
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent font-sans leading-none font-medium whitespace-nowrap transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-loading:cursor-progress data-pending:cursor-progress motion-reduce:transition-none";
+  "inline-flex cursor-pointer items-center justify-center gap-2 border font-sans leading-none font-medium whitespace-nowrap transition-colors duration-100 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-loading:cursor-progress data-pending:cursor-progress motion-reduce:transition-none";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-primary-ink hover:not-disabled:bg-primary-hover active:not-disabled:bg-primary-pressed data-pressed:bg-primary-pressed",
+    "border-transparent bg-primary text-primary-ink hover:not-disabled:bg-primary-hover active:not-disabled:bg-primary-pressed data-pressed:bg-primary-pressed",
   secondary:
     "border-border bg-control text-ink hover:not-disabled:border-border-strong hover:not-disabled:bg-control-hover active:not-disabled:bg-control-pressed data-pressed:bg-control-pressed",
   ghost:
-    "bg-transparent text-secondary hover:not-disabled:bg-control hover:not-disabled:text-ink active:not-disabled:bg-control-pressed active:not-disabled:text-ink data-pressed:bg-control-pressed data-pressed:text-ink",
+    "border-transparent bg-transparent text-secondary hover:not-disabled:bg-control hover:not-disabled:text-ink active:not-disabled:bg-control-pressed active:not-disabled:text-ink data-pressed:bg-control-pressed data-pressed:text-ink",
   danger:
     "border-danger bg-danger-bg text-danger-ink hover:not-disabled:bg-danger hover:not-disabled:text-inverse",
 };
@@ -76,7 +76,13 @@ export function Button({
       {...(pressed !== undefined ? { "aria-pressed": pressed } : null)}
       {...(pressed ? { "data-pressed": "" } : null)}
       {...(onClick !== undefined ? { onClick } : null)}
-      className={cx(BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className)}
+      className={cx(
+        BUTTON_BASE,
+        "rounded-md",
+        BUTTON_VARIANTS[variant],
+        BUTTON_SIZES[size],
+        className,
+      )}
     >
       {loading ? (
         <LoaderIcon size={14} className="animate-spin motion-reduce:animate-none" />
@@ -130,7 +136,7 @@ export function IconButton({
         BUTTON_BASE,
         BUTTON_VARIANTS[variant],
         ICON_BUTTON_SIZES[size],
-        shape === "circle" && "rounded-full",
+        shape === "circle" ? "rounded-full" : "rounded-md",
         className,
       )}
     >

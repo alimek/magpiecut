@@ -10,6 +10,8 @@ import {
 import type { Toaster } from "@ui-sdk/react/toast";
 import type { ReactNode } from "react";
 import { CloseIcon } from "../icons.tsx";
+import { cx } from "../internal/cx.ts";
+import { renderToneIcon } from "./banner.tsx";
 
 export type ToastTone = "neutral" | "positive" | "warning" | "error";
 
@@ -64,6 +66,13 @@ function mapTypeToTone(type: string | undefined): ToastTone {
   return "neutral";
 }
 
+const ICON_TONES: Record<ToastTone, string> = {
+  neutral: "text-secondary",
+  positive: "text-positive",
+  warning: "text-warning",
+  error: "text-danger",
+};
+
 export function createToastController(): ToastController {
   const toaster = createToaster();
 
@@ -101,28 +110,34 @@ export function ToastViewport({
       aria-label={regionLabel}
       className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-toast max-w-full flex-col gap-2"
     >
-      {(toastItem) => (
-        <SdkToast
-          data-tone={mapTypeToTone(toastItem.type)}
-          className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3 text-ink shadow-md data-positive:border-positive data-warning:border-warning data-error:border-danger"
-        >
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <ToastTitle className="text-md font-medium text-ink" />
-            <ToastDescription className="text-sm text-secondary" />
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {toastItem.action ? (
-              <ToastAction className="h-badge-md cursor-pointer rounded-sm border border-border bg-control px-2 text-xs font-medium text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-focus" />
-            ) : null}
-            <ToastClose
-              aria-label={closeLabel}
-              className="inline-flex size-badge-md cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              <CloseIcon size={14} />
-            </ToastClose>
-          </div>
-        </SdkToast>
-      )}
+      {(toastItem) => {
+        const tone = mapTypeToTone(toastItem.type);
+        return (
+          <SdkToast
+            data-tone={tone}
+            className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3 text-ink shadow-md data-positive:border-positive data-warning:border-warning data-error:border-danger"
+          >
+            <span className={cx("mt-0.5 shrink-0", ICON_TONES[tone])} aria-hidden="true">
+              {renderToneIcon(tone === "error" ? "danger" : tone)}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <ToastTitle className="text-md font-medium text-ink" />
+              <ToastDescription className="text-sm text-secondary" />
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {toastItem.action ? (
+                <ToastAction className="h-badge-md cursor-pointer rounded-sm border border-border bg-control px-2 text-xs font-medium text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-focus" />
+              ) : null}
+              <ToastClose
+                aria-label={closeLabel}
+                className="inline-flex size-badge-md cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <CloseIcon size={14} />
+              </ToastClose>
+            </div>
+          </SdkToast>
+        );
+      }}
     </ToastRegion>
   );
 }
