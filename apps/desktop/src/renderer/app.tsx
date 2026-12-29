@@ -4,6 +4,7 @@ import type {
   DesktopApi,
   DesktopError,
   FootageItem,
+  MenuAction,
   PhotosAccess,
   ProjectId,
   Tool,
@@ -12,14 +13,18 @@ import type {
   VideoClip,
 } from "@magpiecut/core";
 import { LogoMark, ToastViewport, createToastController } from "@magpiecut/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
 import { needsDescription } from "@magpiecut/core";
 import { SettingsDialog } from "./components/settings-dialog.tsx";
 import { TopBar } from "./components/top-bar.tsx";
 import type { ScreenTab } from "./components/top-bar.tsx";
 import { useEditSession } from "./hooks/use-edit-session.ts";
+import { useLiveValue } from "./hooks/live-value.ts";
+import type { LiveValue } from "./hooks/live-value.ts";
 import { useJobs } from "./hooks/use-jobs.ts";
+import type { JobProgress } from "./hooks/use-jobs.ts";
 import { useProjects } from "./hooks/use-projects.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
@@ -63,6 +68,19 @@ export function App() {
       }}
     />
   );
+}
+
+/** An export reports many times a second. Only the dialog is drawn again for it. */
+function LiveExportDialog({
+  exporting,
+  progress,
+  ...props
+}: Omit<ComponentProps<typeof ExportDialog>, "exportingJob"> & {
+  readonly exporting: boolean;
+  readonly progress: LiveValue<JobProgress | null>;
+}) {
+  const job = useLiveValue(progress, (value) => value);
+  return <ExportDialog {...props} exportingJob={exporting ? job : null} />;
 }
 
 interface ConnectedAppProps {
@@ -243,22 +261,21 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   }, [proj.activeProject, edit.activeCut, fetchExportInfo]);
 
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
-  useEffect(() => {
-    return api.onMenuAction((action) => {
-      if (action === "settings") {
-        setSettingsOpen(true);
-      } else if (action === "new-film") {
-        void proj.startNewFilm().then((ok) => {
-          if (ok) {
-            edit.setActiveCutVersion(null);
-            setActiveTab("film");
-          }
-        });
-      } else if (action === "export") {
-        void openExportDialog();
-      }
-    });
-  }, [api, proj, edit, openExportDialog]);
+  const handleMenuAction = useEffectEvent((action: MenuAction) => {
+    if (action === "settings") {
+      setSettingsOpen(true);
+    } else if (action === "new-film") {
+      void proj.startNewFilm().then((ok) => {
+        if (ok) {
+          edit.setActiveCutVersion(null);
+          setActiveTab("film");
+        }
+      });
+    } else if (action === "export") {
+      void openExportDialog();
+    }
+  });
+  useEffect(() => api.onMenuAction((action) => handleMenuAction(action)), [api]);
 
   // The window waits with closing while something typed isn't saved.
   const { flushProjectUpdate } = proj;
@@ -542,17 +559,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           assets={proj.selectedAssets}
           descriptions={proj.descriptions}
           quality={descriptionQuality}
-          describingJob={
-            jobs.activeJob?.kind === "describe"
-              ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
-              : null
-          }
-          planningJob={
-            jobs.activeJob?.kind === "plan"
-              ? { done: jobs.activeJob.done, total: jobs.activeJob.total }
-              : null
-          }
+          describing={jobs.activeJob?.kind === "describe"}
+          planning={jobs.activeJob?.kind === "plan"}
           planningStartedAt={jobs.activeJob?.kind === "plan" ? jobs.activeJob.startedAt : null}
+          progress={jobs.progress}
           busyReason={busyReason}
           canDescribe={tools.describe !== null}
           canPlan={tools.plan !== null}
@@ -579,6 +589,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           previousCut={edit.previousCut}
           allCuts={proj.activeProject.cuts}
           preview={edit.activePreview}
+          soundLevels={edit.soundLevels}
           assets={proj.selectedAssets}
           changesByCutId={jobs.changesByCutId}
           reportedVoiceProblems={
@@ -655,7 +666,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       ) : null}
 
       {proj.activeProject && edit.activeCut && activeCutContents ? (
-        <ExportDialog
+        <LiveExportDialog
           open={exportDialogOpen}
           onOpenChange={(next) => {
             setExportOpen(next);
@@ -674,15 +685,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               void fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
             }
           }}
-          exportingJob={
-            jobs.activeJob?.kind === "export"
-              ? {
-                  stage: jobs.activeJob.stage,
-                  done: jobs.activeJob.done,
-                  total: jobs.activeJob.total,
-                }
-              : null
-          }
+          exporting={jobs.activeJob?.kind === "export"}
+          progress={jobs.progress}
           busyReason={busyReason}
           onExport={(options) => {
             if (proj.activeProject && edit.activeCut) {

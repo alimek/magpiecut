@@ -1,7 +1,7 @@
 import { msToFrames, pictureLayout, titlePlacement } from "@magpiecut/core";
 import type { GraphicClip, ResolvedMedia, VideoClip } from "@magpiecut/core";
 import type React from "react";
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   AbsoluteFill,
   Audio,
@@ -23,6 +23,37 @@ import {
 import type { FilmCompositionInput } from "../types.ts";
 import { TitleOverlay } from "./TitleOverlay.tsx";
 
+/** The backdrop is this much smaller than the film. Blurred, nobody can tell. */
+const BACKDROP_SCALE = 1 / 16;
+
+/** Draws the picture itself, covering the film, so a video is not decoded a second time. */
+const drawBackdrop = (canvas: HTMLCanvasElement | null, picture: CanvasImageSource) => {
+  const context = canvas?.getContext("2d");
+  if (!canvas || !context) {
+    return;
+  }
+  const [width, height] =
+    "videoWidth" in picture
+      ? [picture.videoWidth, picture.videoHeight]
+      : "naturalWidth" in picture
+        ? [picture.naturalWidth, picture.naturalHeight]
+        : [0, 0];
+  if (!width || !height) {
+    return;
+  }
+  const scale = Math.max(canvas.width / width, canvas.height / height);
+  const blur = Math.min(canvas.width, canvas.height) * 0.035;
+  context.filter = "blur(" + blur + "px) brightness(0.65)";
+  context.imageSmoothingQuality = "medium";
+  context.drawImage(
+    picture,
+    (canvas.width - width * scale) / 2,
+    (canvas.height - height * scale) / 2,
+    width * scale,
+    height * scale,
+  );
+};
+
 type PictureProps = {
   readonly clip: VideoClip;
   readonly media: ResolvedMedia;
@@ -33,18 +64,18 @@ type PictureProps = {
 const Picture: React.FC<PictureProps> = ({ clip, media, src, film }) => {
   const frame = useCurrentFrame();
   const layout = pictureLayout(media, film, clip);
-  const still = isStillMedia(media);
+  const [brokenSrc, setBrokenSrc] = useState<string>();
+  const { lost } = film.mediaUrls;
+  const broken = lost !== undefined && brokenSrc === src;
+  const still = broken || isStillMedia(media);
   const trimBefore = msToFrames(clip.sourceInMs, film.frameRate);
   const zoom = still ? 1 + ((layout.zoom - 1) * frame) / Math.max(1, clip.durationFrames - 1) : 1;
-  const background: React.CSSProperties = {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    filter:
-      "blur(" + Math.round(Math.min(film.width, film.height) * 0.035) + "px) brightness(0.65)",
-    transform: "scale(1.2)",
-  };
+  const backdrop = useRef<HTMLCanvasElement>(null);
+  const showBackdrop = layout.mode === "fit" && (layout.width < 1 || layout.height < 1);
+  const onPicture = useCallback(
+    (picture: CanvasImageSource) => drawBackdrop(backdrop.current, picture),
+    [],
+  );
   const style: React.CSSProperties = {
     position: "absolute",
     left: layout.left * film.width,
@@ -54,13 +85,15 @@ const Picture: React.FC<PictureProps> = ({ clip, media, src, film }) => {
   };
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {layout.mode === "fit" &&
-        (layout.width < 1 || layout.height < 1) &&
-        (still ? (
-          <Img src={src} style={background} />
-        ) : (
-          <OffthreadVideo src={src} style={background} muted trimBefore={trimBefore} />
-        ))}
+      {showBackdrop && (
+        <canvas
+          height={Math.round(film.height * BACKDROP_SCALE)}
+          ref={backdrop}
+          // Larger than the film, because a blur fades at the edges.
+          style={{ height: "100%", position: "absolute", scale: "1.2", width: "100%" }}
+          width={Math.round(film.width * BACKDROP_SCALE)}
+        />
+      )}
       {still ? (
         <AbsoluteFill
           style={{
@@ -68,11 +101,16 @@ const Picture: React.FC<PictureProps> = ({ clip, media, src, film }) => {
             transformOrigin: layout.focusX * 100 + "% " + layout.focusY * 100 + "%",
           }}
         >
-          <Img src={src} style={style} />
+          <Img onImageFrame={onPicture} src={broken ? lost : src} style={style} />
         </AbsoluteFill>
       ) : (
         <OffthreadVideo
           muted={!media.hasAudio}
+          // A copy from Photos can take longer than the premount. Waiting is better than skipping.
+          pauseWhenBuffering
+          // The file can disappear while the film is open.
+          onError={lost === undefined ? undefined : () => setBrokenSrc(src)}
+          onVideoFrame={showBackdrop ? onPicture : undefined}
           src={src}
           style={style}
           toneMapped

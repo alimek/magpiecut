@@ -33,7 +33,7 @@ async function fingerprint(path: string) {
 const stampOf = (path: string) =>
   Effect.tryPromise({ try: () => fingerprint(path), catch: () => "MediaGone" as const });
 const Description = S.Struct({ version: S.Literal(1), description: AssetDescription });
-const read = <A, I>(file: string, schema: S.Codec<A, I>) =>
+export const read = <A, I>(file: string, schema: S.Codec<A, I>) =>
   Effect.gen(function* () {
     const data = yield* io(() =>
       readFile(file, "utf8").catch((error: unknown) => {
@@ -64,7 +64,7 @@ const read = <A, I>(file: string, schema: S.Codec<A, I>) =>
     );
   });
 
-const save = (directory: string, name: string, value: unknown) =>
+export const save = (directory: string, name: string, value: unknown) =>
   Effect.uninterruptible(
     io(async () => {
       await mkdir(directory, { recursive: true });

@@ -4,16 +4,8 @@ import AVFoundation
 /// damaged file should fail now rather than in the middle of a render. Chromium can't play AIFF
 /// or Apple Lossless, so those are also written to `wav`, without loss.
 func readMusic(_ path: URL, wav: URL) throws -> AudioMessage {
-  let input: AVAudioFile
-  do {
-    input = try AVAudioFile(forReading: path)
-  } catch {
-    throw Failure(.unreadable, "The file has no sound that macOS can read")
-  }
+  let input = try openSound(path)
   let format = input.processingFormat
-  guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else {
-    throw Failure(.unreadable, "The file has an unknown sound format")
-  }
   let converts = needsWAV(input)
   var output: AVAudioFile?
   if converts {
@@ -21,21 +13,42 @@ func readMusic(_ path: URL, wav: URL) throws -> AudioMessage {
   }
 
   var frames: AVAudioFramePosition = 0
-  while true {
-    do {
-      try input.read(into: buffer)
-    } catch {
-      // Some decoders report the end of the file as an error.
-      if input.framePosition >= input.length { break }
-      throw Failure(.unreadable, "The file is damaged")
-    }
-    if buffer.frameLength == 0 { break }
-    frames += AVAudioFramePosition(buffer.frameLength)
-    try writing { try output?.write(from: buffer) }
+  try readPieces(of: input, frames: 65_536) { piece in
+    frames += AVAudioFramePosition(piece.frameLength)
+    try writing { try output?.write(from: piece) }
   }
   guard frames > 0 else { throw Failure(.unreadable, "The file has no sound") }
   return AudioMessage(
     durationMs: milliseconds(frames, at: format.sampleRate), converted: converts)
+}
+
+func openSound(_ path: URL) throws -> AVAudioFile {
+  do {
+    return try AVAudioFile(forReading: path)
+  } catch {
+    throw Failure(.unreadable, "The file has no sound that macOS can read")
+  }
+}
+
+/// Reads a file to its end in pieces of `frames`, so a long song never has to fit in memory.
+func readPieces(
+  of input: AVAudioFile, frames: AVAudioFrameCount, _ use: (AVAudioPCMBuffer) throws -> Void
+) throws {
+  guard let piece = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: frames)
+  else {
+    throw Failure(.unreadable, "The file has an unknown sound format")
+  }
+  while true {
+    do {
+      try input.read(into: piece)
+    } catch {
+      // Some decoders report the end of the file as an error.
+      if input.framePosition >= input.length { return }
+      throw Failure(.unreadable, "The file is damaged")
+    }
+    if piece.frameLength == 0 { return }
+    try use(piece)
+  }
 }
 
 private func needsWAV(_ file: AVAudioFile) -> Bool {

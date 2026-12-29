@@ -7,6 +7,8 @@ import { AssetId } from "@magpiecut/core";
 import type { MediaAsset } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
 import { Effect, Exit, Semaphore } from "effect";
+import { recordError } from "./error-log";
+import { opaque } from "./storage";
 import type { Store } from "./storage";
 
 const mime = new Map(
@@ -53,6 +55,10 @@ async function serve(file: string, request: Request) {
   return new Response(body, { status: range === null ? 200 : 206, headers });
 }
 
+const picture = (svg: string) =>
+  new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
+const BLACK_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="black"/></svg>';
 /** A crossed-out picture in the middle of a frame of any shape. */
 const LOST_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
 <rect x="-2400" y="-2400" width="5040" height="5040" fill="#141414"/>
@@ -63,11 +69,35 @@ const LOST_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 2
 type Track = <A>(work: Promise<A>) => Promise<A>;
 
 export function media(store: Store, library: MediaLibrary["Service"], scratch: string) {
-  const files = new Map<string, { file: string; diskId?: AssetId }>();
-  const url = (file: string, diskId?: AssetId) => {
-    const key = randomUUID();
-    files.set(key, { file, ...(diskId && { diskId }) });
+  type File = { make: Effect.Effect<string, unknown>; source?: AssetId; made?: Promise<string> };
+  const files = new Map<string, File>();
+  /**
+   * An address for a file that is made when the window first asks for it, and kept until we quit.
+   * `source` is the item it shows: nothing is served once that file on disk was changed.
+   */
+  const lazyUrl = (name: string, make: Effect.Effect<string, unknown>, source?: AssetId) => {
+    const key = opaque(name);
+    if (!files.has(key)) {
+      files.set(key, { make, ...(source && { source }) });
+    }
     return "magpie-media://play/" + key;
+  };
+  const url = (file: string, source?: AssetId) => lazyUrl(file, Effect.succeed(file), source);
+  const open = async (file: File, signal: AbortSignal, track: Track) => {
+    if (file.source) {
+      await Effect.runPromise(store.checkFile(file.source));
+    }
+    if (!file.made) {
+      file.made = track(Effect.runPromise(file.make, { signal }));
+      file.made.catch((error: unknown) => {
+        // The next request tries again.
+        delete file.made;
+        if (!signal.aborted) {
+          recordError("preview", error);
+        }
+      });
+    }
+    return file.made;
   };
   const metadata = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>, refresh = false) {
     const unique = [...new Set(ids)];
@@ -154,34 +184,28 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
     const { hostname, pathname } = new URL(request.url);
     const key = pathname.slice(1);
     if (hostname === "placeholder" && key === "video") {
-      return new Response(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="black"/></svg>',
-        { headers: { "Content-Type": "image/svg+xml" } },
-      );
+      return picture(BLACK_PICTURE);
     }
     if (hostname === "placeholder" && key === "lost") {
-      return new Response(LOST_PICTURE, { headers: { "Content-Type": "image/svg+xml" } });
+      return picture(LOST_PICTURE);
     }
     if (request.method === "GET" && hostname === "thumbnail" && /^[a-f0-9]{64}$/u.test(key)) {
       const id = AssetId.make(key);
       return Exit.isSuccess(await Effect.runPromiseExit(store.checkFile(id)))
         ? serveThumbnail(id, signal, track)
-        : new Response(LOST_PICTURE, { headers: { "Content-Type": "image/svg+xml" } });
+        : picture(LOST_PICTURE);
     }
     if (["GET", "HEAD"].includes(request.method)) {
       const file = hostname === "play" ? files.get(key) : undefined;
       if (file) {
-        if (
-          file.diskId &&
-          Exit.isFailure(await Effect.runPromiseExit(store.checkFile(file.diskId)))
-        ) {
-          return new Response(null, { status: 404 });
-        }
-        return serve(file.file, request).catch(() => new Response(null, { status: 404 }));
+        // A missing picture would stop the player.
+        return open(file, signal, track)
+          .then((path) => serve(path, request))
+          .catch(() => picture(LOST_PICTURE));
       }
     }
     return new Response(null, { status: 404 });
   };
-  return { get, metadata, url, handle };
+  return { get, metadata, url, lazyUrl, handle };
 }
 export const visible = (item: MediaAsset) => ({ ...item, source: item.source._tag });

@@ -15,6 +15,7 @@ import {
   Button,
   Dialog,
   FilterChips,
+  LazyGrid,
   LoaderIcon,
   MediaThumbnail,
   ScrollArea,
@@ -22,6 +23,7 @@ import {
   SegmentedControl,
   SidebarRow,
   TextField,
+  ThumbnailImage,
   computeCheckedState,
 } from "@magpiecut/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -382,39 +384,40 @@ export function PickPhotosDialog({
                   <div className="px-2 text-xs font-medium text-muted">
                     {t.pickPhotos.inThisFilm}
                   </div>
-                  {inFilmAlbums.map((album) => {
-                    const loaded = assetsByAlbum.get(album.id);
-                    const selectedInAlbum = loaded
-                      ? loaded.filter((item) => selectedSet.has(item.id)).length
-                      : 0;
-                    const checked = loaded
-                      ? computeCheckedState(selectedInAlbum, loaded.length)
-                      : false;
-                    return (
-                      <SidebarRow
-                        key={album.id}
-                        title={album.title}
-                        meta={
-                          loaded
-                            ? t.pickPhotos.albumCount(selectedInAlbum, loaded.length)
-                            : String(album.assetCount)
-                        }
-                        checked={checked}
-                        onCheckedChange={(next) => void toggleAlbum(album.id, next)}
-                        selected={openedAlbumIds.includes(album.id)}
-                        onClick={() => openAlbum(album.id)}
-                        thumbnail={
-                          album.coverAssetId ? (
-                            <img
-                              src={thumbnailUrl(album.coverAssetId)}
-                              alt=""
-                              className="size-full object-cover"
-                            />
-                          ) : undefined
-                        }
-                      />
-                    );
-                  })}
+                  <LazyGrid
+                    items={inFilmAlbums}
+                    ariaLabel={t.pickPhotos.inThisFilm}
+                    className="grid-cols-1 gap-1"
+                  >
+                    {(album) => {
+                      const loaded = assetsByAlbum.get(album.id);
+                      const selectedInAlbum = loaded
+                        ? loaded.filter((item) => selectedSet.has(item.id)).length
+                        : 0;
+                      const checked = loaded
+                        ? computeCheckedState(selectedInAlbum, loaded.length)
+                        : false;
+                      return (
+                        <SidebarRow
+                          title={album.title}
+                          meta={
+                            loaded
+                              ? t.pickPhotos.albumCount(selectedInAlbum, loaded.length)
+                              : String(album.assetCount)
+                          }
+                          checked={checked}
+                          onCheckedChange={(next) => void toggleAlbum(album.id, next)}
+                          selected={openedAlbumIds.includes(album.id)}
+                          onClick={() => openAlbum(album.id)}
+                          thumbnail={
+                            album.coverAssetId ? (
+                              <ThumbnailImage src={thumbnailUrl(album.coverAssetId)} />
+                            ) : undefined
+                          }
+                        />
+                      );
+                    }}
+                  </LazyGrid>
                 </div>
               ) : null}
 
@@ -423,26 +426,27 @@ export function PickPhotosDialog({
                   <div className="px-2 text-xs font-medium text-muted">
                     {t.pickPhotos.otherAlbums}
                   </div>
-                  {otherAlbums.map((album) => (
-                    <SidebarRow
-                      key={album.id}
-                      title={album.title}
-                      meta={String(album.assetCount)}
-                      checked={false}
-                      onCheckedChange={(next) => void toggleAlbum(album.id, next)}
-                      selected={openedAlbumIds.includes(album.id)}
-                      onClick={() => openAlbum(album.id)}
-                      thumbnail={
-                        album.coverAssetId ? (
-                          <img
-                            src={thumbnailUrl(album.coverAssetId)}
-                            alt=""
-                            className="size-full object-cover"
-                          />
-                        ) : undefined
-                      }
-                    />
-                  ))}
+                  <LazyGrid
+                    items={otherAlbums}
+                    ariaLabel={t.pickPhotos.otherAlbums}
+                    className="grid-cols-1 gap-1"
+                  >
+                    {(album) => (
+                      <SidebarRow
+                        title={album.title}
+                        meta={String(album.assetCount)}
+                        checked={false}
+                        onCheckedChange={(next) => void toggleAlbum(album.id, next)}
+                        selected={openedAlbumIds.includes(album.id)}
+                        onClick={() => openAlbum(album.id)}
+                        thumbnail={
+                          album.coverAssetId ? (
+                            <ThumbnailImage src={thumbnailUrl(album.coverAssetId)} />
+                          ) : undefined
+                        }
+                      />
+                    )}
+                  </LazyGrid>
                 </div>
               ) : null}
             </div>
@@ -534,8 +538,12 @@ export function PickPhotosDialog({
                         ) : items.length === 0 ? (
                           <p className="m-0 text-xs text-muted">{t.pickPhotos.emptyTitle}</p>
                         ) : (
-                          <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-5">
-                            {items.map((item) => {
+                          <LazyGrid
+                            items={items}
+                            ariaLabel={album.title}
+                            className="grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-5"
+                          >
+                            {(item) => {
                               const isSelected = selectedSet.has(item.id);
                               const isDescribed = !needsDescription(
                                 descriptions.get(item.id),
@@ -550,21 +558,14 @@ export function PickPhotosDialog({
 
                               return (
                                 <button
-                                  key={item.id}
                                   type="button"
                                   aria-pressed={isSelected}
                                   aria-label={item.filename}
                                   onClick={() => toggleAsset(item.id)}
-                                  className="rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                  className="block w-full rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                                 >
                                   <MediaThumbnail
-                                    media={
-                                      <img
-                                        src={thumbnailUrl(item.id)}
-                                        alt=""
-                                        className="size-full object-cover"
-                                      />
-                                    }
+                                    media={<ThumbnailImage src={thumbnailUrl(item.id)} />}
                                     selectable
                                     selected={isSelected}
                                     dimmed={!isSelected}
@@ -580,8 +581,8 @@ export function PickPhotosDialog({
                                   />
                                 </button>
                               );
-                            })}
-                          </div>
+                            }}
+                          </LazyGrid>
                         )}
                       </section>
                     );

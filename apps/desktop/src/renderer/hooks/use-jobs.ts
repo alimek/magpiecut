@@ -11,19 +11,24 @@ import type {
   JobId,
   ProjectId,
 } from "@magpiecut/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Language } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
 import type { CutVoiceProblem } from "../rules/edit-rules.ts";
+import { createLiveValue } from "./live-value.ts";
 
 export interface ActiveJob {
   readonly jobId: JobId;
   readonly kind: JobEvent["kind"];
   readonly stage: JobStage;
-  readonly done: number;
-  readonly total: number;
   readonly startedAt: number;
   readonly projectId: ProjectId | null;
+}
+
+export interface JobProgress {
+  readonly stage: JobStage;
+  readonly done: number;
+  readonly total: number;
 }
 
 export interface ExportedResult {
@@ -50,6 +55,7 @@ export function useJobs({
   onError,
 }: UseJobsOptions) {
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null);
+  const [progress] = useState(() => createLiveValue<JobProgress | null>(null));
   const [changesByCutId, setChangesByCutId] = useState<Map<string, ReadonlyArray<string>>>(
     () => new Map(),
   );
@@ -59,85 +65,78 @@ export function useJobs({
   const [exportedResult, setExportedResult] = useState<ExportedResult | null>(null);
   const jobProjectRef = useRef<Map<JobId, ProjectId>>(new Map());
 
-  useEffect(() => {
-    return api.onJobEvent((event) => {
-      const projectId = jobProjectRef.current.get(event.jobId) ?? null;
-      switch (event._tag) {
-        case "Progress":
-          setActiveJob((prev) => ({
-            jobId: event.jobId,
-            kind: event.kind,
-            stage: event.stage,
-            done: event.done,
-            total: event.total,
-            startedAt: prev?.jobId === event.jobId ? prev.startedAt : Date.now(),
-            projectId: projectId ?? (prev?.jobId === event.jobId ? prev.projectId : null),
-          }));
-          break;
-        case "Described":
-          onDescribed(event.description);
-          break;
-        case "CutReady":
-          setChangesByCutId((prev) => {
-            const next = new Map(prev);
-            next.set(event.cut.id, event.changes);
-            return next;
-          });
-          setVoiceProblemsByCutId((prev) => {
-            const next = new Map(prev);
-            next.set(event.cut.id, event.voiceProblems);
-            return next;
-          });
-          onCutReady(event.cut, event.kind, projectId);
-          break;
-        case "Exported":
-          setExportedResult({
-            folderId: event.folderId,
-            folderPath: event.folderPath,
-            files: event.files,
-          });
-          break;
-        case "Completed":
-          jobProjectRef.current.delete(event.jobId);
-          setActiveJob(null);
-          if (event.kind === "prepare") {
-            onPrepareCompleted(projectId);
-          }
-          break;
-        case "Cancelled":
-          jobProjectRef.current.delete(event.jobId);
-          setActiveJob(null);
-          onCancelled();
-          break;
-        case "Failed":
-          jobProjectRef.current.delete(event.jobId);
-          setActiveJob(null);
-          onError(event.error);
-          break;
+  /** The project comes with the reply to a start, which can arrive after the first progress. */
+  const trackJob = useCallback(
+    (
+      jobId: JobId,
+      kind: JobEvent["kind"],
+      { stage, done, total }: JobProgress,
+      projectId: ProjectId | null,
+    ) => {
+      if (projectId) {
+        jobProjectRef.current.set(jobId, projectId);
       }
-    });
-  }, [api, onDescribed, onCutReady, onPrepareCompleted, onCancelled, onError]);
+      progress.set({ stage, done, total });
+      setActiveJob((prev) => {
+        const same = prev?.jobId === jobId ? prev : null;
+        const project = projectId ?? same?.projectId ?? null;
+        return same?.stage === stage && same.projectId === project
+          ? same
+          : { jobId, kind, stage, startedAt: same?.startedAt ?? Date.now(), projectId: project };
+      });
+    },
+    [progress],
+  );
 
-  const trackJob = (
-    jobId: JobId,
-    kind: JobEvent["kind"],
-    stage: JobStage,
-    total: number,
-    projectId: ProjectId | null,
-  ) => {
-    if (projectId) {
-      jobProjectRef.current.set(jobId, projectId);
+  const handleEvent = useEffectEvent((event: JobEvent) => {
+    const projectId = jobProjectRef.current.get(event.jobId) ?? null;
+    switch (event._tag) {
+      case "Progress":
+        trackJob(event.jobId, event.kind, event, projectId);
+        break;
+      case "Described":
+        onDescribed(event.description);
+        break;
+      case "CutReady":
+        setChangesByCutId((prev) => {
+          const next = new Map(prev);
+          next.set(event.cut.id, event.changes);
+          return next;
+        });
+        setVoiceProblemsByCutId((prev) => {
+          const next = new Map(prev);
+          next.set(event.cut.id, event.voiceProblems);
+          return next;
+        });
+        onCutReady(event.cut, event.kind, projectId);
+        break;
+      case "Exported":
+        setExportedResult({
+          folderId: event.folderId,
+          folderPath: event.folderPath,
+          files: event.files,
+        });
+        break;
+      case "Completed":
+        jobProjectRef.current.delete(event.jobId);
+        setActiveJob(null);
+        if (event.kind === "prepare") {
+          onPrepareCompleted(projectId);
+        }
+        break;
+      case "Cancelled":
+        jobProjectRef.current.delete(event.jobId);
+        setActiveJob(null);
+        onCancelled();
+        break;
+      case "Failed":
+        jobProjectRef.current.delete(event.jobId);
+        setActiveJob(null);
+        onError(event.error);
+        break;
     }
-    setActiveJob({
-      jobId,
-      kind,
-      stage,
-      done: 0,
-      total,
-      startedAt: Date.now(),
-      projectId,
-    });
-  };
+  });
+  useEffect(() => api.onJobEvent((event) => handleEvent(event)), [api]);
 
   const startDescribe = useCallback(
     async (
@@ -152,10 +151,15 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "describe", "describing", assetIds.length, projectId);
+      trackJob(
+        reply.value,
+        "describe",
+        { stage: "describing", done: 0, total: assetIds.length },
+        projectId,
+      );
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startPlan = useCallback(
@@ -165,10 +169,10 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "plan", "planning", 0, projectId);
+      trackJob(reply.value, "plan", { stage: "planning", done: 0, total: 0 }, projectId);
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startRevise = useCallback(
@@ -178,10 +182,10 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "revise", "planning", 0, projectId);
+      trackJob(reply.value, "revise", { stage: "planning", done: 0, total: 0 }, projectId);
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startPrepare = useCallback(
@@ -191,10 +195,10 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "prepare", "downloading", 1, projectId);
+      trackJob(reply.value, "prepare", { stage: "downloading", done: 0, total: 1 }, projectId);
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startVoiceOver = useCallback(
@@ -209,10 +213,15 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "voice", "recording", Math.max(1, corrections.length), projectId);
+      trackJob(
+        reply.value,
+        "voice",
+        { stage: "recording", done: 0, total: Math.max(1, corrections.length) },
+        projectId,
+      );
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startPickMusic = useCallback(
@@ -223,11 +232,11 @@ export function useJobs({
         return false;
       }
       if (reply.value) {
-        trackJob(reply.value, "music", "music", 1, projectId);
+        trackJob(reply.value, "music", { stage: "music", done: 0, total: 1 }, projectId);
       }
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const startExport = useCallback(
@@ -237,10 +246,10 @@ export function useJobs({
         onError(reply.error);
         return false;
       }
-      trackJob(reply.value, "export", "copying", 1, projectId);
+      trackJob(reply.value, "export", { stage: "copying", done: 0, total: 1 }, projectId);
       return true;
     },
-    [api, onError],
+    [api, trackJob, onError],
   );
 
   const cancelJob = useCallback(async () => {
@@ -256,6 +265,7 @@ export function useJobs({
 
   return {
     activeJob,
+    progress,
     changesByCutId,
     voiceProblemsByCutId,
     exportedResult,

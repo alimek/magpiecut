@@ -186,7 +186,8 @@ export const Preview = S.Struct({
   height: S.Int,
   width: S.Int,
   media: S.Array(ResolvedMedia),
-  mediaUrls: S.Struct({ assets: urls, generated: urls }),
+  /** `lost` is the picture for a shot that can't be played. */
+  mediaUrls: S.Struct({ assets: urls, generated: urls, lost: S.String }),
 });
 export type Preview = typeof Preview.Type;
 
@@ -288,6 +289,11 @@ export const desktopMethods = {
   planCut: method([ProjectId], S.String),
   reviseCut: method([ProjectId, version, S.NonEmptyString], S.String),
   getPreview: method([ProjectId, version], Preview),
+  /**
+   * How loud each music and voice file of a version is in every tenth of a second, from 0 to 100.
+   * Keys are the paths in the cut. A file that can't be read is left out.
+   */
+  getSoundLevels: method([ProjectId, version], S.Record(S.String, S.Array(S.Int))),
   getExportInfo: method(
     [ProjectId, version],
     S.Struct({

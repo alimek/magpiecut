@@ -44,6 +44,12 @@ struct AudioMessage: Encodable {
   var converted = false
 }
 
+struct LevelsMessage: Encodable {
+  let type = "levels"
+  /// One number from 0 to 100 for each tenth of a second.
+  let levels: [Int]
+}
+
 /// Writes one line at once.
 func emit(_ message: some Encodable) {
   let encoder = JSONEncoder()

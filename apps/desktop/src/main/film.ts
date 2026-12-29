@@ -12,7 +12,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
+import { AudioProvider } from "@magpiecut/audio";
 import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
 import type {
   Cut,
@@ -30,10 +31,11 @@ import {
   prepareBrowser,
   resolveGeneratedMediaPath,
 } from "@magpiecut/render";
-import { Effect, Option, Result, Stream } from "effect";
+import { Effect, Option, Result, Schema as S, Stream } from "effect";
 import { recordError } from "./error-log";
 import type { Publish, Report } from "./jobs";
-import { io, opaque, publicCut } from "./storage";
+import type { media as mediaSource } from "./media";
+import { io, opaque, publicCut, read, save } from "./storage";
 
 export function prepareCut(cut: Cut) {
   const end = computeCutDurationFrames(cut);
@@ -47,13 +49,18 @@ export function prepareCut(cut: Cut) {
       durationFrames: Math.min(line.durationFrames, end - line.startFrame),
     }));
   const video = cut.video.map((clip) =>
-    clip.livePart === "video" ? { ...clip, assetId: AssetId.make(clip.assetId + "-video") } : clip,
+    clip.livePart === "video" ? { ...clip, assetId: movingId(clip.assetId) } : clip,
   );
   return { cut: { ...cut, voice, video }, truncatedVoiceIds };
 }
 type Film = { project: Project; cut: Cut; assets: ReadonlyArray<MediaAsset>; directory: string };
 const urlPlaceholder = "magpie-media://placeholder/video";
 const urlLost = "magpie-media://placeholder/lost";
+const Levels = S.Array(S.Int);
+/** Photos doesn't tell how long the moving part is. The player only has to know that it moves. */
+const LIVE_PHOTO_MS = 3000;
+const movingId = (id: AssetId) => AssetId.make(id + "-video");
+const generatedClips = (cut: Cut) => [...cut.graphics, ...cut.music, ...cut.voice];
 const format = ({ width, height, brief, frameRate }: Project) => ({
   width,
   height,
@@ -120,82 +127,26 @@ export function films(
   resources: string,
   movies: string,
   binariesDirectory: string,
-  url: (file: string, diskId?: AssetId) => string,
+  { url, lazyUrl }: Pick<ReturnType<typeof mediaSource>, "url" | "lazyUrl">,
   checkFile: (id: AssetId) => Effect.Effect<void, "MediaGone" | "MediaChanged">,
 ) {
   const prepared = new Map<AssetId, ResolvedMedia>();
+  /** Pictures of items in iCloud that Photos could give without a download. */
+  const stills = new Set<string>();
   const folders = new Map<string, string>();
-  const resolve = Effect.fnUntraced(function* (
-    film: Film,
-    output?: string,
-    report?: Report,
-    downloads?: ReadonlySet<AssetId>,
+  /** Full copies of what the film uses, for an export or for shots that are only in iCloud. */
+  const copy = Effect.fnUntraced(function* (
+    { cut, assets }: Pick<Film, "cut" | "assets">,
+    folder: string,
+    stage: "copying" | "downloading",
+    report: Report,
+    downloads: ReadonlySet<AssetId> | undefined,
   ) {
-    const { assets, directory } = film;
-    const { cut } = prepareCut(film.cut);
     const used = new Set(cut.video.map((clip) => clip.assetId));
     const media: Array<ResolvedMedia> = [];
-    const missingAssetIds = new Set<AssetId>();
-    const preparing = !output && report !== undefined;
-    const stage = preparing ? "downloading" : "copying";
     for (const [index, asset] of assets.entries()) {
-      const { id, width, height, durationMs } = asset;
-      const moving = AssetId.make(id + "-video");
-      const playback = used.has(moving) ? moving : id;
-      const first = media.length;
-      if (!output && !preparing) {
-        if (asset.source._tag === "Disk" && asset.kind === "video") {
-          media.push({
-            assetId: id,
-            width,
-            height,
-            path: asset.source.path,
-            hasAudio: true,
-            ...(durationMs !== undefined && { durationMs }),
-          });
-          continue;
-        }
-        if (asset.kind !== "video" && used.has(id)) {
-          const downloaded = prepared.get(id);
-          const preview = yield* library
-            .writePreview(
-              downloaded ? { ...asset, source: { _tag: "Disk", path: downloaded.path } } : asset,
-              join(scratch, randomUUID() + ".jpg"),
-              {
-                maxPixels: 1920,
-              },
-            )
-            .pipe(
-              Effect.catch((error) =>
-                asset.availability === "cloudOnly" && !downloaded && error._tag === "NotOnThisMac"
-                  ? Effect.succeed({ width, height, path: "" })
-                  : Effect.fail(error),
-              ),
-            );
-          if (!preview.path) {
-            missingAssetIds.add(id);
-          }
-          media.push({ ...preview, assetId: id, hasAudio: false });
-          if (!used.has(moving)) {
-            continue;
-          }
-        }
-        const cached = prepared.get(playback);
-        if (cached) {
-          media.push(cached);
-          continue;
-        }
-        if (asset.availability === "cloudOnly") {
-          missingAssetIds.add(id);
-          const poster = yield* library
-            .writePreview(asset, join(scratch, randomUUID() + ".jpg"), { maxPixels: 1920 })
-            .pipe(Effect.orElseSucceed(() => ({ width, height, path: "" })));
-          media.push({ ...poster, assetId: playback, hasAudio: false });
-          continue;
-        }
-      }
-      const folder = join(output ?? scratch, randomUUID());
-      const needStill = used.has(id) && !media.some((item) => item.assetId === id);
+      const moving = movingId(asset.id);
+      const needStill = used.has(asset.id);
       const needVideo = used.has(moving);
       const part =
         asset.kind !== "livePhoto" || (needStill && needVideo)
@@ -203,87 +154,195 @@ export function films(
           : needStill
             ? "photo"
             : "video";
-      const last = yield* library
-        .copyOriginal(asset, folder, part, preparing || downloads?.has(id) === true)
-        .pipe(
-          Stream.tap((event) =>
-            Effect.sync(() => {
-              if (event._tag === "Progress") {
-                report?.(stage, index + event.fraction, assets.length);
-              }
-            }),
-          ),
-          Stream.runLast,
-        );
-      if (Option.isNone(last) || last.value._tag !== "Copied") {
-        return yield* Effect.fail("MediaGone" as const);
-      }
-      yield* checkFile(id);
+      const copied = yield* copyOne(asset, join(folder, randomUUID()), part, {
+        allowDownload: downloads?.has(asset.id) === true,
+        onProgress: (fraction) => report(stage, index + fraction, assets.length),
+      });
+      yield* checkFile(asset.id);
       if (needStill) {
-        media.push(last.value.media);
+        media.push(copied.media);
       }
       if (needVideo) {
-        const video = part === "video" ? last.value.media : last.value.pairedVideo;
+        const video = part === "video" ? copied.media : copied.pairedVideo;
         if (!video) {
           return yield* Effect.fail("MediaGone" as const);
         }
         media.push({ ...video, assetId: moving });
       }
-      if (preparing) {
-        for (const item of media.slice(first)) {
-          prepared.set(item.assetId, item);
-        }
-      }
-      report?.(stage, index + 1, assets.length);
+      report(stage, index + 1, assets.length);
     }
+    return media;
+  });
+  const copyOne = Effect.fnUntraced(function* (
+    asset: MediaAsset,
+    folder: string,
+    part: "photo" | "video" | undefined,
+    options?: { allowDownload: boolean; onProgress: (fraction: number) => void },
+  ) {
+    const last = yield* library.copyOriginal(asset, folder, part, options?.allowDownload).pipe(
+      Stream.tap((event) =>
+        Effect.sync(() => {
+          if (event._tag === "Progress") {
+            options?.onProgress(event.fraction);
+          }
+        }),
+      ),
+      Stream.runLast,
+    );
+    if (Option.isNone(last) || last.value._tag !== "Copied") {
+      return yield* Effect.fail("MediaGone" as const);
+    }
+    return last.value;
+  });
+  /** The film's own pictures and sounds. Nothing outside its folder is ever opened. */
+  const findGenerated = Effect.fnUntraced(function* (
+    directory: string,
+    clips: ReadonlyArray<{ readonly path: string }>,
+  ) {
     const generated = new Map<string, string>();
-    for (const clip of [
-      ...cut.graphics,
-      ...cut.music,
-      ...cut.voice,
-      ...(output ? [] : (cut.voiceScript ?? []).flatMap((line) => line.recording ?? [])),
-    ]) {
-      const file = yield* resolveGeneratedMediaPath(directory, clip.path);
+    for (const { path } of clips) {
+      if (generated.has(path)) {
+        continue;
+      }
+      const file = yield* resolveGeneratedMediaPath(directory, path);
       const actual = yield* io(() => realpath(file));
       if (!actual.startsWith((yield* io(() => realpath(directory))) + sep)) {
         return yield* Effect.fail("DamagedFile" as const);
       }
-      generated.set(clip.path, actual);
+      generated.set(path, actual);
     }
-    return { cut, media, generated, missingAssetIds: [...missingAssetIds] };
+    return generated;
+  });
+  const still = Effect.fnUntraced(function* (asset: MediaAsset) {
+    const downloaded = prepared.get(asset.id);
+    const source: MediaAsset = downloaded
+      ? { ...asset, source: { _tag: "Disk", path: downloaded.path } }
+      : asset;
+    const name = "still:" + (downloaded?.path ?? asset.id);
+    let make = Effect.suspend(() =>
+      library.writePreview(source, join(scratch, randomUUID() + ".jpg"), { maxPixels: 1920 }),
+    ).pipe(Effect.map(({ path }) => path));
+    if (asset.availability === "cloudOnly" && !downloaded && !stills.has(name)) {
+      // Only trying tells whether Photos keeps a picture of this item on this Mac.
+      make = Effect.succeed(yield* make);
+      stills.add(name);
+    }
+    return lazyUrl(name, make, asset.id);
+  });
+  /**
+   * What the player shows for an item. Pictures and copies are made when the player reaches them:
+   * making them all first kept a film of 150 shots closed for 15 seconds.
+   */
+  const playable = Effect.fnUntraced(function* (asset: MediaAsset, used: ReadonlySet<AssetId>) {
+    const { id, width, height } = asset;
+    const shown: Array<Omit<ResolvedMedia, "path"> & { src: string }> = [];
+    let missing = false;
+    if (asset.kind !== "video" && used.has(id)) {
+      const src = yield* still(asset).pipe(
+        Effect.catch((error) => {
+          missing = error._tag === "NotOnThisMac";
+          if (!missing) {
+            recordError("preview", error);
+          }
+          return Effect.succeed(missing ? urlPlaceholder : urlLost);
+        }),
+      );
+      shown.push({ assetId: id, hasAudio: false, height, src, width });
+    }
+    const playback = asset.kind === "video" ? id : movingId(id);
+    if (!used.has(playback)) {
+      return { id, missing, shown };
+    }
+    const cached = prepared.get(playback);
+    if (cached) {
+      const { path, ...rest } = cached;
+      shown.push({ ...rest, src: url(path, id) });
+      return { id, missing, shown };
+    }
+    if (asset.source._tag === "Photos" && asset.availability === "cloudOnly") {
+      const src = yield* still(asset).pipe(Effect.orElseSucceed(() => urlPlaceholder));
+      shown.push({ assetId: playback, hasAudio: false, height, src, width });
+      return { id, missing: true, shown };
+    }
+    shown.push({
+      assetId: playback,
+      durationMs: asset.durationMs ?? LIVE_PHOTO_MS,
+      // Nobody knows yet, and silence plays as silence.
+      hasAudio: true,
+      height,
+      src:
+        asset.source._tag === "Disk"
+          ? url(asset.source.path, id)
+          : lazyUrl(
+              "video:" + playback,
+              copyOne(
+                asset,
+                join(scratch, randomUUID()),
+                asset.kind === "livePhoto" ? "video" : undefined,
+              ).pipe(Effect.map(({ media }) => media.path)),
+              id,
+            ),
+      width,
+    });
+    return { id, missing, shown };
   });
   let offered: { cut: Cut["id"]; project: Project["id"]; ids: ReadonlySet<AssetId> } | undefined;
   const preview = Effect.fnUntraced(function* (film: Film, lost: ReadonlyArray<LostFootage>) {
-    const { cut, media, generated, missingAssetIds } = yield* resolve(film);
-    const { width, height } = film.project;
-    const lostMedia = lost.flatMap(({ assetId }) =>
-      [assetId, AssetId.make(assetId + "-video")].map((id) => ({ assetId: id, width, height })),
-    );
+    const { cut } = prepareCut(film.cut);
+    const { height, width } = film.project;
+    const generated = yield* findGenerated(film.directory, [
+      ...generatedClips(cut),
+      ...(cut.voiceScript ?? []).flatMap((line) => line.recording ?? []),
+    ]);
+    const used = new Set(cut.video.map((clip) => clip.assetId));
+    const items = yield* Effect.forEach(film.assets, (asset) => playable(asset, used), {
+      concurrency: 4,
+    });
+    const shown = [
+      ...items.flatMap((item) => item.shown),
+      ...lost
+        .flatMap(({ assetId }) => [assetId, movingId(assetId)])
+        .map((assetId) => ({ assetId, hasAudio: false, height, src: urlLost, width })),
+    ];
+    const missingAssetIds = items.filter((item) => item.missing).map((item) => item.id);
     offered = { cut: film.cut.id, project: film.project.id, ids: new Set(missingAssetIds) };
     return {
       ...format(film.project),
       missingAssetIds,
       lost,
       cut: publicCut(cut),
-      media: [
-        ...media.map((item) => ({ ...item, path: item.assetId })),
-        ...lostMedia.map((item) => ({ ...item, path: item.assetId, hasAudio: false })),
-      ],
+      media: shown.map(({ src: _src, ...item }) => ({ ...item, path: item.assetId })),
       mediaUrls: {
-        assets: {
-          ...Object.fromEntries(
-            media.map((item) => [
-              item.assetId,
-              item.path ? url(item.path, item.assetId) : urlPlaceholder,
-            ]),
-          ),
-          ...Object.fromEntries(lostMedia.map((item) => [item.assetId, urlLost])),
-        },
+        lost: urlLost,
+        assets: Object.fromEntries(shown.map((item) => [item.assetId, item.src])),
         generated: Object.fromEntries(
           [...generated].map(([key, path]) => [opaque(key), url(path)]),
         ),
       },
     };
+  });
+  const soundLevels = Effect.fnUntraced(function* ({
+    cut,
+    directory,
+  }: Pick<Film, "cut" | "directory">) {
+    const sounds = yield* findGenerated(directory, [...cut.music, ...cut.voice]);
+    const provider = yield* AudioProvider;
+    const found = yield* Effect.forEach(
+      sounds,
+      ([key, file]) =>
+        Effect.gen(function* () {
+          const name = basename(file) + ".levels.json";
+          // A sound never changes under its name, so its levels are kept beside it.
+          const saved = yield* read(join(dirname(file), name), Levels);
+          const levels = saved ?? (yield* provider.readLevels(file));
+          if (!saved) {
+            yield* save(dirname(file), name, levels);
+          }
+          return [[opaque(key), levels] as const];
+        }).pipe(Effect.orElseSucceed(() => [])),
+      { concurrency: 4 },
+    );
+    return Object.fromEntries(found.flat());
   });
   const run = Effect.fnUntraced(function* (
     film: Film,
@@ -325,12 +384,15 @@ export function films(
       ({ output: folder }) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
     );
     report("copying", 0, film.assets.length);
-    const { cut, media, generated } = yield* resolve(
-      film,
+    const { cut } = prepareCut(film.cut);
+    const media = yield* copy(
+      { ...film, cut },
       join(output, "Media"),
+      "copying",
       report,
       downloads,
     );
+    const generated = yield* findGenerated(film.directory, generatedClips(cut));
     for (const [key, path] of generated) {
       const target = yield* resolveGeneratedMediaPath(output, key);
       yield* io(async () => {
@@ -408,7 +470,10 @@ export function films(
       (item) => item.availability === "cloudOnly" && offer.ids.has(item.id),
     );
     report("downloading", 0, assets.length);
-    yield* resolve({ ...film, assets }, undefined, report);
+    const { cut } = prepareCut(film.cut);
+    for (const item of yield* copy({ cut, assets }, scratch, "downloading", report, offer.ids)) {
+      prepared.set(item.assetId, item);
+    }
   });
   const recording = Effect.fnUntraced(function* (directory: string, path: string) {
     const actual = yield* io(() => realpath(join(directory, path)));
@@ -420,5 +485,5 @@ export function films(
     }
     return url(actual);
   });
-  return { folders, preview, run, prepare, recording };
+  return { folders, preview, soundLevels, run, prepare, recording };
 }
