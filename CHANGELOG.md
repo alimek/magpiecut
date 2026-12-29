@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/alimek/magpiecut/compare/v0.1.0...v0.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* check the helpers' signature in the release build ([#92](https://github.com/alimek/magpiecut/issues/92)) ([e105b26](https://github.com/alimek/magpiecut/commit/e105b26c4c692352254f48ccc08574152e8148fc))
+* name the running job the same everywhere ([#91](https://github.com/alimek/magpiecut/issues/91)) ([a68e469](https://github.com/alimek/magpiecut/commit/a68e4698203dc0c67a9ec1c9fca77be1f59568d3))
+
 ## 0.1.0 (2026-12-29)
 
 
