@@ -32,6 +32,8 @@ import {
   pixelToFrame,
 } from "../rules/timeline.ts";
 import { Button, IconButton } from "./button.tsx";
+import { TimelineClipMarkers } from "./timeline-markers.tsx";
+import type { TimelineMarkers } from "./timeline-markers.tsx";
 
 export type TimelineClipKind = "captions" | "video" | "graphics" | "voiceover" | "music";
 
@@ -42,7 +44,7 @@ export interface TimelineTrack {
   readonly height?: number;
 }
 
-export interface TimelineClip {
+export interface TimelineClip extends TimelineMarkers {
   readonly id: string;
   readonly track: string;
   /** Inclusive start frame (whole integer). */
@@ -136,7 +138,7 @@ const WAVE_COLOR_BY_KIND: Record<TimelineClipKind, string> = {
   music: "bg-track-music-wave",
 };
 
-interface InternalClip extends Span {
+interface InternalClip extends Span, TimelineMarkers {
   readonly label: string;
   readonly kind?: TimelineClipKind;
   readonly highlighted?: boolean;
@@ -811,6 +813,16 @@ const TimelineTracksLayer = memo(function TimelineTracksLayer({
                         {...(onSelectClip !== undefined ? { onSelectClip } : null)}
                       />
                     ))}
+                    {trackClips.map((clip) =>
+                      clip.effect || clip.transition ? (
+                        <TimelineClipMarkers
+                          key={`markers-${clip.id}`}
+                          clip={clip}
+                          left={frameToPixel(clip.start, pixelsPerFrame)}
+                          width={frameToPixel(clip.end - clip.start, pixelsPerFrame)}
+                        />
+                      ) : null,
+                    )}
                     {insertion ? (
                       <div
                         aria-hidden="true"
@@ -929,7 +941,7 @@ export function Timeline({
         aria-busy="true"
         aria-label={ariaLabel}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-panel px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-panel px-3 py-2">
           <div className="h-3.5 w-32 animate-pulse rounded-sm bg-skeleton motion-reduce:animate-none" />
           <div className="h-6 w-20 animate-pulse rounded-sm bg-skeleton motion-reduce:animate-none" />
         </div>
@@ -985,7 +997,7 @@ export function Timeline({
       )}
       aria-label={ariaLabel}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-panel px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-panel px-3 py-2">
         <div
           className="inline-flex items-center gap-2 font-mono text-sm text-ink tabular-nums"
           aria-label={playheadLabel}

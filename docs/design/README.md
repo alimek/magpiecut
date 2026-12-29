@@ -99,27 +99,20 @@ The menu bar, context menus, open and save panels, confirming a transfer to an A
 
 ## Components
 
-Drawn and accepted, not in the code yet. One [picture](new-components.png) shows them all. The description of each in Figma has the path its code should get. When the code has it, move its row to the list above it belongs to.
+The [component sheet](new-components.png) shows the accepted chat, timeline and library components. These four are not in the code yet. Move each row to the app list below when it is built.
 
-| Component          | Figma                                                                               | Belongs to        |
-| ------------------ | ----------------------------------------------------------------------------------- | ----------------- |
-| ChatStep           | [116:2846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2846)   | the design system |
-| ChatShot           | [116:2871](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2871)   | the design system |
-| ChatAnswer         | [116:2896](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2896)   | the design system |
-| MessageField       | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930)   | the design system |
-| TimelineEffect     | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965)   | the design system |
-| TimelineTransition | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988)   | the design system |
-| LibrarySourceRow   | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | the app           |
-| LibraryProgress    | [116:3060](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3060)   | the app           |
-| TimedMoment        | [116:3105](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3105)   | the app           |
-| MomentStrip        | [116:3132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3132)   | the app           |
-| ModelJobRow        | [116:3157](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3157)   | the app           |
-| OwnModelCard       | [116:3198](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3198)   | the app           |
-| FilmWorkspace      | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app           |
+| Component        | Figma                                                                               | Belongs to |
+| ---------------- | ----------------------------------------------------------------------------------- | ---------- |
+| LibrarySourceRow | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | the app    |
+| ModelJobRow      | [116:3157](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3157)   | the app    |
+| OwnModelCard     | [116:3198](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3198)   | the app    |
+| FilmWorkspace    | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app    |
 
 The code still has some components of the screens this design replaces, such as `EditWorkspace` or `ChoiceGroup`. They are gone from Figma and go from the code with issue #102.
 
 From the design system:
+
+[`ChatColumn`](../../packages/ui/src/components/conversation.tsx) combines messages and changes with steps, questions, shots and the message field. The library components take their labels, times and actions from the caller.
 
 | Component              | Figma                                                                             | Code                                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -129,6 +122,15 @@ From the design system:
 | Button                 | [18:461](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-461)     | [`button.tsx`](../../packages/ui/src/components/button.tsx)                             |
 | IconButton             | [18:828](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-828)     | [`button.tsx`](../../packages/ui/src/components/button.tsx)                             |
 | Checkbox               | [20:245](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-245)     | [`checkbox.tsx`](../../packages/ui/src/components/checkbox.tsx)                         |
+| ChatStep               | [116:2846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2846) | [`chat-step.tsx`](../../packages/ui/src/components/chat-step.tsx)                       |
+| ChatShot               | [116:2871](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2871) | [`chat-shot.tsx`](../../packages/ui/src/components/chat-shot.tsx)                       |
+| ChatAnswer             | [116:2896](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2896) | [`chat-question.tsx`](../../packages/ui/src/components/chat-question.tsx)               |
+| MessageField           | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930) | [`message-field.tsx`](../../packages/ui/src/components/message-field.tsx)               |
+| TimelineEffect         | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965) | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
+| TimelineTransition     | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988) | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
+| LibraryProgress        | [116:3060](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3060) | [`library-progress.tsx`](../../packages/ui/src/components/library-progress.tsx)         |
+| TimedMoment            | [116:3105](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3105) | [`timed-moment.tsx`](../../packages/ui/src/components/timed-moment.tsx)                 |
+| MomentStrip            | [116:3132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3132) | [`timed-moment.tsx`](../../packages/ui/src/components/timed-moment.tsx)                 |
 | ConversationMessage    | [28:283](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-283)     | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)                 |
 | ConversationChange     | [28:241](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-241)     | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)                 |
 | Dialog                 | [23:738](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-738)     | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                             |
