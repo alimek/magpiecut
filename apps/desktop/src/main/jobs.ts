@@ -23,6 +23,8 @@ export function jobs(
   updates: { installing: () => boolean; setBusy: (busy: boolean) => void },
 ) {
   const active = new Map<string, Fiber.Fiber<void, unknown>>();
+  // Music can wait for the network alongside one foreground job.
+  let musicJob: string | undefined;
   // Once an atomic project save starts it must finish. A late Cancel must never announce
   // a rollback after the file has already been replaced.
   const committing = new Set<string>();
@@ -35,7 +37,9 @@ export function jobs(
     ) => Effect.Effect<void, unknown>,
   ) =>
     Effect.gen(function* () {
-      if (active.size || updates.installing()) {
+      const music = kind === "createMusic";
+      const occupied = music ? !!musicJob : active.size > (musicJob ? 1 : 0);
+      if (occupied || updates.installing()) {
         return yield* Effect.fail("Busy" as const);
       }
       const jobId = randomUUID();
@@ -56,11 +60,17 @@ export function jobs(
         ),
       );
       active.set(jobId, fiber);
+      if (music) {
+        musicJob = jobId;
+      }
       updates.setBusy(true);
       fiber.addObserver((exit) => {
         committing.delete(jobId);
         active.delete(jobId);
-        updates.setBusy(false);
+        if (music) {
+          musicJob = undefined;
+        }
+        updates.setBusy(active.size > 0);
         if (Exit.isSuccess(exit)) {
           send({ _tag: "Completed", jobId, kind });
         } else if (Cause.hasInterrupts(exit.cause)) {

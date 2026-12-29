@@ -63,6 +63,7 @@ export type VoiceClip = typeof VoiceClip.Type;
 export const MusicClip = Schema.Struct({
   ...placement,
   ...generated,
+  use: Schema.optionalKey(UseTerms),
   gainDb: Schema.Finite,
   /** Length of the whole file. Lets the music be placed again when the film changes length. */
   sourceDurationMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),

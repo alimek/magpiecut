@@ -1,5 +1,5 @@
 import { AssetId, ClipId, CutId, filmUse, macOSVoice } from "@magpiecut/core";
-import type { Brief, Cut, UseTerms } from "@magpiecut/core";
+import type { Cut, UseTerms } from "@magpiecut/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { exportFileName } from "../src/main/film.ts";
@@ -9,7 +9,6 @@ import {
   computeChangedIds,
   describeCutContents,
   detectSystemLanguage,
-  extractMusicKeywords,
   findCutVoiceProblems,
   findFilmLimit,
   findRegion,
@@ -175,24 +174,6 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
       sourceInMs: 2000,
       durationFrames: 75,
     });
-  });
-
-  it("extracts music keywords from musicBrief or falls back to brief pace", () => {
-    const brief: Brief = {
-      prompt: "Trip",
-      lengthSeconds: 60,
-      aspectRatio: "16:9",
-      pace: "calm",
-      voiceLanguage: "en",
-    };
-    expect(
-      extractMusicKeywords({ description: "Solo piano, warm strings", tempoBpm: 72 }, brief),
-    ).toEqual(["Solo piano", "warm strings", "72 BPM"]);
-    expect(extractMusicKeywords(undefined, brief)).toEqual([
-      "ambient piano",
-      "acoustic",
-      "70–85 BPM",
-    ]);
   });
 
   it("formats milliseconds as M:SS", () => {

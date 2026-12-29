@@ -1,4 +1,4 @@
-import { toolGuideUrl, toolGuides } from "@magpiecut/ai";
+import { lyria, toolGuideUrl, toolGuides } from "@magpiecut/ai";
 import {
   addMusic,
   addOwnVoice,
@@ -16,6 +16,9 @@ import {
   editCut,
   placeVoice,
   filmFrameRate,
+  filmLengthFrames,
+  framesToMs,
+  newestCut,
   CutId,
   findVoiceProblems,
   narrationUse,
@@ -26,7 +29,7 @@ import {
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { closing } from "./closing";
-import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   Cut,
@@ -44,7 +47,7 @@ import { app, clipboard, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
 import { modelServers } from "./models";
-import { modelKeys } from "./model-key";
+import { modelKeys, musicKeys } from "./model-key";
 import type { Consent } from "./storage";
 import { dimensions, filmChat, filmName } from "./chat";
 import { editing } from "./ai";
@@ -122,7 +125,8 @@ export async function desktop(
   const source = media(store, library, scratch);
   const audioHelper = app.isPackaged
     ? join(resources, "magpie-audio")
-    : join(resources, "../../native/audio-helper/.build/release/magpie-audio");
+    : (process.env["MAGPIECUT_AUDIO_HELPER"] ??
+      join(resources, "../../native/audio-helper/.build/release/magpie-audio"));
   const ask = (consent: Consent) =>
     io(async () => {
       const window = currentWindow();
@@ -132,6 +136,12 @@ export async function desktop(
         showNativeConfirm(window, aiConsentOptions(menuLanguage, consent), true)
       );
     });
+  const testPort =
+    !app.isPackaged && process.env["MAGPIECUT_PHOTOS_HELPER"]
+      ? process.env["MAGPIECUT_TEST_MUSIC_PORT"]
+      : undefined;
+  const provider = lyria(testPort ? "http://127.0.0.1:" + Number(testPort) : undefined);
+  const keys = musicKeys(!!testPort);
   const servers = modelServers(store, modelKeys, ask);
   const ai = editing(store, library, scratch, audioHelper, servers, ask);
   const folder = exportFolder(home, app.getPath("videos"));
@@ -165,8 +175,12 @@ export async function desktop(
   setApplicationMenu(menuLanguage, false, sendMenuAction, updater.checkFromMenu);
   const job = jobs((event) => {
     const win = currentWindow();
-    updateDockProgress(win, event);
-    notifyBackgroundJobDone(win, event, menuLanguage);
+    if (event.kind !== "createMusic") {
+      updateDockProgress(win, event);
+    }
+    if (event.kind !== "createMusic" || event._tag !== "Completed") {
+      notifyBackgroundJobDone(win, event, menuLanguage);
+    }
     send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
   }, updater);
   const lock = Semaphore.makeUnsafe(1);
@@ -427,6 +441,66 @@ export async function desktop(
       }).pipe(Semaphore.withPermit(lock)),
     microphoneAccess: () => microphoneAccess,
     openMicrophoneSettings: () => openMicrophoneSettings,
+    hasMusicKey: () => keys.has,
+    saveMusicKey: (key) =>
+      Effect.gen(function* () {
+        const checked = yield* provider.checkKey(key);
+        yield* keys.save(key);
+        return checked;
+      }),
+    removeMusicKey: () => keys.remove,
+    createMusic: (id, version, description) =>
+      job.start("createMusic", (_, publish, beginCommit) =>
+        Effect.gen(function* () {
+          if (!description.trim()) {
+            return yield* Effect.fail("InvalidRequest" as const);
+          }
+          const initial = yield* versionOf(id, version);
+          const seconds =
+            framesToMs(filmLengthFrames(initial.cut), initial.project.frameRate) / 1000;
+          const bytes = yield* provider.create(yield* keys.load, description, seconds);
+          const temporary = yield* Effect.acquireRelease(
+            io(() => mkdtemp(join(scratch, "music-"))),
+            (dir) => io(() => rm(dir, { recursive: true, force: true })).pipe(Effect.orDie),
+          );
+          const file = join(temporary, "track.mp3");
+          yield* io(() => writeFile(file, bytes, { mode: 0o600 }));
+          // Re-read under the same lock as edits and deletion, only once the network is done.
+          yield* Effect.gen(function* () {
+            const project = yield* store
+              .get(id)
+              .pipe(
+                Effect.catch((error) =>
+                  error === "ProjectMissing" ? Effect.succeed(null) : Effect.fail(error),
+                ),
+              );
+            if (!project) {
+              return;
+            }
+            const cut = newestCut(project.cuts);
+            if (!cut) {
+              return;
+            }
+            const mixed = yield* addMusic({
+              cut,
+              file,
+              title: Array.from(description.trim().replaceAll(/\s+/gu, " ")).slice(0, 48).join(""),
+              use: provider.use,
+              newVersion: newVersion(project, cut.version, "music"),
+              projectFolder: store.directory(id),
+            }).pipe(
+              Effect.catchTag("MusicUnusable", () => Effect.fail("MusicUnreadable" as const)),
+            );
+            beginCommit();
+            publish({
+              _tag: "CutReady",
+              changes: [],
+              cut: yield* saveCut(project, mixed),
+              voiceProblems: findVoiceProblems(mixed, project.frameRate),
+            });
+          }).pipe(Semaphore.withPermit(lock));
+        }).pipe(Effect.scoped, Effect.provide(audio)),
+      ),
     pickMusic: (id, version) =>
       Effect.gen(function* () {
         const file = yield* pickSound("Music", MUSIC_EXTENSIONS);

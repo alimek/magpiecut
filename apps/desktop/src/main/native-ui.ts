@@ -80,6 +80,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
       prepare: "Originals downloaded from iCloud.",
       voice: "Voice-over recording is ready.",
       music: "Music track added.",
+      createMusic: "Creating music",
     },
   },
   pl: {
@@ -117,6 +118,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
       prepare: "Pobrano oryginały z iCloud.",
       voice: "Nagranie lektora jest gotowe.",
       music: "Dodano ścieżkę muzyczną.",
+      createMusic: "Tworzenie muzyki",
     },
   },
 };

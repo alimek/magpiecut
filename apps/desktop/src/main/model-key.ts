@@ -17,38 +17,72 @@ const invoke = (file: string, args: Array<string>, input = "") =>
     });
   });
 
-const service = "MagpieCut.Model";
 const account = (server: ModelServer, id: string) =>
   opaque(JSON.stringify([server.address, server.api, id]));
 const secure = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => "StorageFailed" as const });
 const security = "/usr/bin/security";
-const lookup = (id: string) =>
-  invoke(security, ["find-generic-password", "-s", service, "-a", id, "-w"]);
+function keychain(service: string, name: string) {
+  const lookup = () => invoke(security, ["find-generic-password", "-s", service, "-a", name, "-w"]);
 
+  return {
+    has: invoke(security, ["find-generic-password", "-s", service, "-a", name]).pipe(
+      Effect.isSuccess,
+    ),
+    save: Effect.fnUntraced(function* (key: string) {
+      if (!(yield* secure(() => safeStorage.isAsyncEncryptionAvailable()))) {
+        return yield* Effect.fail("StorageFailed" as const);
+      }
+      const encrypted = (yield* secure(() => safeStorage.encryptStringAsync(key))).toString(
+        "base64",
+      );
+
+      // All interpolated values have fixed alphabets. Verify the write because interactive
+      // security can exit successfully after an individual command failed.
+      yield* invoke(
+        security,
+        ["-i"],
+        `add-generic-password -U -s ${service} -a ${name} -w ${encrypted}\n`,
+      );
+      if ((yield* lookup()) !== encrypted) {
+        return yield* Effect.fail("StorageFailed" as const);
+      }
+    }),
+    load: Effect.gen(function* () {
+      const value = yield* lookup();
+      return (yield* secure(() => safeStorage.decryptStringAsync(Buffer.from(value, "base64"))))
+        .result;
+    }),
+    remove: invoke(security, ["delete-generic-password", "-s", service, "-a", name]).pipe(
+      Effect.asVoid,
+    ),
+  };
+}
+const model = (server: ModelServer, id: string) => keychain("MagpieCut.Model", account(server, id));
 export const modelKeys = {
-  save: Effect.fnUntraced(function* (server: ModelServer, id: string, key: string) {
-    if (!(yield* secure(() => safeStorage.isAsyncEncryptionAvailable()))) {
-      return yield* Effect.fail("StorageFailed" as const);
-    }
-    const encrypted = (yield* secure(() => safeStorage.encryptStringAsync(key))).toString("base64");
-    const name = account(server, id);
-    // All interpolated values have fixed alphabets. Verify the write because interactive
-    // security can exit successfully after an individual command failed.
-    yield* invoke(
-      security,
-      ["-i"],
-      `add-generic-password -s ${service} -a ${name} -w ${encrypted}\n`,
-    );
-    if ((yield* lookup(name)) !== encrypted) {
-      return yield* Effect.fail("StorageFailed" as const);
-    }
-  }),
-  load: Effect.fnUntraced(function* (server: ModelServer, id: string) {
-    const value = yield* lookup(account(server, id));
-    return (yield* secure(() => safeStorage.decryptStringAsync(Buffer.from(value, "base64"))))
-      .result;
-  }),
-  remove: (server: ModelServer, id: string) =>
-    invoke(security, ["delete-generic-password", "-s", service, "-a", account(server, id)]),
+  save: (server: ModelServer, id: string, key: string) => model(server, id).save(key),
+  load: (server: ModelServer, id: string) => model(server, id).load,
+  remove: (server: ModelServer, id: string) => model(server, id).remove,
 };
+
+export function musicKeys(test: boolean): ReturnType<typeof keychain> {
+  if (!test) {
+    return keychain("MagpieCut.Music", "Google");
+  }
+  // A local test server must never have access to a user's Keychain.
+  let saved: string | undefined;
+  return {
+    has: Effect.sync(() => !!saved),
+    save: (key) =>
+      Effect.sync(() => {
+        saved = key;
+        return undefined;
+      }),
+    load: Effect.suspend(() =>
+      saved ? Effect.succeed(saved) : Effect.fail("StorageFailed" as const),
+    ),
+    remove: Effect.sync(() => {
+      saved = undefined;
+    }),
+  };
+}

@@ -64,6 +64,7 @@ export {
 export { Disclosure, type DisclosureProps } from "./components/disclosure.tsx";
 export { SidebarRow, type SidebarRowProps } from "./components/sidebar-row.tsx";
 export { Tabs, type TabItem, type TabsProps } from "./components/tabs.tsx";
+export { TextArea, type TextAreaProps } from "./components/text-area.tsx";
 export { TextField, type TextFieldProps } from "./components/text-field.tsx";
 export { ThumbnailImage } from "./components/thumbnail-image.tsx";
 export {

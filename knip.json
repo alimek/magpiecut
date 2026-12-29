@@ -3,7 +3,11 @@
   "ignoreDependencies": ["@effect/vitest"],
   "workspaces": {
     ".": {
-      "entry": ["e2e.config.ts", "e2e/**/*.e2e.ts", "e2e/made-up/{ai-tool,photos-helper}.ts"]
+      "entry": [
+        "e2e.config.ts",
+        "e2e/**/*.e2e.ts",
+        "e2e/made-up/{ai-tool,audio-helper,photos-helper}.ts"
+      ]
     },
     "apps/desktop": {
       "entry": ["src/renderer/main.tsx"]

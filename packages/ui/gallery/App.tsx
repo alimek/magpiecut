@@ -48,6 +48,7 @@ import {
   SparklesIcon,
   StopIcon,
   Tabs,
+  TextArea,
   TextField,
   Timeline,
   ToastViewport,
@@ -337,6 +338,7 @@ export function App() {
 
   // Core control state
   const [pressedToggle, setPressedToggle] = useState(true);
+  const [notes, setNotes] = useState("");
   const [searchValue, setSearchValue] = useState("harbor dusk");
   const [checkedItems, setCheckedItems] = useState<ReadonlyArray<boolean>>([true, false, true]);
   const [durationSeg, setDurationSeg] = useState("90s");
@@ -563,6 +565,23 @@ export function App() {
               />
             </div>
 
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Text Area
+              </h3>
+              <TextArea
+                label="Description"
+                value={notes}
+                placeholder="Write a few lines…"
+                onValueChange={setNotes}
+              />
+              <TextArea
+                label="Description"
+                value="Warm piano, gently building."
+                disabled
+                onValueChange={setNotes}
+              />
+            </div>
             {/* Checkbox */}
             <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
               <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">

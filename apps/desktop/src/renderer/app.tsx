@@ -137,6 +137,15 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [limitsShownFrom, setLimitsShownFrom] = useState<ClipId | null>(null);
   const [voiceDrafts, setVoiceDrafts] = useState<VoiceDrafts>(() => new Map());
 
+  const [musicSettings, setMusicSettings] = useState(false);
+  const [hasMusicKey, setHasMusicKey] = useState(false);
+  useEffect(() => {
+    void api.hasMusicKey().then((reply) => {
+      if (reply._tag === "Ok") {
+        setHasMusicKey(reply.value);
+      }
+    });
+  }, [api]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportInfoState, setExportInfoState] = useState<ExportInfoState | null>(null);
@@ -179,6 +188,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   );
 
   const openSettings = useCallback(() => {
+    setMusicSettings(false);
     setSettingsOpen(true);
     void reloadTools();
   }, [reloadTools]);
@@ -257,18 +267,22 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const jobs = useJobs({
     api,
 
-    onCutReady: (cut, _kind, source) => {
+    onCutReady: (cut, kind, source) => {
       if (!source || source.version === cut.version) {
         return;
       }
       appendCutToProject(source.projectId, cut);
+      const parent = kind === "createMusic" ? cut.parentVersion : source.version;
       const from = proj.projects
         .find((p) => p.id === source.projectId)
-        ?.cuts.find((c) => c.version === source.version);
+        ?.cuts.find((c) => c.version === parent);
       if (from) {
         setVoiceDrafts((old) => carryDrafts(old, from.id, cut));
       }
-      if (source.projectId === proj.activeProjectId && source.version === edit.activeCut?.version) {
+      if (
+        source.projectId === proj.activeProjectId &&
+        (parent === edit.activeCut?.version || source.version === edit.activeCut?.version)
+      ) {
         edit.setActiveCutVersion(cut.version);
       }
     },
@@ -325,9 +339,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     reloadTools,
   );
   const busy = !!jobs.activeJob || !!chat.working;
+  const makingMusic = !!jobs.music && !jobs.music.error;
+  const music = jobs.music?.projectId === proj.activeProjectId ? jobs.music : null;
   const updates = useUpdates({
     api,
-    busy,
+    busy: busy || makingMusic,
     onError: showError,
   });
 
@@ -971,6 +987,27 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
                 soundLevels={edit.soundLevels}
                 details={editTab}
                 onOpen={showEditTab}
+                music={{
+                  saved: hasMusicKey,
+                  making: !!music && makingMusic,
+                  disabled: busy || makingMusic,
+                  ...(music && { description: music.description }),
+                  ...(music?.error && { error: music.error }),
+                  create: (description) => {
+                    if (proj.activeProject && activeCut) {
+                      void jobs.createMusic(proj.activeProject.id, activeCut.version, description);
+                    }
+                  },
+                  cancel: () => {
+                    if (music?.jobId) {
+                      void api.cancelJob(music.jobId);
+                    }
+                  },
+                  setup: () => {
+                    openSettings();
+                    setMusicSettings(true);
+                  },
+                }}
                 narration={narration}
                 limitsShownFrom={limitsShownFrom}
                 voices={edit.voices}
@@ -1097,6 +1134,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       ) : null}
 
       <SettingsDialog
+        musicKey={{ saved: hasMusicKey, onChange: setHasMusicKey, focus: musicSettings }}
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         language={language}

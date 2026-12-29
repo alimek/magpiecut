@@ -62,6 +62,13 @@ export interface UseJobsOptions {
 }
 
 export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: UseJobsOptions) {
+  const [music, setMusic] = useState<{
+    projectId: ProjectId;
+    description: string;
+    jobId?: JobId;
+    error?: DesktopError;
+  } | null>(null);
+  const musicSource = useRef<JobSource | null>(null);
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null);
   const [progress] = useState(() => createLiveValue<JobProgress | null>(null));
   const [exportedResult, setExportedResult] = useState<ExportedResult | null>(null);
@@ -97,6 +104,19 @@ export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: U
 
   const handleEvent = useEffectEvent((event: JobEvent) => {
     if (event.kind === "chat") {
+      return;
+    }
+    if (event.kind === "createMusic") {
+      if (event._tag === "CutReady") {
+        onCutReady(event.cut, event.kind, musicSource.current);
+      } else if (
+        event._tag === "Completed" ||
+        event._tag === "Failed" ||
+        event._tag === "Cancelled"
+      ) {
+        musicSource.current = null;
+        setMusic((old) => (old && event._tag === "Failed" ? { ...old, error: event.error } : null));
+      }
       return;
     }
     const source = jobSourceRef.current.get(event.jobId) ?? null;
@@ -187,6 +207,26 @@ export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: U
     [api, trackJob, onError],
   );
 
+  async function createMusic(projectId: ProjectId, version: number, description: string) {
+    if (musicSource.current) {
+      return;
+    }
+    const source = { projectId, version };
+    musicSource.current = source;
+    setMusic({ projectId, description });
+    const result = await api.createMusic(projectId, version, description);
+    // A fast failure can arrive before the reply to the start.
+    if (musicSource.current !== source) {
+      return;
+    }
+    if (result._tag === "Error") {
+      musicSource.current = null;
+      setMusic({ projectId, description, error: result.error });
+      return;
+    }
+    setMusic({ projectId, description, jobId: result.value });
+  }
+
   const startPickMusic = useCallback(
     async (projectId: ProjectId, version: number) => {
       const reply = await api.pickMusic(projectId, version);
@@ -236,6 +276,8 @@ export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: U
     startPrepare,
     startVoiceOver,
     startPickMusic,
+    music,
+    createMusic,
     startExport,
     cancelJob,
     clearExportedResult,

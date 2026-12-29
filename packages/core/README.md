@@ -25,6 +25,6 @@ A line in `voiceScript` says what is spoken, where it should start and, once rec
 - `narrationUse(cut)` says what the narration that plays allows, which credits it needs and which lines limit it.
 - `setRecording(script, lineId, recording)` gives a line a recording or takes it away. Place the result with `placeVoice`.
 - `placeMusic(cut, track, version)` makes music end with the film. A longer file stops there. A shorter one repeats, except when the last repeat would be under 3 seconds: then the film opens without music and the song's own ending closes it.
-- `musicSearchWords(brief)` gives words for a music library.
+- `newestCut(cuts)` finds the version to receive a newly generated track.
 
 `diffCuts(before, after)` matches stable IDs within each track. Use the signed duration delta for the summary, the before/after records for details and their clip IDs for highlights. A start-only change is `Shifted`, including a move. The UI can group these separately from content changes.

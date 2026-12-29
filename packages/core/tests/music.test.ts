@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { layMusic, musicSearchWords } from "../src/index.ts";
+import { layMusic, newestCut } from "../src/index.ts";
 
 const frameRate = { denominator: 1, numerator: 25 };
 const lay = (songSeconds: number, filmSeconds: number) =>
@@ -31,8 +31,9 @@ it("never plays past the end of the file", () => {
   expect(clip?.durationFrames).toBe(250);
 });
 
-it("offers the telling words of a brief to search for", () => {
-  expect(
-    musicSearchWords({ description: "Warm, slow lo-fi guitar with a warm piano", tempoBpm: 80 }),
-  ).toEqual(["warm", "slow", "lo-fi", "guitar", "piano", "80 bpm"]);
+it("places finished music on the latest edit even if the user branched from an older cut", () => {
+  const started = { version: 2, parentVersion: 1 };
+  const branch = { version: 3, parentVersion: 1 };
+  expect(newestCut([branch, started])).toBe(branch);
+  expect(newestCut([])).toBeUndefined();
 });

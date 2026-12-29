@@ -16,11 +16,12 @@ export const ModelServerError = S.Literals([
   "KeyRefused",
   "ModelNotFound",
 ]);
+export const ApiKey = S.NonEmptyString.check(S.isMaxLength(2048), S.isPattern(/^[!-~]+$/u));
 export const ModelKeyAction = S.Union([
   S.TaggedStruct("Keep", {}),
   S.TaggedStruct("Remove", {}),
   S.TaggedStruct("Set", {
-    value: S.NonEmptyString.check(S.isMaxLength(2048), S.isPattern(/^[!-~]+$/u)),
+    value: ApiKey,
   }),
 ]);
 export type ModelKeyAction = typeof ModelKeyAction.Type;

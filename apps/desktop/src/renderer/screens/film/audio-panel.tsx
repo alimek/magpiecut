@@ -1,5 +1,5 @@
 import { OWN_VOICE_ID } from "@magpiecut/core";
-import type { ClipId, Cut, Project, VoiceLine } from "@magpiecut/core";
+import type { ClipId, Cut, VoiceLine } from "@magpiecut/core";
 import {
   Badge,
   Button,
@@ -14,9 +14,11 @@ import type { VoiceOption } from "../../hooks/use-edit-session.ts";
 import type { Listening } from "../../hooks/use-listen.ts";
 import type { OwnVoice } from "../../hooks/use-own-voice.ts";
 import type { Messages } from "../../i18n/index.ts";
-import { extractMusicKeywords, sortVoicesByQuality } from "../../rules/edit-rules.ts";
+import { sortVoicesByQuality } from "../../rules/edit-rules.ts";
 import type { CutVoiceProblem } from "../../rules/edit-rules.ts";
 import type { LineDrafts } from "../../rules/voice-drafts.ts";
+import { MusicMaker } from "./music-maker.tsx";
+import type { MusicControls } from "./music-maker.tsx";
 import { VoiceDialog } from "./voice-dialog.tsx";
 import { VoiceLineCard } from "./voice-line.tsx";
 
@@ -36,7 +38,7 @@ export interface Narration {
 
 export interface AudioPanelProps {
   readonly cut: Cut;
-  readonly brief: Project["brief"];
+  readonly music: MusicControls;
   readonly fps: number;
   readonly voices: ReadonlyArray<VoiceOption>;
   readonly onlyBasicVoices: boolean;
@@ -67,7 +69,7 @@ export interface AudioPanelProps {
 
 export function AudioPanel({
   cut,
-  brief,
+  music,
   fps,
   voices,
   onlyBasicVoices,
@@ -92,10 +94,6 @@ export function AudioPanel({
   const text = t.edit.audioPanel;
   const [choosingVoice, setChoosingVoice] = useState(false);
   const sortedVoices = useMemo(() => sortVoicesByQuality(voices), [voices]);
-  const musicKeywords = useMemo(
-    () => extractMusicKeywords(cut.musicBrief, brief),
-    [cut.musicBrief, brief],
-  );
   const activeVoice = voices.find(({ id }) => id === selectedVoiceId) ?? sortedVoices[0];
   const lines = cut.voiceScript ?? [];
   const { drafts, own } = narration;
@@ -107,7 +105,7 @@ export function AudioPanel({
     if (musicSelected) {
       musicRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [musicSelected]);
+  }, [musicSelected, music.saved, music.making, music.error, onlyBasicVoices]);
 
   // Nothing records or plays once its line can't be seen.
   const { leave } = own;
@@ -253,6 +251,12 @@ export function AudioPanel({
             {cut.music[0]?.title ?? text.noMusicSelected}
           </div>
         </div>
+        <MusicMaker
+          key={JSON.stringify(cut.musicBrief)}
+          brief={cut.musicBrief}
+          music={music}
+          t={t}
+        />
         <div className="flex flex-wrap gap-1">
           <Button
             size="sm"
@@ -286,16 +290,6 @@ export function AudioPanel({
             onValueChange={(value) => onLevel(Number(value))}
           />
         ) : null}
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted">{text.suggestedKeywords}</span>
-          <div className="flex flex-wrap gap-1">
-            {musicKeywords.map((kw) => (
-              <Badge key={kw} tone="neutral">
-                {kw}
-              </Badge>
-            ))}
-          </div>
-        </div>
       </section>
 
       {choosingVoice && activeVoice ? (

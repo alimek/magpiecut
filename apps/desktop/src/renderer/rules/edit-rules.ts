@@ -1,13 +1,11 @@
 import { diffCuts, sourceSpanMs, macOSVoice } from "@magpiecut/core";
 import type {
-  Brief,
   ClipId,
   Cut,
   CutEdit,
   FilmUse,
   FrameRate,
   JobEvent,
-  MusicBrief,
   VideoClip,
 } from "@magpiecut/core";
 
@@ -205,40 +203,6 @@ export function translateVideoEdit(
       };
     }
   }
-}
-
-/**
- * Extract concise music search keywords from the cut's musicBrief or film brief.
- */
-export function extractMusicKeywords(
-  musicBrief: MusicBrief | undefined,
-  brief: Brief,
-): ReadonlyArray<string> {
-  const keywords: Array<string> = [];
-  if (musicBrief) {
-    const tokens = musicBrief.description
-      .split(/[,.;:/]+/)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 2);
-    for (const token of tokens) {
-      if (keywords.length < 4 && !keywords.includes(token)) {
-        keywords.push(token);
-      }
-    }
-    if (musicBrief.tempoBpm !== undefined) {
-      keywords.push(`${musicBrief.tempoBpm} BPM`);
-    }
-  }
-  if (keywords.length === 0) {
-    if (brief.pace === "calm") {
-      keywords.push("ambient piano", "acoustic", "70–85 BPM");
-    } else if (brief.pace === "dynamic") {
-      keywords.push("indie folk", "upbeat", "110–125 BPM");
-    } else {
-      keywords.push("rhythmic", "percussion", "120 BPM");
-    }
-  }
-  return keywords;
 }
 
 /** Format milliseconds as M:SS. */
