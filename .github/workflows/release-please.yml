@@ -84,7 +84,7 @@ jobs:
           app=release/mac-arm64/MagpieCut.app
           codesign --verify --deep --strict "$app"
           for helper in magpie-audio magpie-photos; do
-            codesign --verify -R 'anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app/Contents/Resources/$helper"
+            codesign --verify -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app/Contents/Resources/$helper"
           done
           codesign --display --entitlements - --xml "$app" | grep -q photos-library
           xcrun stapler validate "$app"
