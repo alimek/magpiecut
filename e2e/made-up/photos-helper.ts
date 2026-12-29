@@ -41,7 +41,7 @@ if (command === "access") {
   answer({ ...picture, path: values.output, type: "image" });
 } else if (command === "sample") {
   copyFileSync(stillOf(file), join(values.folder, "0.jpg"));
-  answer({ type: "sample", sheets: [[0]], changes: [], hasAudio: false });
+  answer({ type: "sample", sheets: [[0]], changes: [], hasAudio: false, audioLeadMs: 0 });
 } else if (command === "frames") {
   for (const atMs of values["at-ms"]) {
     const path = join(values.folder, `${atMs}.jpg`);

@@ -242,7 +242,6 @@ export function editing(
       library,
       scratch,
       audioHelper,
-      language,
       quality === "high" ? downloads : new Set(),
     );
     let done = 0;

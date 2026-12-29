@@ -23,17 +23,70 @@ export function videoParts(
   }));
 }
 
-export function fitMoments(
-  visual: ReadonlyArray<Moment>,
-  length: number,
-  changes: ReadonlyArray<number> = [],
-  audio: ReadonlyArray<Moment> = [],
-): ReadonlyArray<Moment> {
-  const edges = [
-    ...changes,
-    ...audio.flatMap((m) => (m.kind === "speech" ? [m.startMs, m.endMs] : [])),
-  ];
-  const fit = (ms: number) => Math.min(length, Math.max(0, Math.round(ms)));
+/** Join on the video clock. A part boundary or a sound in the background is not a pause. */
+export function phrases(words: ReadonlyArray<Moment>) {
+  const result: Array<Moment> = [];
+  for (const word of words) {
+    const current = result.at(-1);
+    if (
+      !current ||
+      word.startMs - current.endMs >= 600 ||
+      word.endMs - current.startMs > 10_000 ||
+      /[.!?…。！？]["'”’»)]*$/u.test(current.summary)
+    ) {
+      result.push(word);
+    } else {
+      result[result.length - 1] = {
+        ...current,
+        endMs: word.endMs,
+        summary: current.summary + " " + word.summary,
+      };
+    }
+  }
+  return result;
+}
+
+const middle = (word: Moment) => (word.startMs + word.endMs) / 2;
+const wordText = (w: Moment) => w.summary.toLowerCase().replaceAll(/\p{P}+$/gu, "");
+
+/** The same word can land on either side of the cut in two passes. Resume after
+ * the last word already kept, even if its punctuation changed. Distinct repeated
+ * words stay separate because their time ranges do not overlap. */
+function continuation(
+  previous: Moment | undefined,
+  incoming: ReadonlyArray<Moment>,
+  offset: number,
+) {
+  if (!previous) {
+    return incoming.filter((w) => middle(w) >= offset);
+  }
+  let best = 0,
+    index = -1;
+  for (const [i, word] of incoming.entries()) {
+    if (word.startMs >= previous.endMs) {
+      break;
+    }
+    const overlap = Math.min(previous.endMs, word.endMs) - Math.max(previous.startMs, word.startMs);
+    if (overlap <= 0) {
+      continue;
+    }
+    const fraction =
+      overlap / Math.max(previous.endMs - previous.startMs, word.endMs - word.startMs);
+    // Different spellings, such as a number written in digits, can still coincide.
+    const score =
+      wordText(previous) === wordText(word) ? 1 + fraction : fraction >= 0.6 ? fraction : 0;
+    if (score > best) {
+      best = score;
+      index = i;
+    }
+  }
+  return index < 0 ? incoming.filter((w) => middle(w) >= offset) : incoming.slice(index + 1);
+}
+
+function snapVisual(moment: Moment, edges: ReadonlyArray<number>, length: number): Moment {
+  if (moment.kind === "sound") {
+    return moment;
+  }
   const snap = (ms: number) => {
     if (ms === 0 || ms === length) {
       return ms;
@@ -47,35 +100,51 @@ export function fitMoments(
         distance = delta;
       }
     }
-    return fit(closest);
+    return closest;
   };
-  const moments = visual.map((m) => {
-    const startMs = fit(m.startMs),
-      endMs = fit(m.endMs);
-    const start = snap(startMs),
-      end = snap(endMs);
-    return start < end ? { ...m, startMs: start, endMs: end } : { ...m, startMs, endMs };
-  });
-  return [...moments, ...audio.map((m) => ({ ...m, startMs: fit(m.startMs), endMs: fit(m.endMs) }))]
-    .filter((m) => m.endMs > m.startMs)
-    .toSorted((a, b) => a.startMs - b.startMs);
+  const startMs = snap(moment.startMs),
+    endMs = snap(moment.endMs);
+  return startMs < endMs ? { ...moment, startMs, endMs } : moment;
 }
 
-/** Only a complete set of parts becomes a reusable description. A repeated word is still two words. */
-export function joinParts(
-  parts: ReadonlyArray<{ startMs: number; description: AssetDescription }>,
-): AssetDescription {
+type DescribedPart = {
+  readonly startMs: number;
+  readonly lengthMs: number;
+  readonly changesMs: ReadonlyArray<number>;
+  readonly description: AssetDescription;
+};
+
+/** Only a complete set of parts becomes a reusable description. */
+export function joinParts(parts: ReadonlyArray<DescribedPart>): AssetDescription {
   const last = parts.at(-1);
   if (!last) {
     throw new Error("Missing video parts");
   }
   const notes = parts.map((p) => p.description);
+  const duration = last.startMs + last.lengthMs;
+  const words: Array<Moment> = [];
   const moments: Array<Moment> = [];
   const previous = new Map<string, number>();
-  for (const { startMs: offset, description } of parts) {
-    for (const moment of description.moments) {
-      const startMs = moment.startMs + offset,
-        endMs = moment.endMs + offset;
+  for (const { startMs: offset, lengthMs, description } of parts) {
+    const incoming: Array<Moment> = [];
+    const fit = (ms: number) => offset + Math.min(lengthMs, Math.max(0, Math.round(ms)));
+    for (const moment of description.moments.toSorted((a, b) => a.startMs - b.startMs)) {
+      if (moment.kind === "speech") {
+        const word = {
+          ...moment,
+          startMs: Math.max(0, offset + moment.startMs),
+          endMs: Math.min(duration, offset + moment.endMs),
+        };
+        if (word.endMs > word.startMs && middle(word) < offset + lengthMs) {
+          incoming.push(word);
+        }
+        continue;
+      }
+      const startMs = fit(moment.startMs),
+        endMs = fit(moment.endMs);
+      if (endMs <= startMs) {
+        continue;
+      }
       const key = JSON.stringify([moment.kind ?? "scene", moment.quality, moment.summary]);
       const index = previous.get(key);
       const before = index === undefined ? undefined : moments[index];
@@ -83,7 +152,6 @@ export function joinParts(
         index !== undefined &&
         before &&
         before.endMs >= startMs &&
-        moment.kind !== "speech" &&
         (moment.kind === "sound" || startMs === offset)
       ) {
         moments[index] = { ...before, endMs: Math.max(endMs, before.endMs) };
@@ -92,7 +160,15 @@ export function joinParts(
         moments.push({ ...moment, startMs, endMs });
       }
     }
+    words.push(...continuation(words.at(-1), incoming, offset));
   }
+  const speech = phrases(words);
+  const edges = [
+    ...speech.flatMap((m) => [m.startMs, m.endMs]),
+    ...parts.flatMap((p) =>
+      p.changesMs.filter((ms) => ms >= 0 && ms <= p.lengthMs).map((ms) => p.startMs + ms),
+    ),
+  ];
   const summaries = [...new Set(notes.map((note) => note.summary))];
   const { subject, ...base } = last.description;
   return {
@@ -111,6 +187,8 @@ export function joinParts(
     details: [...new Set(notes.map((note) => note.details))].join("\n"),
     readableText: notes.some((note) => note.readableText),
     inputQuality: notes.some((n) => n.inputQuality === "preview") ? "preview" : base.inputQuality,
-    moments,
+    moments: [...moments.map((m) => snapVisual(m, edges, duration)), ...speech].toSorted(
+      (a, b) => a.startMs - b.startMs,
+    ),
   };
 }

@@ -522,7 +522,7 @@ export function FootageScreen({
                           <span className="block text-muted">
                             {t.footage.momentKind[moment.kind ?? "scene"]}
                           </span>
-                          {moment.summary}
+                          {moment.kind === "speech" ? <q>{moment.summary}</q> : moment.summary}
                         </span>
                         <span
                           className={

@@ -83,7 +83,7 @@ export type Album = typeof Album.Type;
 /** A stretch of a video worth using, or worth avoiding. */
 export const Moment = Schema.Struct({
   endMs: Milliseconds,
-  /** Older descriptions contain scenes only. Speech holds the spoken word in summary. */
+  /** Older descriptions contain scenes only. Speech holds the spoken phrase in summary. */
   kind: Schema.optionalKey(Schema.Literals(["scene", "event", "speech", "sound"])),
   quality: Schema.Literals(["strong", "good", "skip"]),
   startMs: Milliseconds,

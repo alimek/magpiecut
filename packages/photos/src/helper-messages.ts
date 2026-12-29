@@ -71,6 +71,7 @@ const SampleMessage = Schema.Struct({
   sheets: Schema.Array(Schema.Array(Schema.Int)),
   changes: Schema.Array(Schema.Int),
   hasAudio: Schema.Boolean,
+  audioLeadMs: Schema.Int,
   framesPerSecond: Schema.optionalKey(Schema.Finite),
 });
 

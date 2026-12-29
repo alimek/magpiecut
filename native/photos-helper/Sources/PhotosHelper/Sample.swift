@@ -9,6 +9,7 @@ private struct SampleMessage: Encodable {
   let changes: [Int]
   let framesPerSecond: Double?
   let hasAudio: Bool
+  let audioLeadMs: Int
 }
 
 private struct Frame {
@@ -92,13 +93,19 @@ func sample(
     try sheet(tiles, to: folder.appending(component: "\(sheets.count).jpg"))
     sheets.append(tiles.map(\.ms))
   }
-  let window = CMTimeRange(start: offset, duration: CMTime(value: Int64(length), timescale: 1000))
+  // Recognizers punctuate the end of a file even in mid-sentence. Give them
+  // context on both sides of a part, then keep only the words in its own minute.
+  let context = 1500
+  let lead = min(context, start)
+  let window = CMTimeRange(
+    start: CMTime(value: Int64(start - lead), timescale: 1000),
+    duration: CMTime(value: Int64(length + lead + context), timescale: 1000))
   let audio = try? await extractAudio(
     video, window: window, to: folder.appending(component: "sound.caf"))
   emit(
     SampleMessage(
       sheets: sheets, changes: edges.map { frames[$0].ms },
-      framesPerSecond: rate > 0 ? Double(rate) : nil, hasAudio: audio == true))
+      framesPerSecond: rate > 0 ? Double(rate) : nil, hasAudio: audio == true, audioLeadMs: lead))
 }
 
 private func sheet(_ tiles: ArraySlice<Frame>, to file: URL) throws {

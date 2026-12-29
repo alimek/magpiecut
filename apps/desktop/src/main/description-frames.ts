@@ -11,9 +11,10 @@ export function descriptionFrames(
   library: MediaLibrary["Service"],
   scratch: string,
   audioHelper: string,
-  language: "en" | "pl",
   downloads: ReadonlySet<AssetId>,
 ) {
+  // Videos run concurrently. A silent opening must leave the language undecided.
+  const locales = new Map<AssetId, string>();
   return Effect.fnUntraced(function* (
     asset: MediaAsset,
     quality: AssetDescription["inputQuality"],
@@ -31,15 +32,26 @@ export function descriptionFrames(
       });
       return { frames: [frame] };
     }
-    const { sound, ...sample } = yield* library.sampleVideo(asset, part, folder, {
+    const { sound, audioLeadMs, ...sample } = yield* library.sampleVideo(asset, part, folder, {
       allowDownload,
       maxPixels: quality === "high" ? 480 : 320,
     });
-    const audio = sound ? yield* listen(audioHelper, sound, language) : [];
-    // Only the sheets need to survive the model request.
-    if (sound) {
-      yield* Effect.promise(() => rm(sound, { force: true }));
+    if (!sound) {
+      return sample;
     }
-    return { ...sample, audio };
+    const { audio, locale } = yield* listen(audioHelper, sound, locales.get(asset.id));
+    if (locale) {
+      locales.set(asset.id, locale);
+    }
+    // Only the sheets need to survive the model request.
+    yield* Effect.promise(() => rm(sound, { force: true }));
+    return {
+      ...sample,
+      audio: audio.map((m) => ({
+        ...m,
+        startMs: m.startMs - audioLeadMs,
+        endMs: m.endMs - audioLeadMs,
+      })),
+    };
   });
 }

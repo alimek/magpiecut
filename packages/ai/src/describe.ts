@@ -8,7 +8,7 @@ import type {
 } from "@magpiecut/core";
 import { DateTime, Effect, Schema, Stream } from "effect";
 import type { Scope } from "effect";
-import { fitMoments, joinParts, videoParts } from "./moments.ts";
+import { joinParts, videoParts } from "./moments.ts";
 import type { VideoPart } from "./moments.ts";
 import { FootageNotDescribed } from "./errors.ts";
 import type { ToolFailed, ToolTimedOut } from "./errors.ts";
@@ -79,6 +79,7 @@ type Result = {
   readonly asset: MediaAsset;
   readonly description: AssetDescription;
   readonly sure: boolean;
+  readonly changesMs: ReadonlyArray<number>;
 };
 
 const buildPrompt = (items: ReadonlyArray<Item>, language = "en"): string => {
@@ -155,11 +156,12 @@ export const describeFootage = <E, R>(
                 inputQuality,
                 ...(framesPerSecond && { framesPerSecond }),
                 model: answer.model,
-                moments: fitMoments(found.moments, part?.lengthMs ?? 0, changesMs, audio),
+                moments: part ? [...found.moments, ...(audio ?? [])] : [],
                 promptVersion: describeFootagePrompt.version,
                 summary: found.summary,
               },
               sure: found.sure,
+              changesMs: changesMs ?? [],
             }
           );
         },
@@ -192,18 +194,18 @@ export const describeFootage = <E, R>(
           failed.push({ assetId: asset.id, reason: "The AI tool gave no usable description." });
         }
       }
-      const results: Array<AssetDescription> = [];
+      const results: Array<Result> = [];
       for (const result of [...first, ...second]) {
         if (!result) {
           continue;
         }
         if (result.sure || quality !== "automatic") {
-          results.push(result.description);
+          results.push(result);
           continue;
         }
         const better = yield* load(loadFrames, result.asset, "high", part);
         const [improved] = better ? yield* ask([better], "high") : [];
-        results.push(improved?.description ?? result.description);
+        results.push(improved ?? result);
       }
       return results;
     }, Effect.scoped);
@@ -211,15 +213,15 @@ export const describeFootage = <E, R>(
     const describe = Effect.fnUntraced(function* (batch: ReadonlyArray<MediaAsset>) {
       const [asset] = batch;
       if (asset?.kind !== "video" || !asset.durationMs) {
-        return yield* describeBatch(batch);
+        return (yield* describeBatch(batch)).map((result) => result.description);
       }
       const parts = [];
       for (const part of videoParts(asset.durationMs, quality)) {
-        const [description] = yield* describeBatch(batch, part);
-        if (!description) {
+        const [result] = yield* describeBatch(batch, part);
+        if (!result) {
           return [];
         }
-        parts.push({ startMs: part.startMs, description });
+        parts.push({ ...part, description: result.description, changesMs: result.changesMs });
         const end = part.startMs + part.lengthMs;
         if (end < asset.durationMs) {
           onProgress?.(asset.id, end / asset.durationMs);

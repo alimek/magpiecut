@@ -138,6 +138,7 @@ export class MediaLibrary extends Context.Service<
         readonly changesMs: ReadonlyArray<number>;
         readonly framesPerSecond?: number;
         readonly sound?: string;
+        readonly audioLeadMs: number;
       },
       MediaLibraryError
     >;
@@ -536,6 +537,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
       return {
         frames: sample.sheets.map((timesMs, i) => ({ path: join(folder, `${i}.jpg`), timesMs })),
         changesMs: sample.changes,
+        audioLeadMs: sample.audioLeadMs,
         ...(sample.framesPerSecond && { framesPerSecond: sample.framesPerSecond }),
         ...(sample.hasAudio && { sound: join(folder, "sound.caf") }),
       };
