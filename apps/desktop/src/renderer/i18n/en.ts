@@ -8,7 +8,9 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle:
 const joinEn = new Intl.ListFormat("en");
 const regionsEn = new Intl.DisplayNames("en", { type: "region" });
 
+import { enFilm } from "./film.ts";
 export const en: Messages = {
+  film: enFilm,
   app: {
     name: "MagpieCut",
     savedLocally: "Saved on this Mac",
@@ -18,8 +20,6 @@ export const en: Messages = {
     nav: {
       library: "Library",
       film: "Film",
-      footage: "Footage",
-      edit: "Edit",
       export: "Export",
     },
     bridgeUnavailableTitle: "Desktop process is not connected",
@@ -170,9 +170,6 @@ export const en: Messages = {
         }
         return `${count} ${pluralEn(count, "file", "files")} (${renew} again), ${pictures}, to ${toolName}.`;
       },
-      plan: (describedCount, toolName) =>
-        `${describedCount === 1 ? "Description of 1 file" : `Descriptions of ${describedCount} files`}, as text, to ${toolName}.`,
-      revise: (toolName) => `Goes to ${toolName} as text.`,
       cost: {
         subscription: "Uses your subscription.",
         free: "Free on this Mac.",
@@ -304,122 +301,35 @@ export const en: Messages = {
     cancelLabel: "Keep Open",
   },
   newFilm: {
-    shapeLocked: "Set by the first cut",
     sidebarHeading: "Your films",
     newFilmButton: "New film",
     noCutYet: "New, no cut yet",
     emptyLibraryTitle: "No films yet",
-    emptyLibraryDescription: "Describe your idea and pick footage from Photos or disk to begin.",
     damagedProjectsTitle: (count) =>
       `${count} ${pluralEn(count, "project file could not be read", "project files could not be read")}`,
     damagedProjectsDescription:
       "Damaged files were left untouched on disk. Restore them from backup if you need them.",
-    saveFailedTitle: "Could not save your changes",
-    saveFailedDescription:
-      "Your title and description are still kept here. Try saving again before leaving this film.",
-    heading: "What film are we making?",
-    titlePlaceholder: "Film title",
-    titleLabel: "Film title",
-    promptPlaceholder: "Describe the story, mood, and pacing you want for this film.",
-    promptHint: "You can also paste a ready voice-over script.",
-    promptAriaLabel: "Film description",
-    photosRowTitle: (count) =>
-      `Photos: ${count} ${pluralEn(count, "file selected", "files selected")}`,
-    photosRowNone: "Photos: no files selected",
-    photosRowSubtitle: "Thumbnails stay local; nothing in Photos is changed",
-    changeSelection: "Change selection",
-    chooseFromPhotos: "Pick from Photos",
-    diskRowTitle: (count) => `Disk: ${count} ${pluralEn(count, "clip", "clips")}`,
-    diskRowNone: "Disk: no files added",
-    diskRowSubtitle: "Originals stay in place until copied for a film",
-    addFromDisk: "Add from disk",
-    chosenFilesHeading: (count) => `${count} chosen ${pluralEn(count, "file", "files")}`,
-    chosenFilesListLabel: "Chosen files",
-    removeAll: "Remove all",
-    removeFileAriaLabel: (filename) => `Remove ${filename} from film`,
-    removedFileStatus: (filename) => `Removed ${filename}.`,
-    removedAllStatus: (count) => `Removed ${count} ${pluralEn(count, "file", "files")}.`,
-    undo: "Undo",
-    originalsStay: "The originals stay where they are.",
-    lengthLabel: "Length",
-    lengthOptions: {
-      auto: "Auto",
-      s30: "30 s",
-      s60: "60 s",
-      s90: "90 s",
-      m3: "3 min",
-    },
-    aspectLabel: "Format",
-    paceLabel: "Edit style",
-    paceOptions: {
-      calm: "Calm",
-      dynamic: "Dynamic",
-      onBeat: "On beat",
-    },
-    voiceLabel: "Voice-over",
-    voiceOptions: {
-      en: "English",
-      pl: "Polish",
-      none: "No voice-over",
-    },
-    allDescribedSummary: (count) =>
-      `All ${count} selected ${pluralEn(count, "file is", "files are")} already described. Ready to review footage or build a cut.`,
-    noFootageSummary: "Pick footage from Photos or add files from disk to start.",
     describeCta: (count) => `Describe ${count} ${pluralEn(count, "file", "files")}`,
-    openFootageCta: "Review footage",
-    buildFilmCta: "Build film",
-    chooseFootageAction: "Choose footage",
-    photosDeniedTitle: "No access to Apple Photos",
-    photosDeniedDescription:
-      "Allow Photos access in System Settings, or add clips directly from disk.",
-    photosLimitedTitle: "Limited Photos access",
-    photosLimitedDescription:
-      "MagpieCut can only see the items you selected. Open System Settings to allow more, or add files from disk.",
-    openSystemSettings: "Open System Settings",
-    unusableFilesToast: (count) =>
-      `${count} ${pluralEn(count, "file was", "files were")} skipped because the format is unsupported.`,
   },
   library: libraryEn,
   pickPhotos: {
-    title: "What from Photos goes into the film?",
     searchPlaceholder: "Search album or date",
     searchAriaLabel: "Search albums",
-    inThisFilm: "In this film",
     otherAlbums: "Other albums",
-    albumCount: (selected, total) => `${selected} of ${total}`,
     albumSelectedSummary: (selected, total) => `${selected} of ${total} selected`,
     loadingAlbum: "Loading album…",
     openAlbumHint: "Click an album on the left to browse its items.",
     deselectAlbum: "Deselect album",
     selectAlbum: "Select album",
-    describedBadge: "Described",
     filters: {
       all: "All",
       videos: "Videos",
       livePhotos: "Live Photos",
       photos: "Photos",
-      undescribed: "To describe",
     },
-    nothingSelected: "Nothing selected",
-    filesLeaveFilm: (count) =>
-      `${count} ${count === 1 ? "file" : "files"} will leave the film. The originals stay in Photos.`,
-    footerSelected: (selected, count, renew) =>
-      `${selected} selected, ${count} to describe${renew ? ` (${renew} again)` : ""}`,
-    footerDetails: (alreadyDescribed, cloudOnly) =>
-      `${alreadyDescribed} already described.${cloudOnly ? ` ${cloudOnly} of those loaded only in iCloud.` : ""}`,
-    qualityLabel: "Description quality",
     qualityQuick: "Quick",
-    qualityAuto: "Automatic",
-    qualityHigh: "High",
-    qualityHint: "Quick samples every 5 seconds. High sends larger frames.",
-    useSelected: (count) => `Use ${count} selected`,
-    removeFromFilm: "Remove from film",
-    clearSelection: "Clear selection",
     emptyTitle: "No matching items",
-    emptyDescription: "Choose another album or clear the active filter.",
     accessNeededTitle: "Allow access to Apple Photos",
-    accessNeededDescription:
-      "MagpieCut reads thumbnails and only downloads originals for shots used in your film. Nothing in Photos is changed.",
     allowPhotos: "Allow Photos access",
     accessDeniedTitle: "No access to Apple Photos",
     accessDeniedDescription:
@@ -431,7 +341,6 @@ export const en: Messages = {
       "Only the items you allowed appear here. Open System Settings to allow more.",
   },
   footage: {
-    searchPlaceholder: "Search descriptions",
     searchAriaLabel: "Search footage descriptions",
     filters: {
       all: "All",
@@ -440,58 +349,14 @@ export const en: Messages = {
       skipped: "Skipped",
     },
     describedProgress: (done, total) => `Described ${done} of ${total}`,
-    describingProgress: (done, total) =>
-      !Number.isInteger(done)
-        ? "Describing " + Math.floor((100 * done) / total) + "%…"
-        : `Describing ${done} of ${total}…`,
-    addFootage: "Add footage",
-    describeRemaining: (count, renew) =>
-      "Describe " + count + (renew ? " (" + renew + " again)" : ""),
-    nothingDescribedTitle: "Nothing described yet",
-    nothingDescribedDescription:
-      "Describe the selected files so MagpieCut can find strong moments and plan the film.",
-    remainingBannerTitle: (count) =>
-      `${count} ${pluralEn(count, "file still needs", "files still need")} a description`,
-    remainingBannerDescription:
-      "Describe the remaining files so AI can include them in the next cut.",
-    emptyTitle: "No footage matches",
-    emptyDescription: "Clear your search or add more clips to this film.",
     inspectorAriaLabel: "Clip details",
-    inspectorEmpty: "Select a clip to inspect its description and moments.",
-    notDescribedYet: "Not described yet",
-    removeFromFilm: "Remove from film",
-    removeOriginalsNote: "Originals stay where they are.",
-    removeUsedInVersionsNote: (versions) =>
-      `Used in ${pluralEn(versions.length, "version", "versions")} ${joinEn.format(versions.map(String))}. Removing it leaves existing versions and the original untouched.`,
-    removedToast: "Removed from film. Original stays where it is.",
-    momentsHeading: "Moments in this shot",
     momentKind: { scene: "Scene", event: "Event", speech: "Speech", sound: "Sound" },
     momentQuality: {
       strong: "Strong",
       good: "Good",
       skip: "Skip",
     },
-    meta: {
-      recorded: "Recorded",
-      fileId: "File name",
-      source: "Source",
-      original: "Original",
-      inCloud: "In iCloud",
-      onThisMac: "On this Mac",
-    },
-    buildFilm: "Build film",
-    buildingFilm: "Building film…",
-    buildNeedsFootage: "Add footage to this film before building a cut.",
-    buildNeedsDescriptions: "Describe at least one clip before building a film.",
     paused: {
-      bannerTitle: "Describing is paused",
-      bannerDescription: (toolName, reason, done, total) =>
-        `${toolName}: ${reason}. ${done} of ${total} kept. Nothing was sent to another tool.`,
-      chooseWhatsNext: "Choose what's next",
-      dialogTitle: "Describing is paused",
-      dialogDescription: (toolName, reason, done, remaining) =>
-        `${toolName}: ${reason}. ${done} ${pluralEn(done, "description is", "descriptions are")} kept and ${remaining} ${pluralEn(remaining, "file is", "files are")} left. Nothing moves to another company unless you continue with it.`,
-      toolsGroupLabel: "Tools that can describe footage",
       stoppedHereBadge: "Stopped here",
       costSubscription: "Included in your plan",
       costSubscriptionQuota: "Uses your account allowance",
@@ -517,34 +382,19 @@ export const en: Messages = {
       },
       continueWith: (toolName) => `Continue with ${toolName}`,
       tryAgainWith: (toolName) => `Try again with ${toolName}`,
-      keepWhatsDone: "Keep what's done",
       noReadyToolsNote:
         "No tool is ready right now. Sign in, wait for a reset or install a tool, then return to MagpieCut.",
     },
   },
   history: {
     ...historyDates("en"),
-    count: (done, total) =>
-      !Number.isInteger(done) ? Math.floor((100 * done) / total) + "%" : done + " of " + total,
     from: (n) => ", from version " + n,
-    failureTitle: "The correction didn’t work",
-    unchangedFilm: "The film hasn’t changed.",
-    stopped: (name) => name + " stopped before it answered.",
-
     title: "Versions",
     search: "Search versions",
     empty: "No matching versions",
-    edit: "Edit",
-    revising: "Revising cut",
     pictures: "Making pictures",
-    failed: "The AI tool stopped with an error.",
-    invalidCut: "The tool couldn’t make a playable cut.",
-    paused: "Your correction is paused",
     skipped: "Your film is ready, but a picture was skipped",
-    unchanged: (version) => "Version " + version + " stays as it is.",
-    choose: "Choose what’s next",
     another: "Choose another tool",
-    planTitle: "What should make the change?",
     pictureTitle: "What should make the picture?",
     safe: "Nothing was sent to another tool.",
     later: "Not now",
@@ -555,8 +405,6 @@ export const en: Messages = {
       footage: "Footage",
       audio: "Audio",
     },
-    noCutTitle: "No cut yet",
-    noCutDescription: "Describe your footage and build the first cut to start editing.",
     previewMeta: (height, fps) => `Preview ${height}p, ${fps} fps`,
     prevScene: "Previous scene",
     nextScene: "Next scene",
@@ -578,24 +426,13 @@ export const en: Messages = {
       `A line overflows by ${seconds} s and will stop mid-sentence. Shorten the text or extend the last shot.`,
     shortenLine: "Shorten text",
     extendLastShot: "Extend last shot",
-    conversationTitle: "About this film",
     versionLabel: (version) => `Version ${version}`,
-    versionReady: (version, duration, detail) => `Version ${version} ready: ${duration}, ${detail}`,
-    versionShorter: (seconds) => `${seconds} s shorter`,
-    versionLonger: (seconds) => `${seconds} s longer`,
     versionScenesAndShots: (scenes, shots) =>
       `${scenes} ${pluralEn(scenes, "scene", "scenes")}, ${shots} ${pluralEn(shots, "shot", "shots")}`,
     revertToVersion: (version) => `Back to version ${version}`,
-    promptPlaceholder: "Describe what to change",
-    promptAriaLabel: "Ask for an edit change",
-    sendLabel: "Send revision",
-    thinkingLabel: "Revising cut…",
-    suggestions: {
-      shortenScene: (name) => `Shorten "${name}"`,
-      shorterOverall: "Make the whole film shorter",
-      fasterPace: "Faster cuts",
-      slowerPace: "Slower, calmer pacing",
-    },
+    promptAriaLabel: "Message about the film",
+    sendLabel: "Send message",
+    thinkingLabel: "Working on your message…",
     recordScriptLaneInvite: "Voice-over script ready — click to pick a voice and record",
     tracks: {
       captions: "Captions",
@@ -607,6 +444,13 @@ export const en: Messages = {
     timelineAriaLabel: "Film timeline",
     manualChanges: {
       Insert: "Insert shot",
+      SetSpeed: "Change speed",
+      SetSound: "Change sound",
+      SetColour: "Change color",
+      SetMovement: "Change movement",
+      SetTransition: "Change transition",
+      SetFilmFades: "Change fades",
+      SetMusicLevel: "Change music level",
       ResizeScene: "Change scene length",
       pictures: "Add artwork",
       Move: "Move shot",
@@ -877,8 +721,7 @@ export const en: Messages = {
     backToEdit: "Back to edit",
   },
   jobStages: {
-    describing: "Describing footage",
-    planning: "Planning cut",
+    drawing: "Making a picture",
     downloading: "Downloading from iCloud",
     recording: "Recording voice-over",
     music: "Preparing music",
@@ -909,7 +752,6 @@ export const en: Messages = {
     NewerFile: "A newer version of MagpieCut saved this file. Update to open it.",
     MediaChanged:
       "A file has changed. Choose it again to use it in a new cut, or restore the original.",
-    ShapeLocked: "Start a new film to change the shape after the first cut.",
     DamagedFile: "A project or description file is damaged and could not be read.",
     ProjectMissing: "This film could not be found.",
     CutMissing: "That cut version could not be found.",
@@ -922,7 +764,6 @@ export const en: Messages = {
     ModelNotFound: "Model not found. Check the name and API or choose a listed model.",
     ToolTimedOut: "The AI tool took too long to reply. Try again.",
     FootageNotDescribed: "Describe your footage before building a cut.",
-    CutNotPlanned: "Build a cut before revising or exporting.",
     NoPhotosAccess: "Apple Photos access is turned off.",
     MediaGone: "One of the selected files is no longer available.",
     NotOnThisMac: "This shot is still in iCloud and needs to be downloaded first.",

@@ -599,15 +599,6 @@ function libraryDatabase(db: DatabaseSync) {
         );
         forgetRemoved();
       }),
-    approve: (ids: ReadonlyArray<AssetId>) =>
-      transaction(() => {
-        const approve = prepareWrite(
-          "UPDATE items SET approved=1,failed=0 WHERE cloud AND id=? AND EXISTS (SELECT 1 FROM active WHERE active.id=items.id)",
-        );
-        for (const id of ids) {
-          approve.run(id);
-        }
-      }),
     pause: (reason: PauseReason) => {
       prepareWrite("UPDATE settings SET paused=?").run(reason);
     },

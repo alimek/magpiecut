@@ -1,7 +1,7 @@
 import { createStickToBottom } from "@ui-sdk/core";
 import { memo, useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AlertCircleIcon, LoaderIcon, SparklesIcon } from "../icons.tsx";
+
 import { cx } from "../internal/cx.ts";
 import { Button } from "./button.tsx";
 
@@ -31,6 +31,9 @@ export interface ConversationMessage {
 
 export interface ChatColumnProps {
   readonly title: string;
+  readonly titleControl?: ReactNode;
+  /** A finished message. The streaming log itself is silent. */
+  readonly announcement?: string;
   readonly headerActions?: ReactNode;
   readonly messages: ReadonlyArray<ConversationMessage>;
   readonly footer: ReactNode;
@@ -38,45 +41,16 @@ export interface ChatColumnProps {
   readonly className?: string;
 }
 
-export interface ConversationProps extends Omit<ChatColumnProps, "jumpToLatestLabel" | "footer"> {
-  readonly loading?: boolean;
-  readonly loadingLabel?: string;
-  readonly error?: string;
-  readonly emptyTitle?: string;
-  readonly emptyDescription?: string;
-  readonly footer?: ReactNode;
-  readonly response?: ReactNode;
-}
-
-export function Conversation(props: ConversationProps) {
-  return (
-    <Column
-      loadingLabel="Thinking…"
-      emptyTitle="No notes yet"
-      emptyDescription="Describe what to adjust and each revision will list what changed."
-      {...props}
-    />
-  );
-}
-
-export function ChatColumn(props: ChatColumnProps) {
-  return <Column {...props} />;
-}
-
-function Column({
+export function ChatColumn({
   title,
+  titleControl,
+  announcement,
   headerActions,
   messages,
-  loading,
-  loadingLabel,
-  error,
-  emptyTitle,
-  emptyDescription,
   footer,
-  response,
   className,
   jumpToLatestLabel,
-}: ConversationProps & { readonly jumpToLatestLabel?: string }) {
+}: ChatColumnProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [showJump, setShowJump] = useState(false);
   const [stick] = useState(() =>
@@ -93,19 +67,14 @@ function Column({
     },
     [stick],
   );
-  const chat = jumpToLatestLabel !== undefined;
 
   return (
     <section
-      className={cx(
-        "flex h-full min-w-0 flex-col overflow-hidden bg-sidebar",
-        !chat && "rounded-lg border border-border-subtle",
-        className,
-      )}
+      className={cx("flex h-full min-w-0 flex-col overflow-hidden bg-sidebar", className)}
       aria-label={title}
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-        <h3 className="m-0 truncate text-md font-semibold text-ink">{title}</h3>
+        {titleControl ?? <h3 className="m-0 truncate text-md font-semibold text-ink">{title}</h3>}
         {headerActions}
       </header>
 
@@ -113,82 +82,46 @@ function Column({
         ref={connect}
         className={cx(
           "@container flex min-h-0 flex-1 flex-col overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-          chat ? "gap-4.5" : "gap-4",
+          "gap-4.5",
         )}
         aria-label={title}
         tabIndex={0}
         role="log"
-        aria-live="polite"
+        aria-live="off"
       >
-        {!chat && messages.length === 0 && !loading && !error ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-panel px-4 py-8 text-center text-secondary">
-            <SparklesIcon size={18} />
-            <p className="m-0 text-base font-medium text-ink">{emptyTitle}</p>
-            <p className="m-0 max-w-md text-sm text-secondary">{emptyDescription}</p>
-          </div>
-        ) : null}
-
         {messages.map((message) => (
-          <Message key={message.id} {...message} chat={chat} />
+          <Message key={message.id} {...message} />
         ))}
-
-        {response}
-        {loading ? (
-          <div className="flex flex-col gap-2 text-md text-ink" aria-busy="true">
-            <div className="inline-flex items-center gap-2 text-sm text-secondary">
-              <LoaderIcon size={14} className="animate-spin motion-reduce:animate-none" />
-              <span>{loadingLabel}</span>
-            </div>
-          </div>
-        ) : null}
-
-        {error ? (
-          <div
-            className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-danger bg-panel px-4 py-8 text-center text-danger-ink"
-            role="alert"
-          >
-            <AlertCircleIcon size={18} />
-            <p className="m-0 text-base font-medium text-ink">{error}</p>
-          </div>
-        ) : null}
       </div>
-
-      {footer || chat ? (
-        <div
-          className={cx(
-            "flex shrink-0 flex-col gap-2 p-3",
-            !chat && "border-t border-border-subtle",
-          )}
-        >
-          {jumpToLatestLabel && showJump ? (
-            <Button
-              size="sm"
-              className="self-center"
-              onClick={() => {
-                scrollerRef.current?.focus({ preventScroll: true });
-                stick.scrollToBottom();
-              }}
-            >
-              {jumpToLatestLabel}
-            </Button>
-          ) : null}
-          {footer}
-        </div>
-      ) : null}
+      <span className="sr-only" role="status" aria-atomic="true">
+        {announcement}
+      </span>
+      <div className="flex shrink-0 flex-col gap-2 p-3">
+        {jumpToLatestLabel && showJump ? (
+          <Button
+            size="sm"
+            className="self-center"
+            onClick={() => {
+              scrollerRef.current?.focus({ preventScroll: true });
+              stick.scrollToBottom();
+            }}
+          >
+            {jumpToLatestLabel}
+          </Button>
+        ) : null}
+        {footer}
+      </div>
     </section>
   );
 }
 
-const Message = memo(function Message({
-  chat,
-  ...message
-}: ConversationMessage & { readonly chat: boolean }) {
+const Message = memo(function Message(message: ConversationMessage) {
   if (message.role === "user") {
     return (
       <div
         className={cx(
           "shrink-0 self-end rounded-lg bg-control p-3 text-md wrap-anywhere whitespace-pre-wrap text-ink",
-          chat ? "w-fit max-w-5/6 @xs:max-w-64" : "max-w-5/6",
+          "w-fit max-w-5/6 @xs:max-w-64",
         )}
       >
         {message.text}
@@ -201,7 +134,7 @@ const Message = memo(function Message({
       {message.heading ? (
         <h4 className="m-0 text-md font-semibold text-ink">{message.heading}</h4>
       ) : null}
-      {message.text ? <p className="m-0">{message.text}</p> : null}
+      {message.text ? <p className="m-0 whitespace-pre-wrap">{message.text}</p> : null}
       {message.changes && message.changes.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {message.changes.map((change) => (

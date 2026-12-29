@@ -1,4 +1,4 @@
-import { CutNotPlanned, toolFailureReason } from "@magpiecut/ai";
+import { ToolFailed, toolFailureReason } from "@magpiecut/ai";
 import { randomUUID } from "node:crypto";
 import { DesktopError, JobEvent } from "@magpiecut/core";
 
@@ -7,15 +7,15 @@ import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
 
 export function failure(cause: Cause.Cause<unknown>): DesktopError {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
-  const code = typeof error === "object" && error !== null && "_tag" in error ? error._tag : error;
-  if (Schema.is(CutNotPlanned)(error) && error.missingHandle) {
-    return "MissingHandle";
+  if (Schema.is(ToolFailed)(error) && error.serverError) {
+    return error.serverError;
   }
+  const code = typeof error === "object" && error !== null && "_tag" in error ? error._tag : error;
   return Schema.is(DesktopError)(code) ? code : "Unexpected";
 }
 type Progress = Extract<JobEvent, { _tag: "Progress" }>;
 export type Report = (stage: Progress["stage"], done: number, total: number) => void;
-type DataEvent = Extract<JobEvent, { _tag: "Chat" | "CutReady" | "Described" | "Exported" }>;
+type DataEvent = Extract<JobEvent, { _tag: "Chat" | "CutReady" | "Exported" }>;
 type Payload<T> = T extends DataEvent ? Omit<T, "jobId" | "kind"> : never;
 export type Publish = (event: Payload<DataEvent>) => void;
 export function jobs(

@@ -225,25 +225,6 @@ export function storage(root: string, db: LibraryDatabase) {
     }
     return sources.get(id);
   };
-  const registerFiles = Effect.fnUntraced(function* (files: ReadonlyArray<MediaAsset>) {
-    const paths = new Set(files.map((item) => item.id));
-    const picked = yield* Effect.forEach(
-      files,
-      Effect.fnUntraced(function* (asset) {
-        if (asset.source._tag !== "Disk") {
-          return yield* Effect.fail("InvalidRequest" as const);
-        }
-        const stamp = yield* stampOf(asset.source.path);
-        return registerDisk(asset, stamp);
-      }),
-      { concurrency: 16 },
-    );
-    const ids = new Set(picked.map((item) => item.id));
-    const replaced = [...sources].flatMap(([id, source]) =>
-      !ids.has(id) && paths.has(typeof source === "string" ? source : source.asset.id) ? [id] : [],
-    );
-    return { picked, replaced };
-  });
   const checkFile = Effect.fnUntraced(function* (id: AssetId) {
     const source = lookup(id);
     if (typeof source === "string" && source.startsWith("disk:")) {
@@ -365,7 +346,6 @@ export function storage(root: string, db: LibraryDatabase) {
     assets,
     original,
     register,
-    registerFiles,
     registerDisk,
     // A scan can see tens of thousands of items. Let lookup restore them from SQLite on demand.
     // Refresh metadata already used by the window, including any Photos album covers.

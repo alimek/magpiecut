@@ -9,7 +9,12 @@ test("a film and its versions are still there after a restart", async ({ madeUp,
     screen.getByRole("button", en.edit.versionLabel(number), { exact: true });
 
   await madeUp.start();
-  await madeUp.makeFilm("Colours");
+  await madeUp.makeFilm("Vertical");
+  await madeUp.correctFilm("Wait for me");
+  await expect(screen.getByText("Waiting for a change.")).toBeVisible();
+  await screen.getByRole("button", en.film.stop).click();
+  await expect(screen.getByText(en.film.stopped)).toBeVisible();
+  await expect(screen.getByRole("textbox", en.edit.promptAriaLabel)).toHaveValue("Wait for me");
   await madeUp.correctFilm("Make it shorter");
   await expect(version(2)).toBeVisible();
 
@@ -21,7 +26,14 @@ test("a film and its versions are still there after a restart", async ({ madeUp,
   await screen.getByRole("option", /Version 1/u).click();
   await expect(version(1)).toBeVisible();
   await madeUp.start();
-  await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
+  await expect(version(1)).toBeVisible();
+  await screen.getByRole("button", en.film.looks.sunset).click();
+  await screen.getByRole("button", en.film.find).click();
+  await screen.getByRole("searchbox", en.film.find).fill("colours move");
+  await screen.getByRole("button", en.film.insert).first().click();
+  await expect(version(3)).toBeVisible();
+  await screen.getByRole("button", en.edit.revertToVersion(1)).last().click();
+  await expect(version(1)).toBeVisible();
 });
 
 test("an exported film is where the app says it is", async ({ madeUp, screen }) => {
@@ -55,14 +67,14 @@ test("an exported film is where the app says it is", async ({ madeUp, screen }) 
 
 test("a film can be worked on after an AI tool fails", async ({ madeUp, screen }) => {
   await madeUp.start();
-  await madeUp.makeFilm("Colours");
+  await madeUp.makeFilm("Square");
 
   await madeUp.breakTool("claude");
   await madeUp.correctFilm("Make it shorter");
-  await expect(screen.getByText(en.history.paused)).toBeVisible();
+  await expect(screen.getByText(en.film.limit)).toBeVisible();
   await expect(screen.getByRole("textbox", en.edit.promptAriaLabel)).toHaveValue("Make it shorter");
   await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
-  await screen.getByRole("button", en.history.choose).click();
-  await screen.getByRole("button", en.footage.paused.continueWith("Codex")).click();
+  await screen.getByRole("combobox", en.film.model).selectOption({ label: "Codex" });
+  await screen.getByRole("button", en.edit.sendLabel).click();
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();
 });

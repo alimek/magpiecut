@@ -4,28 +4,24 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Rules
 
-- The desktop asks for permission in a native confirmation for each tool and task. Planning and corrections share one permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
+- The desktop asks for permission in a native confirmation for each tool and task. Making and changing a film share the library chat permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
 - The desktop checks the actual destination before sending anything. Automatic selection can change after a restart. Missing, damaged or incompatible settings carry no permissions. The old window preference grants none.
 - The app removes each temporary tool folder after use and clears any left by a crash the next time it starts.
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
 - A failed tool does not send footage or prompts to a second service. The job stays with that tool, so the person can try again, choose another one or turn the job off. `lastFailure` says what went wrong. A change of tool never starts a job.
-- During planning or a correction, the editor asks for artwork only when requested. A picture has a description, a start time and a length within its scene. Up to three scenes can get one new picture each. A previous graphic follows its scene.
-- Only a running job can make new graphics. Cancelling stops the process group. If generation fails, the remaining pictures are skipped and the cut is saved with the successful ones. An opaque cutout, an empty image and a success message without a readable PNG all count as failures.
+- The Graphics track sends a visual description to the chosen picture tool. A successful overlay lasts for the shot and follows it when it moves.
+- Only a running job can make new graphics. Cancelling stops the process group. If generation fails, the saved version stays playable and the user can retry the failed prompt. An opaque cutout, an empty image and a success message without a readable PNG all count as failures.
 - Codex and Antigravity retain copies. Antigravity retains conversations too. MagpieCut preserves original image bytes and saves the applicable terms with each graphic. The plan cannot name input or output files. Reference editing is available to the adapters. There is no reference picker yet.
 
 ## Interface
 
 Settings puts the language beside Models. Choose a tool and model together for describing the library and making and editing films. Pictures and voice-over have their own tool choices. **Automatic** shows the current choice when available. Choose **Off** to disable a job. A disabled option says why it cannot run. A blocked job explains what to do and offers **Install guide** or **Voice guide** where one helps. Unverified tools are not offered.
 
-Before each AI step (beside **Describe**, above **Build film**, and under the correction field in Edit), one line states what leaves the Mac, which tool receives it, and who pays (when verified from `ToolOption.cost`), or why no tool can run with a direct action to fix it.
+Beside **Describe**, the tool line explains what leaves the Mac and who pays. A paused queue keeps finished descriptions. Change the tool in Settings to resume with a different one.
 
-When describing stops because of a limit, sign-out or another tool error, the Footage screen keeps completed descriptions and shows a paused banner with **Choose what's next**, opening a dialog of verified tools, who pays and why any tool can't be used.
+The chat field shows the current model. A failed or stopped turn restores the message. The user can edit it, switch models and send it again. The top bar shows progress and Cancel for other film jobs.
 
-The top bar shows the running job, its progress or elapsed time and Cancel on every screen. A correction shows them in the conversation instead while its version is open. Progress goes directly to the controls that display it.
-
-If the account signs out or reaches a limit during a correction, the request stays in the editor. When a picture fails, the desktop keeps the remaining picture requests for that version for this session. Retrying them leaves the existing cut playable and creates a version only if a picture was added.
-
-The [choice of tools](../design/README.md#screens) shows cost and why an option is unavailable. Only “Continue with” can send the request to another tool. The native permission check still applies.
+When a picture fails, the desktop keeps that request for the version until the app quits. Retrying creates a version only when a picture is added. The [tool choices](../design/README.md#screens) show cost and why an option is unavailable. The native permission check still applies.
 
 Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 
@@ -47,7 +43,7 @@ Before export show `use.allows`, required credits and affected lines and graphic
 
 The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Cloud speech, music, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
 
-## Film chat · Built
+## Film chat
 
 Chat uses the planning tool. Library chat asks separately for each external destination. The earlier permission for selected footage does not grant library access. The editor can receive the conversation, film name, settings, edits, source names, capture dates, approximate places, descriptions, transcripts and small frame copies within the film’s scope. For a command-line tool the app runs one private MCP server per turn. Its seven operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
 
@@ -55,7 +51,7 @@ Claude Code runs in restricted mode with an explicit tool list. Codex and Antigr
 
 If a CLI replaces the linked sign-in file during a refresh, the app moves the update back atomically with owner-only permissions after the process stops, including after cancellation. A concurrent change to the original takes precedence. An expired session reported by a turn counts as signed out even when the CLI still reports an active login. Returning to the window allows another try.
 
-## Your own model · Built
+## Your own model
 
 **Your own model** in Settings accepts one OpenAI Chat Completions or Anthropic Messages server. Enter the address, select the API and set the context size to match the server. It defaults to 4k tokens. A local server can silently drop input beyond its limit. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.
 

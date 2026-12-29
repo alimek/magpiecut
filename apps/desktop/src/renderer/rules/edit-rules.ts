@@ -250,40 +250,6 @@ export function formatElapsedSeconds(seconds: number): string {
   return `${minutes}:${String(secs).padStart(2, "0")}`;
 }
 
-export interface RevisionSuggestionTemplates {
-  readonly shortenScene: (name: string) => string;
-  readonly shorterOverall: string;
-  readonly fasterPace: string;
-  readonly slowerPace: string;
-}
-
-/**
- * Build revision suggestions grounded in this cut's actual scenes and duration.
- */
-export function buildRevisionSuggestions(
-  cut: Cut,
-  fps: number,
-  templates: RevisionSuggestionTemplates,
-): ReadonlyArray<string> {
-  const out: Array<string> = [];
-  const totalSeconds = cutDurationFrames(cut) / Math.max(1, fps);
-  const firstScene = cut.scenes[0];
-
-  if (firstScene && firstScene.durationFrames / Math.max(1, fps) >= 8) {
-    out.push(templates.shortenScene(firstScene.name));
-  }
-  if (totalSeconds >= 40) {
-    out.push(templates.shorterOverall);
-  }
-  if (out.length < 2 && cut.video.length >= 3) {
-    out.push(templates.fasterPace);
-  }
-  if (out.length < 2) {
-    out.push(templates.slowerPace);
-  }
-  return out.slice(0, 2);
-}
-
 const VOICE_QUALITY_RANK: Record<string, number> = {
   premium: 0,
   enhanced: 1,

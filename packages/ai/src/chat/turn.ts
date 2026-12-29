@@ -11,9 +11,10 @@ import type {
   Conversation,
   Cut,
   MediaAsset,
+  Brief,
+  FrameRate,
 } from "@magpiecut/core";
 import { Effect, Schema } from "effect";
-import type { PlanOptions } from "../plan.ts";
 import type { EditContext } from "./edit.ts";
 import { nextVersion } from "../draft.ts";
 import { ToolFailed } from "../errors.ts";
@@ -33,7 +34,12 @@ type Page = {
     sources: ReadonlyArray<object>;
   };
 };
-export type ChatOptions = Omit<PlanOptions, "descriptions" | "pictures"> & {
+export type ChatOptions = {
+  readonly assets: ReadonlyArray<MediaAsset>;
+  readonly brief: Brief;
+  readonly cuts: ReadonlyArray<Cut>;
+  readonly frameRate: FrameRate;
+  readonly model?: string;
   readonly name?: string;
   readonly automaticName?: boolean;
   readonly conversation?: Conversation;

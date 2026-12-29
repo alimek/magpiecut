@@ -3,11 +3,12 @@
  * the way they do, always with the same film.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { createConnection } from "node:net";
+import { createInterface } from "node:readline";
+import { setTimeout as wait } from "node:timers/promises";
 import { text } from "node:stream/consumers";
 
 type Data = {
-  readonly footage?: ReadonlyArray<{ readonly item: string; readonly lengthMs?: number }>;
-  readonly instruction?: string;
   readonly items?: ReadonlyArray<{ readonly item: string; readonly lengthMs?: number }>;
 };
 
@@ -47,52 +48,121 @@ const describe = (items: NonNullable<Data["items"]>) => ({
   })),
 });
 
-/** Shows every item once. A video is too short for more than 5 seconds, a photo fills the rest. */
-const plan = (footage: NonNullable<Data["footage"]>, seconds: number) => {
-  const videos = footage.filter(({ lengthMs }) => lengthMs !== undefined).length;
-  const videoMs = Math.min(5000, (seconds * 1000) / footage.length);
-  const photoMs = (seconds * 1000 - videos * videoMs) / Math.max(1, footage.length - videos);
-  return {
-    fadeInFrames: 0,
-    fadeOutFrames: 0,
-    music: null,
-    scenes: footage.map(({ item, lengthMs }, index) => ({
-      id: `s${index + 1}`,
-      name: `Scene ${index + 1}`,
-      note: "A made-up scene.",
-      picture: null,
-      shots: [
+const answerTo = (prompt: string) =>
+  describe(parseData(prompt.split("\n\nData:\n")[1]?.split("\n")[0] ?? "{}").items ?? []);
+
+interface Hit {
+  item: string;
+  mediaKind: string;
+}
+const parseConfig: (text: string) => { mcpServers: { magpiecut: { args: Array<string> } } } =
+  JSON.parse;
+const parseArgs: (text: string) => Array<string> = JSON.parse;
+const parseReply: (text: string) => {
+  result: { isError: boolean; content: Array<{ text: string }> };
+} = JSON.parse;
+const parseHits: (text: string) => { untrustedData: { hits: Array<Hit> } } = JSON.parse;
+const parseMessage: (text: string) => { currentVersion: number | null; request: string } =
+  JSON.parse;
+
+// The same private tool channel as the two real editors. Only fixture footage is visible.
+async function edit(input: string) {
+  const claude = args.indexOf("--mcp-config");
+  const path =
+    claude >= 0
+      ? parseConfig(args[claude + 1] ?? "").mcpServers.magpiecut.args[1]
+      : parseArgs(
+          args.find((arg) => arg.startsWith("mcp_servers.magpiecut.args="))?.split("=")[1] ?? "[]",
+        )[1];
+  if (!path) {
+    throw new Error("Missing editor channel");
+  }
+  const socket = createConnection(path);
+  const lines = createInterface({ input: socket })[Symbol.asyncIterator]();
+  let id = 0;
+  const call = async (name: string, params: object) => {
+    socket.write(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: ++id,
+        method: "tools/call",
+        params: { name, arguments: params },
+      }) + "\n",
+    );
+    const line = await lines.next();
+    if (line.done) {
+      throw new Error("Editor closed");
+    }
+    const { result } = parseReply(line.value);
+    const answer = result.content[0]?.text ?? "";
+    if (result.isError) {
+      throw new Error(answer);
+    }
+    return answer;
+  };
+  try {
+    const { currentVersion, request } = parseMessage(input);
+    if (request === "Wait for me") {
+      write({
+        type: "stream_event",
+        event: { delta: { type: "text_delta", text: "Waiting for a change." } },
+      });
+      await wait(30_000);
+    }
+    if (currentVersion) {
+      await call("read_film", {});
+      await call("edit_film", {
+        changes: [0, 1, 2].map((index) => ({ _tag: "trim", index, startMs: 0, durationMs: 1000 })),
+      });
+      return "Each shot now lasts one second.";
+    }
+    const { hits } = parseHits(await call("search_library", { query: "" })).untrustedData;
+    const items = [...new Map(hits.map((hit) => [hit.item, hit])).values()];
+    await call("read_footage", { ids: items.map((hit) => hit.item) });
+    const shots = items.map(({ item, mediaKind }, index) => ({
+      item,
+      label: "Shot " + (index + 1),
+      startMs: 0,
+      endMs: mediaKind === "video" ? 3000 : 0,
+    }));
+    await call("show_moments", { shots });
+    if (request === "Help me choose") {
+      await call("ask_user", {
+        question: "Which color first?",
+        answers: shots.slice(0, 2).map(({ label, ...moment }) => ({ label, moment })),
+      });
+      return "";
+    }
+    await call("edit_film", {
+      changes: [
         {
-          durationMs: lengthMs === undefined ? photoMs : videoMs,
-          framing: null,
-          transitionIn: null,
-          speedPercent: null,
-          movement: null,
-          colour: null,
-          sound: null,
+          _tag: "film",
+          title: "Colours",
+          aspectRatio: request === "Square" ? "1:1" : request === "Vertical" ? "9:16" : "16:9",
+          voiceLanguage: "en",
+        },
+        ...shots.map(({ item, label }) => ({
+          _tag: "add",
           item,
-          label: `Shot ${index + 1}`,
+          label,
           startMs: 0,
+          durationMs: 3000,
+        })),
+        ...(request === "You decide"
+          ? [{ _tag: "voice", lines: [{ text: "Orange, green and blue.", startMs: 0 }] }]
+          : []),
+        { _tag: "colour", index: 0, colour: "sunset" },
+        {
+          _tag: "titles",
+          titles: [{ text: "A made-up film", startMs: 0, durationMs: 1000, style: "opening" }],
         },
       ],
-      titles:
-        index === 0
-          ? [{ durationMs: 1000, startMs: 0, style: "opening", text: "A made-up film" }]
-          : [],
-      voice: [],
-    })),
-  };
-};
-
-const answerTo = (prompt: string) => {
-  const data = parseData(prompt.split("\n\nData:\n")[1]?.split("\n")[0] ?? "{}");
-  if (data.items) {
-    return describe(data.items);
+    });
+    return "I used all three colors and warmed up the opening.";
+  } finally {
+    socket.end();
   }
-  return data.instruction === undefined
-    ? plan(data.footage ?? [], 30)
-    : { ...plan(data.footage ?? [], 3), changes: ["The film is shorter."] };
-};
+}
 
 if (args[0] === "auth") {
   write({ apiProvider: "firstParty", authMethod: "claude.ai", loggedIn: true });
@@ -102,17 +172,30 @@ if (args[0] === "auth") {
   const input = await text(process.stdin);
   const broken = existsSync(brokenFile);
   const reason = "You have reached your limit.";
-  if (tool === "claude") {
+  if (!broken && (args.includes("--mcp-config") || args.includes("--ephemeral"))) {
+    const reply = await edit(input);
+    if (tool === "claude") {
+      for (const word of reply.match(/\S+\s*/gu) ?? []) {
+        write({ type: "stream_event", event: { delta: { type: "text_delta", text: word } } });
+      }
+      write({ type: "result", is_error: false, result: reply });
+    } else {
+      write(
+        { item: { type: "agent_message", text: reply }, type: "item.completed" },
+        { type: "turn.completed" },
+      );
+    }
+  } else if (tool === "claude" && broken) {
+    write({ is_error: true, result: reason, type: "result" });
+  } else if (tool === "claude") {
     const { message } = parseRequest(input);
     write(
       { model: "made-up", subtype: "init", type: "system" },
-      broken
-        ? { is_error: true, result: reason, type: "result" }
-        : {
-            is_error: false,
-            structured_output: answerTo(message.content.at(-1)?.text ?? ""),
-            type: "result",
-          },
+      {
+        is_error: false,
+        structured_output: answerTo(message.content.at(-1)?.text ?? ""),
+        type: "result",
+      },
     );
   } else if (broken) {
     write({ error: { message: reason }, type: "turn.failed" });

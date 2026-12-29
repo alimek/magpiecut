@@ -12,7 +12,7 @@ import type {
 } from "@magpiecut/core";
 import type { TimelineProps } from "@magpiecut/ui";
 import type { VoiceRejection } from "../hooks/use-own-voice.ts";
-import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
+import type { CutContents, FilmLimit } from "../rules/edit-rules.ts";
 import type { JobBlockReasonKind, SettingsJobRole, ToolLineCost } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
@@ -24,7 +24,9 @@ interface ExportQuality {
   readonly likeFootage: boolean;
 }
 
+import type { enFilm } from "./film.ts";
 export interface Messages {
+  readonly film: typeof enFilm;
   readonly app: {
     readonly name: string;
     readonly savedLocally: string;
@@ -34,8 +36,6 @@ export interface Messages {
     readonly nav: {
       readonly library: string;
       readonly film: string;
-      readonly footage: string;
-      readonly edit: string;
       readonly export: string;
     };
     readonly bridgeUnavailableTitle: string;
@@ -123,8 +123,6 @@ export interface Messages {
         quality: DescriptionQuality,
         toolName: string,
       ) => string;
-      readonly plan: (describedCount: number, toolName: string) => string;
-      readonly revise: (toolName: string) => string;
       readonly cost: Record<Exclude<ToolLineCost, "unknown">, string>;
     };
   };
@@ -215,110 +213,33 @@ export interface Messages {
     readonly cancelLabel: string;
   };
   readonly newFilm: {
-    readonly shapeLocked: string;
     readonly sidebarHeading: string;
     readonly newFilmButton: string;
     readonly noCutYet: string;
     readonly emptyLibraryTitle: string;
-    readonly emptyLibraryDescription: string;
     readonly damagedProjectsTitle: (count: number) => string;
     readonly damagedProjectsDescription: string;
-    readonly saveFailedTitle: string;
-    readonly saveFailedDescription: string;
-    readonly heading: string;
-    readonly titlePlaceholder: string;
-    readonly titleLabel: string;
-    readonly promptPlaceholder: string;
-    readonly promptHint: string;
-    readonly promptAriaLabel: string;
-    readonly photosRowTitle: (count: number) => string;
-    readonly photosRowNone: string;
-    readonly photosRowSubtitle: string;
-    readonly changeSelection: string;
-    readonly chooseFromPhotos: string;
-    readonly diskRowTitle: (count: number) => string;
-    readonly diskRowNone: string;
-    readonly diskRowSubtitle: string;
-    readonly addFromDisk: string;
-    readonly chosenFilesHeading: (count: number) => string;
-    readonly chosenFilesListLabel: string;
-    readonly removeAll: string;
-    readonly removeFileAriaLabel: (filename: string) => string;
-    readonly removedFileStatus: (filename: string) => string;
-    readonly removedAllStatus: (count: number) => string;
-    readonly undo: string;
-    readonly originalsStay: string;
-    readonly lengthLabel: string;
-    readonly lengthOptions: {
-      readonly auto: string;
-      readonly s30: string;
-      readonly s60: string;
-      readonly s90: string;
-      readonly m3: string;
-    };
-    readonly aspectLabel: string;
-    readonly paceLabel: string;
-    readonly paceOptions: {
-      readonly calm: string;
-      readonly dynamic: string;
-      readonly onBeat: string;
-    };
-    readonly voiceLabel: string;
-    readonly voiceOptions: {
-      readonly en: string;
-      readonly pl: string;
-      readonly none: string;
-    };
-    readonly allDescribedSummary: (count: number) => string;
-    readonly noFootageSummary: string;
     readonly describeCta: (count: number) => string;
-    readonly openFootageCta: string;
-    readonly buildFilmCta: string;
-    readonly chooseFootageAction: string;
-    readonly photosDeniedTitle: string;
-    readonly photosDeniedDescription: string;
-    readonly photosLimitedTitle: string;
-    readonly photosLimitedDescription: string;
-    readonly openSystemSettings: string;
-    readonly unusableFilesToast: (count: number) => string;
   };
   readonly library: typeof libraryEn;
   readonly pickPhotos: {
-    readonly title: string;
     readonly searchPlaceholder: string;
     readonly searchAriaLabel: string;
-    readonly inThisFilm: string;
     readonly otherAlbums: string;
-    readonly albumCount: (selected: number, total: number) => string;
     readonly albumSelectedSummary: (selected: number, total: number) => string;
     readonly loadingAlbum: string;
     readonly openAlbumHint: string;
     readonly deselectAlbum: string;
     readonly selectAlbum: string;
-    readonly describedBadge: string;
     readonly filters: {
       readonly all: string;
       readonly videos: string;
       readonly livePhotos: string;
       readonly photos: string;
-      readonly undescribed: string;
     };
-    readonly nothingSelected: string;
-    readonly filesLeaveFilm: (count: number) => string;
-    readonly footerSelected: (selected: number, toDescribe: number, renew: number) => string;
-    readonly footerDetails: (alreadyDescribed: number, cloudOnly: number) => string;
-    readonly qualityLabel: string;
     readonly qualityQuick: string;
-    readonly qualityAuto: string;
-    readonly qualityHigh: string;
-    readonly qualityHint: string;
-    readonly useSelected: (count: number) => string;
-    readonly removeFromFilm: string;
-    readonly clearSelection: string;
     readonly emptyTitle: string;
-    readonly emptyDescription: string;
     readonly accessNeededTitle: string;
-    readonly accessNeededDescription: string;
     readonly allowPhotos: string;
     readonly accessDeniedTitle: string;
     readonly accessDeniedDescription: string;
@@ -328,7 +249,6 @@ export interface Messages {
     readonly limitedNoticeDescription: string;
   };
   readonly footage: {
-    readonly searchPlaceholder: string;
     readonly searchAriaLabel: string;
     readonly filters: {
       readonly all: string;
@@ -337,58 +257,14 @@ export interface Messages {
       readonly skipped: string;
     };
     readonly describedProgress: (done: number, total: number) => string;
-    readonly describingProgress: (done: number, total: number) => string;
-    readonly addFootage: string;
-    readonly describeRemaining: (count: number, renew: number) => string;
-    readonly nothingDescribedTitle: string;
-    readonly nothingDescribedDescription: string;
-    readonly remainingBannerTitle: (count: number) => string;
-    readonly remainingBannerDescription: string;
-    readonly emptyTitle: string;
-    readonly emptyDescription: string;
     readonly inspectorAriaLabel: string;
-    readonly inspectorEmpty: string;
-    readonly notDescribedYet: string;
-    readonly removeFromFilm: string;
-    readonly removeOriginalsNote: string;
-    readonly removeUsedInVersionsNote: (versions: ReadonlyArray<number>) => string;
-    readonly removedToast: string;
-    readonly momentsHeading: string;
     readonly momentKind: Readonly<Record<"scene" | "event" | "speech" | "sound", string>>;
     readonly momentQuality: {
       readonly strong: string;
       readonly good: string;
       readonly skip: string;
     };
-    readonly meta: {
-      readonly recorded: string;
-      readonly fileId: string;
-      readonly source: string;
-      readonly original: string;
-      readonly inCloud: string;
-      readonly onThisMac: string;
-    };
-    readonly buildFilm: string;
-    readonly buildingFilm: string;
-    readonly buildNeedsFootage: string;
-    readonly buildNeedsDescriptions: string;
     readonly paused: {
-      readonly bannerTitle: string;
-      readonly bannerDescription: (
-        toolName: string,
-        reason: string,
-        done: number,
-        total: number,
-      ) => string;
-      readonly chooseWhatsNext: string;
-      readonly dialogTitle: string;
-      readonly dialogDescription: (
-        toolName: string,
-        reason: string,
-        done: number,
-        remaining: number,
-      ) => string;
-      readonly toolsGroupLabel: string;
       readonly stoppedHereBadge: string;
       readonly costSubscription: string;
       readonly costSubscriptionQuota: string;
@@ -404,31 +280,18 @@ export interface Messages {
       readonly reasons: Record<ToolBlock | "perUse", string>;
       readonly continueWith: (toolName: string) => string;
       readonly tryAgainWith: (toolName: string) => string;
-      readonly keepWhatsDone: string;
       readonly noReadyToolsNote: string;
     };
   };
   readonly history: {
     readonly from: (n: number) => string;
-    readonly count: (done: number, total: number) => string;
-    readonly failureTitle: string;
-    readonly unchangedFilm: string;
-    readonly stopped: (name: string) => string;
     readonly changed: (iso: string) => string;
     readonly title: string;
     readonly search: string;
     readonly empty: string;
-    readonly edit: string;
-    readonly revising: string;
     readonly pictures: string;
-    readonly failed: string;
-    readonly invalidCut: string;
-    readonly paused: string;
     readonly skipped: string;
-    readonly unchanged: (version: number) => string;
-    readonly choose: string;
     readonly another: string;
-    readonly planTitle: string;
     readonly pictureTitle: string;
     readonly safe: string;
     readonly later: string;
@@ -440,8 +303,6 @@ export interface Messages {
       readonly footage: string;
       readonly audio: string;
     };
-    readonly noCutTitle: string;
-    readonly noCutDescription: string;
     readonly previewMeta: (height: number, fps: number) => string;
     readonly prevScene: string;
     readonly nextScene: string;
@@ -459,18 +320,12 @@ export interface Messages {
     readonly voiceWarningDescription: (seconds: string) => string;
     readonly shortenLine: string;
     readonly extendLastShot: string;
-    readonly conversationTitle: string;
     readonly versionLabel: (version: number) => string;
-    readonly versionReady: (version: number, duration: string, detail: string) => string;
-    readonly versionShorter: (seconds: number) => string;
-    readonly versionLonger: (seconds: number) => string;
     readonly versionScenesAndShots: (scenes: number, shots: number) => string;
     readonly revertToVersion: (version: number) => string;
-    readonly promptPlaceholder: string;
     readonly promptAriaLabel: string;
     readonly sendLabel: string;
     readonly thinkingLabel: string;
-    readonly suggestions: RevisionSuggestionTemplates;
     readonly recordScriptLaneInvite: string;
     readonly tracks: {
       readonly captions: string;
@@ -484,6 +339,13 @@ export interface Messages {
       Record<
         | "Insert"
         | "ResizeScene"
+        | "SetSpeed"
+        | "SetSound"
+        | "SetColour"
+        | "SetMovement"
+        | "SetTransition"
+        | "SetFilmFades"
+        | "SetMusicLevel"
         | "pictures"
         | "Move"
         | "Trim"

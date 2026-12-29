@@ -12,22 +12,6 @@ export const isEditingTool = (option: ToolOption): option is ToolOption & { id: 
     option.id === "codex" ||
     option.id === "antigravity");
 
-/** A tool can sign out between showing the editor and asking for consent. */
-export function blockedCorrection(job: ToolJob | undefined, requested: Tool | null) {
-  if (!job || job.preference === null) {
-    return undefined;
-  }
-  const wanted = requested ?? job.lastFailure?.tool ?? job.preference;
-  const blocked = job.options
-    .filter(isEditingTool)
-    .find(
-      (item) =>
-        (wanted === "automatic" || item.id === wanted) &&
-        (item.blocked === "signedOut" || item.blocked === "limitReached"),
-    );
-  return blocked?.blocked ? { tool: blocked.id, reason: blocked.blocked } : undefined;
-}
-
 type ToolProblemKind =
   | "missingAll"
   | "missingChoice"

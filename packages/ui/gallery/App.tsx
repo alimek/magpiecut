@@ -13,7 +13,6 @@ import {
   ChevronRightIcon,
   CloseIcon,
   CloudIcon,
-  Conversation,
   CopyIcon,
   Dialog,
   Disclosure,
@@ -38,7 +37,6 @@ import {
   PlayIcon,
   PlusIcon,
   Progress,
-  PromptField,
   ScissorsIcon,
   ScrollArea,
   SearchIcon,
@@ -61,7 +59,7 @@ import {
   computeCheckedState,
   createToastController,
 } from "../src/index.ts";
-import type { ConversationMessage, MenuEntry, TimelineClip, TimelineTrack } from "../src/index.ts";
+import type { MenuEntry, TimelineClip, TimelineTrack } from "../src/index.ts";
 import { SceneArt, generateWaveform } from "./artwork.tsx";
 import { ChatGallery } from "./chat.tsx";
 import { LibraryGallery } from "./library.tsx";
@@ -216,29 +214,6 @@ const INITIAL_CLIPS: Array<TimelineClip> = [
   },
 ];
 
-const INITIAL_CONVERSATION: Array<ConversationMessage> = [
-  {
-    id: "m1",
-    role: "user",
-    text: "Trim the opening and switch to calmer music.",
-  },
-  {
-    id: "m2",
-    role: "assistant",
-    heading: "Version 2 ready: 1:21, 9 s shorter",
-    changes: [
-      {
-        id: "c1",
-        text: 'Scene "Road" now runs 9 s instead of 18 s. Beach shot removed.',
-        changed: true,
-      },
-      { id: "c2", text: "New soundtrack: calm piano at 72 BPM.", changed: true },
-      { id: "c3", text: "Opening voiceover starts 2 s earlier.", changed: true },
-      { id: "c4", text: "Remaining scenes unchanged, shifted earlier.", changed: false },
-    ],
-  },
-];
-
 const MENU_ENTRIES: ReadonlyArray<MenuEntry> = [
   {
     kind: "group",
@@ -376,12 +351,6 @@ export function App() {
   const [exportFcp, setExportFcp] = useState(false);
   const [selectedSidebarRow, setSelectedSidebarRow] = useState("ridge");
 
-  // Conversation state
-  const [versionTab, setVersionTab] = useState("v2");
-  const [convMode, setConvMode] = useState<DemoViewMode>("ready");
-  const [messages, setMessages] = useState<Array<ConversationMessage>>(INITIAL_CONVERSATION);
-  const [convPrompt, setConvPrompt] = useState("");
-
   // Main 90s timeline state
   const [timelineMode, setTimelineMode] = useState<DemoViewMode>("ready");
   const marker = (label: string) => ({ label, onClick: () => notify(label) });
@@ -457,7 +426,6 @@ export function App() {
             ["#controls", "Controls"],
             ["#overlays", "Overlays"],
             ["#media", "Media thumbnails"],
-            ["#conversation", "Conversation"],
             ["#chat", "Chat"],
             ["#library", "Library"],
             ["#timeline", "Timeline"],
@@ -566,10 +534,10 @@ export function App() {
               </div>
             </div>
 
-            {/* TextField & PromptField */}
+            {/* TextField */}
             <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
               <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
-                Text Field & Prompt Field
+                Text Field
               </h3>
               <TextField
                 label="Search descriptions"
@@ -592,13 +560,6 @@ export function App() {
                 ariaLabel="Field with error"
                 defaultValue="/invalid/output"
                 error="Output folder is not writable."
-              />
-              <PromptField
-                label="Direction prompt (uncontrolled)"
-                placeholder="Describe what to change in the next cut…"
-                onSubmit={(text) => {
-                  toaster.show("Prompt submitted", { description: text, tone: "positive" });
-                }}
               />
             </div>
 
@@ -1007,90 +968,6 @@ export function App() {
           </div>
         </section>
 
-        {/* 5. Conversation */}
-        <section id="conversation" className="flex scroll-mt-16 flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
-            <h2 className="m-0 text-lg font-semibold">Conversation & Change List</h2>
-            <p className="m-0 text-sm text-secondary">
-              User prompts, assistant revision summaries, and orange-dotted change indicators.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <Conversation
-                title="Cut notes"
-                headerActions={
-                  <SegmentedControl
-                    ariaLabel="Cut version"
-                    value={versionTab}
-                    onValueChange={setVersionTab}
-                    options={[
-                      { value: "v1", label: "Version 1" },
-                      { value: "v2", label: "Version 2" },
-                    ]}
-                  />
-                }
-                messages={convMode === "empty" ? [] : messages}
-                loading={convMode === "loading"}
-                {...(convMode === "error"
-                  ? { error: "Revision request timed out. Try again." }
-                  : null)}
-                footer={
-                  <PromptField
-                    ariaLabel="Ask for a revision"
-                    placeholder="Write what to change…"
-                    value={convPrompt}
-                    onValueChange={setConvPrompt}
-                    onSubmit={(text) => {
-                      setMessages((prev) => [
-                        ...prev,
-                        { id: `u-${Date.now()}`, role: "user", text },
-                        {
-                          id: `a-${Date.now() + 1}`,
-                          role: "assistant",
-                          heading: "Draft revision applied",
-                          changes: [
-                            {
-                              id: `ch-${Date.now()}`,
-                              text: `Applied note: "${text}"`,
-                              changed: true,
-                            },
-                            {
-                              id: `ch-${Date.now() + 1}`,
-                              text: "Other tracks stayed aligned.",
-                              changed: false,
-                            },
-                          ],
-                        },
-                      ]);
-                      setConvPrompt("");
-                    }}
-                  />
-                }
-              />
-            </div>
-            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
-              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
-                Conversation States
-              </h3>
-              <p className="m-0 text-sm text-secondary">
-                Switch the panel on the left between populated, loading, empty, and error states.
-              </p>
-              <SegmentedControl
-                ariaLabel="Conversation state"
-                value={convMode}
-                onValueChange={(v) => setConvMode(toDemoViewMode(v))}
-                options={[
-                  { value: "ready", label: "Populated" },
-                  { value: "loading", label: "Loading" },
-                  { value: "empty", label: "Empty" },
-                  { value: "error", label: "Error" },
-                ]}
-              />
-            </div>
-          </div>
-        </section>
-
         <ChatGallery notify={notify} />
         <LibraryGallery notify={notify} />
         <SettingsGallery />
@@ -1135,7 +1012,11 @@ export function App() {
             </div>
           </div>
           <Timeline
-            tracks={timelineMode === "empty" ? [] : TRACKS}
+            tracks={
+              timelineMode === "empty"
+                ? []
+                : TRACKS.map((track) => ({ ...track, onActivate: () => notify(track.label) }))
+            }
             clips={clips}
             onClipsChange={setClips}
             totalFrames={2250}

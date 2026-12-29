@@ -30,13 +30,6 @@ export class FootageNotDescribed extends Schema.TaggedError<FootageNotDescribed>
   },
 ) {}
 
-/** The plan still had these problems after every correction. */
-export class CutNotPlanned extends Schema.TaggedError<CutNotPlanned>()("CutNotPlanned", {
-  message: Schema.String,
-  problems: Schema.Array(Schema.String),
-  missingHandle: Schema.optionalKey(Schema.Boolean),
-}) {}
-
 /** Capacity and an HTTP 429 on their own do not prove that the account is exhausted. */
 export function toolFailureReason(message: string) {
   if (

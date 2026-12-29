@@ -10,7 +10,7 @@ import type { Messages } from "../../i18n/index.ts";
 import { translateVideoEdit } from "../../rules/edit-rules.ts";
 import type { CutHighlightSet, VideoEdit } from "../../rules/edit-rules.ts";
 import { clipWaveform } from "../../rules/waveform.ts";
-import type { EditScreenProps } from "../edit-screen.tsx";
+import type { StageProps } from "./stage.tsx";
 
 function LiveTimeline({
   playhead,
@@ -34,9 +34,9 @@ export interface TimelinePanelProps {
   readonly inviteToRecord: boolean;
   readonly onSelectClip: (id: string | null) => void;
   readonly onSeek: (frame: number) => void;
-  readonly onManualEdit: EditScreenProps["onManualEdit"];
+  readonly onManualEdit: StageProps["onManualEdit"];
   readonly onClipContextMenu: (clip: VideoClip, fps: number, onJump: () => void) => void;
-  readonly onOpenAudio: () => void;
+  readonly onOpen: (panel: "audio" | "music" | "script" | "graphics" | "footage") => void;
   readonly t: Messages;
 }
 
@@ -56,18 +56,38 @@ export function TimelinePanel({
   onSeek,
   onManualEdit,
   onClipContextMenu,
-  onOpenAudio,
+  onOpen,
   t,
 }: TimelinePanelProps) {
   const tracks: ReadonlyArray<TimelineTrack> = useMemo(
     () => [
-      { id: "captions", label: t.edit.tracks.captions, kind: "captions" },
-      { id: "video", label: t.edit.tracks.video, kind: "video" },
-      { id: "graphics", label: t.edit.tracks.graphics, kind: "graphics" },
-      { id: "voiceover", label: t.edit.tracks.voiceover, kind: "voiceover" },
-      { id: "music", label: t.edit.tracks.music, kind: "music" },
+      {
+        id: "captions",
+        label: t.edit.tracks.captions,
+        kind: "captions",
+        onActivate: () => onOpen("script"),
+      },
+      {
+        id: "video",
+        label: t.edit.tracks.video,
+        kind: "video",
+        onActivate: () => onOpen("footage"),
+      },
+      {
+        id: "graphics",
+        label: t.edit.tracks.graphics,
+        kind: "graphics",
+        onActivate: () => onOpen("graphics"),
+      },
+      {
+        id: "voiceover",
+        label: t.edit.tracks.voiceover,
+        kind: "voiceover",
+        onActivate: () => onOpen("audio"),
+      },
+      { id: "music", label: t.edit.tracks.music, kind: "music", onActivate: () => onOpen("music") },
     ],
-    [t],
+    [t, onOpen],
   );
 
   const secondsPerFrame = project.frameRate.denominator / project.frameRate.numerator;
@@ -86,7 +106,23 @@ export function TimelinePanel({
       });
     }
 
-    for (const clip of cut.video) {
+    for (const [index, clip] of cut.video.entries()) {
+      const fx = t.film;
+      const effects = [
+        clip.speedPercent && clip.speedPercent + "% " + fx.speed.toLowerCase(),
+        clip.colour && (typeof clip.colour === "string" ? fx.looks[clip.colour] : fx.colour),
+        clip.movement && fx.moves[clip.movement],
+        clip.sound && (clip.sound.muted ? fx.mute : fx.sound),
+        cut.fadeInFrames && index === 0 && fx.fadeIn,
+        cut.fadeOutFrames && index === cut.video.length - 1 && fx.fadeOut,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const transition = cut.video[index + 1]?.transitionIn;
+      const onClick = () => {
+        onSelectClip(clip.id);
+        onSeek(clip.startFrame);
+      };
       const thumbUrl = thumbnailUrl(clip.assetId);
       const repeats = clip.durationFrames > 220 ? 3 : 2;
       list.push({
@@ -94,19 +130,18 @@ export function TimelinePanel({
         track: "video",
         start: clip.startFrame,
         end: clip.startFrame + clip.durationFrames,
-        label: [
-          clip.transitionIn && "⋈",
-          clip.speedPercent && clip.speedPercent + "%",
-          (clip.colour ||
-            clip.movement ||
-            clip.sound ||
-            (cut.fadeInFrames && clip.startFrame === 0) ||
-            (cut.fadeOutFrames && clip.startFrame + clip.durationFrames === totalFrames)) &&
-            "FX",
-          clip.label,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        label: clip.label,
+        ...(effects && { effect: { label: effects, onClick } }),
+        ...(transition && {
+          transition: {
+            label:
+              fx.transitions[transition.kind] +
+              " · " +
+              Number((transition.durationFrames / fps).toFixed(2)) +
+              " s",
+            onClick,
+          },
+        }),
         highlighted: changedIds.clipIds.has(clip.id),
         thumbnails: Array.from({ length: repeats }, (_, idx) => (
           <ThumbnailImage key={idx} src={thumbUrl} />
@@ -132,6 +167,20 @@ export function TimelinePanel({
         ? { waveform: clipWaveform(levels, clip.durationFrames * secondsPerFrame) }
         : null;
     };
+    const recorded = new Set(cut.voice.map((voice) => voice.id));
+    for (const line of cut.voiceScript ?? []) {
+      if (!recorded.has(line.id) && line.startFrame < totalFrames) {
+        list.push({
+          id: line.id,
+          track: "voiceover",
+          start: line.startFrame,
+          end: Math.min(totalFrames, line.startFrame + line.durationFrames),
+          label: line.text,
+          locked: true,
+          warning: voiceProblemIds.has(line.id),
+        });
+      }
+    }
     for (const voice of cut.voice) {
       list.push({
         id: voice.id,
@@ -169,6 +218,10 @@ export function TimelinePanel({
     soundLevels,
     totalFrames,
     voiceProblemIds,
+    onSeek,
+    onSelectClip,
+    t,
+    fps,
   ]);
 
   const handleVideoEdit = useCallback(
@@ -202,7 +255,7 @@ export function TimelinePanel({
       {inviteToRecord ? (
         <button
           type="button"
-          onClick={onOpenAudio}
+          onClick={() => onOpen("audio")}
           className="flex w-full cursor-pointer items-center justify-center gap-2 border-0 border-b border-border-subtle bg-panel px-4 py-1.5 text-xs font-medium text-ink transition-colors duration-100 hover:bg-control focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
         >
           <MicIcon size={13} className="text-change" />

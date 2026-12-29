@@ -33,7 +33,6 @@ import type {
   AssetId,
   ClipId,
   MenuAction,
-  Tool,
   DesktopApi,
   LostFootage,
   Project,
@@ -168,9 +167,6 @@ export async function desktop(
     const win = currentWindow();
     updateDockProgress(win, event);
     notifyBackgroundJobDone(win, event, menuLanguage);
-    if (event._tag === "Described") {
-      shared.notify();
-    }
     send("magpie:event", Schema.decodeUnknownSync(JobEvent)(event));
   }, updater);
   const lock = Semaphore.makeUnsafe(1);
@@ -225,18 +221,6 @@ export async function desktop(
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
     return publicCut(cut);
   });
-  const plan = (id: ProjectId, revision?: { version: number; instruction: string; tool: Tool }) =>
-    job.start(revision ? "revise" : "plan", (report, publish) =>
-      Effect.gen(function* () {
-        const project = yield* store.get(id);
-        const from = project.cuts.find((cut) => cut.version === revision?.version);
-        // A correction can replace the shots of a lost file. A new film needs what was picked.
-        const items = from
-          ? (yield* usable([...project.assetIds, ...usedIds(from)])).assets
-          : yield* assets(project.assetIds);
-        yield* ai.plan(project, items, report, publish, revision);
-      }).pipe(Semaphore.withPermit(lock)),
-    );
   const ownVoice = (
     id: ProjectId,
     version: number,
@@ -326,9 +310,6 @@ export async function desktop(
     pauseDescribing: () => shared.pause,
     resumeDescribing: (options) =>
       ai.refreshTools.pipe(Effect.andThen(shared.resume(options).pipe(Semaphore.withPermit(lock)))),
-    approveDownloads: shared.approve,
-    requestAiConsent: (role, tool) =>
-      ai.requestConsent(role, tool).pipe(Semaphore.withPermit(lock)),
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
     listVoices: (language) =>
       Effect.gen(function* () {
@@ -364,7 +345,19 @@ export async function desktop(
     editCut: (id, version, edit) =>
       Effect.gen(function* () {
         const { cut, project } = yield* versionOf(id, version);
-        const items = yield* source.get([...project.assetIds, ...usedIds(cut)]);
+        const ids = new Set(usedIds(cut));
+        if (edit._tag === "Insert" || edit._tag === "Replace") {
+          const assetId = edit._tag === "Insert" ? edit.clip.assetId : edit.source.assetId;
+          const scope = project.sourceId;
+          if (
+            !project.assetIds.includes(assetId) &&
+            (scope === undefined || !(yield* database(() => db.includes(assetId, scope))))
+          ) {
+            return yield* Effect.fail("InvalidEdit" as const);
+          }
+          ids.add(assetId);
+        }
+        const items = yield* source.get([...ids]);
         const next = newVersion(project, version, edit._tag);
         const result = yield* Effect.fromResult(
           editCut(cut, edit, { ...next, assets: new Map(items.map((item) => [item.id, item])) }),
@@ -373,7 +366,10 @@ export async function desktop(
         if (edited.voiceScript?.some((line) => line.recording)) {
           edited = placeVoice(edited, edited.voiceScript, next);
         }
-        return yield* saveCut(project, edited);
+        return yield* saveCut(
+          { ...project, assetIds: [...new Set([...project.assetIds, ...usedIds(edited)])] },
+          edited,
+        );
       }).pipe(Semaphore.withPermit(lock)),
     recordVoiceOver: (id, version, voiceId, corrections) =>
       job.start("voice", (report, publish) =>
@@ -483,19 +479,6 @@ export async function desktop(
       ),
     listAssets: (id) =>
       library.listAssets(id).pipe(Effect.map((items) => items.map(store.register).map(visible))),
-    pickFilesFromDisk: () =>
-      Effect.gen(function* () {
-        const picked = yield* io(() =>
-          dialog.showOpenDialog({ properties: ["openFile", "multiSelections"] }),
-        );
-        const files = yield* library.openFiles(picked.filePaths);
-        const { picked: items, replaced } = yield* store.registerFiles(files.assets);
-        return {
-          assets: items.map(visible),
-          replaced,
-          unusableCount: files.unusablePaths.length,
-        };
-      }),
     getAssets: (ids) => source.metadata(ids).pipe(Effect.map((items) => items.map(visible))),
     listProjects: () => store.listProjects,
     getProject: (id) => store.get(id).pipe(Effect.map(publicProject)),
@@ -531,43 +514,6 @@ export async function desktop(
         yield* store.get(id);
         yield* io(() => shell.trashItem(store.directory(id)));
       }).pipe(Semaphore.withPermit(lock)),
-    createProject: (name, brief, ids) => {
-      const project: Project = {
-        schemaVersion: 1,
-        id: ProjectId.make(randomUUID()),
-        name,
-        brief,
-        assetIds: [...new Set(ids)],
-        cuts: [],
-        // The first cut sets it from the footage.
-        frameRate: filmFrameRate([]),
-        ...dimensions(brief.aspectRatio),
-      };
-      return store.write(project);
-    },
-    updateProject: (id, update) =>
-      Effect.gen(function* () {
-        const project = yield* store.get(id);
-        if (project.cuts.length && project.brief.aspectRatio !== update.brief.aspectRatio) {
-          return yield* Effect.fail("ShapeLocked" as const);
-        }
-        const dims =
-          project.cuts.length === 0
-            ? dimensions(update.brief.aspectRatio)
-            : { width: project.width, height: project.height };
-        return yield* store.write({
-          ...project,
-          ...dims,
-          name: update.name,
-          ...(update.name !== project.name && { automaticName: false }),
-          brief: update.brief,
-        });
-      }).pipe(Semaphore.withPermit(lock)),
-    setFootage: (id, ids) =>
-      Effect.gen(function* () {
-        const project = yield* store.get(id);
-        return yield* store.write({ ...project, assetIds: [...new Set(ids)] });
-      }).pipe(Semaphore.withPermit(lock)),
     getUpdateState: () => Effect.sync(updater.state),
     checkForUpdates: () => Effect.sync(updater.check),
     installUpdate: () => updater.install,
@@ -583,19 +529,6 @@ export async function desktop(
     getTools: () => ai.getTools,
     getDescriptions: (ids) =>
       store.descriptions(ids).pipe(Effect.map((found) => [...found.values()])),
-    describe: (ids, quality, language, downloads) =>
-      job.start("describe", (report, publish) =>
-        Effect.gen(function* () {
-          yield* ai.describe(
-            yield* assets(ids),
-            quality,
-            language,
-            report,
-            publish,
-            new Set(downloads),
-          );
-        }),
-      ),
     chat: (id, version, request, tool) =>
       job.start("chat", (_, publish, beginCommit) =>
         Effect.gen(function* () {
@@ -619,14 +552,12 @@ export async function desktop(
           });
         }).pipe(Semaphore.withPermit(lock)),
       ),
-    planCut: (id) => plan(id),
-    reviseCut: (id, version, instruction, tool) => plan(id, { version, instruction, tool }),
-    retryPictures: (id, version, tool) =>
+    makePicture: (id, version, tool, picture) =>
       job.start("pictures", (report, publish) =>
         Effect.gen(function* () {
           const { project, cut } = yield* versionOf(id, version);
           const { frameRate: _, ...next } = newVersion(project, version, "pictures");
-          yield* ai.retryPictures(project, cut, { ...cut, ...next }, tool, report, publish);
+          yield* ai.makePicture(project, cut, { ...cut, ...next }, tool, picture, report, publish);
         }).pipe(Semaphore.withPermit(lock)),
       ),
     getPreview: (id, version) =>
