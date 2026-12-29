@@ -165,7 +165,10 @@ describe("revising a cut", () => {
         ...planned,
         graphics: [{ ...clip, label: "Map" }],
         music: [{ ...clip, durationFrames: 150, gainDb: 0, startFrame: 0, title: "Song" }],
-        voice: [{ ...clip, text: "We arrived." }],
+        voiceScript: (planned.voiceScript ?? []).map((spokenLine) => ({
+          ...spokenLine,
+          recording: { durationMs: 1000, path: "x", voiceId: "voice" },
+        })),
       };
       const { cut } = yield* revise(
         first,
@@ -176,6 +179,34 @@ describe("revising a cut", () => {
       expect(cut.graphics).toMatchObject([{ startFrame: 50 }]);
       expect(cut.voice).toMatchObject([{ durationFrames: 25, startFrame: 50 }]);
       expect(cut.music).toMatchObject([{ durationFrames: 100, startFrame: 0 }]);
+    }),
+  );
+
+  it.effect("keeps each recording with its own line when two lines say the same", () =>
+    Effect.gen(function* () {
+      const shots = [shot("a1", 0, 6000)];
+      const { cut: planned } = yield* plan(
+        film(scene("s1", shots, { voice: [line("Look!", 0), line("Look!", 3000)] })),
+      );
+      const first: Cut = {
+        ...planned,
+        voiceScript: (planned.voiceScript ?? []).map((spokenLine, index) => ({
+          ...spokenLine,
+          recording: { durationMs: 1000, path: `${index}.wav`, voiceId: "voice" },
+        })),
+      };
+      const { cut } = yield* revise(
+        first,
+        [first],
+        film(
+          scene("s1", shots, {
+            voice: [line("Look!", 0), line("Look!", 2000), line("Look!", 4000)],
+          }),
+        ),
+      );
+
+      expect(cut.voice.map(({ path }) => path)).toEqual(["0.wav", "1.wav"]);
+      expect(new Set(cut.voiceScript?.map(({ id }) => id)).size).toBe(3);
     }),
   );
 

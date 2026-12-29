@@ -1,4 +1,3 @@
-export type { AudioProvider, GeneratedAudio } from "./audio.ts";
 export { describeFootage, needsDescription } from "./describe.ts";
 export type { DescribeOptions, Frame } from "./describe.ts";
 export {
