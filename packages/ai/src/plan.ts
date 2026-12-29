@@ -54,6 +54,7 @@ const footageNotes = (footage: Footage, { descriptions }: PlanOptions) =>
     return {
       item,
       kind: asset.kind,
+      ...(asset.kind === "livePhoto" && { movingItem: item + "-video" }),
       ...(asset.durationMs !== undefined && { lengthMs: asset.durationMs }),
       ...(asset.capturedAt !== undefined && { capturedAt: asset.capturedAt }),
       favorite: asset.isFavorite,
@@ -101,7 +102,10 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
     const answer = yield* askTool(tool, request.answer, {
       model,
       pictures: [],
-      prompt: request.prompt + correction,
+      prompt:
+        request.prompt +
+        "\nFor a Live Photo use item for its still (startMs 0), or movingItem as shot.item for its video." +
+        correction,
       timeoutMs: TIMEOUT_MS,
     }).pipe(Effect.catchTag("InvalidAnswer", (error) => Effect.succeed(error)));
 

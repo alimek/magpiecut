@@ -253,9 +253,21 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@magpiecut/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@magpiecut/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@magpiecut/fcpxml':
+        specifier: workspace:*
+        version: link:../../packages/fcpxml
+      '@magpiecut/photos':
+        specifier: workspace:*
+        version: link:../../packages/photos
+      '@magpiecut/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@magpiecut/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -375,9 +387,6 @@ importers:
       '@magpiecut/core':
         specifier: workspace:*
         version: link:../core
-      '@remotion/bundler':
-        specifier: 'catalog:'
-        version: 4.0.552(lightningcss@1.33.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@remotion/player':
         specifier: 'catalog:'
         version: 4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -400,6 +409,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
+      '@remotion/bundler':
+        specifier: 'catalog:'
+        version: 4.0.552(lightningcss@1.33.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5

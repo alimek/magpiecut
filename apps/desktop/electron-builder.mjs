@@ -10,9 +10,12 @@ export default {
   // Builder checks semver before pnpm resolves the catalog reference.
   extraMetadata: { dependencies: { "electron-updater": updater.version } },
   extraResources: [
+    { from: "composition", to: "composition" },
+
     { from: "../../native/photos-helper/.build/release/magpie-photos", to: "magpie-photos" },
   ],
   asar: true,
+  asarUnpack: ["node_modules/@remotion/compositor-darwin-arm64/**"],
   electronFuses: {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,
@@ -40,7 +43,14 @@ export default {
     ...(distribution
       ? {
           type: "distribution",
-          binaries: ["Contents/Resources/magpie-photos"],
+          binaries: [
+            "Contents/Resources/magpie-photos",
+            ...["ffmpeg", "ffprobe", "remotion"].map(
+              (file) =>
+                "Contents/Resources/app.asar.unpacked/node_modules/@remotion/compositor-darwin-arm64/" +
+                file,
+            ),
+          ],
           sign: (options) =>
             signAsync({
               ...options,

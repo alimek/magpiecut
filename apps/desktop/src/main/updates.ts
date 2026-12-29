@@ -8,7 +8,7 @@ interface Updates {
   subscribe: (listener: (state: UpdateState) => void) => () => void;
 }
 
-export function startUpdates(): Updates {
+export function startUpdates(busy: () => boolean): Updates {
   let state: UpdateState = "idle";
   const listeners = new Set<(value: UpdateState) => void>();
   const setState = (next: UpdateState) => {
@@ -36,6 +36,9 @@ export function startUpdates(): Updates {
       setState("downloading");
       yield* Effect.tryPromise(() => download);
       setState("ready");
+      while (busy()) {
+        yield* Effect.sleep("1 second");
+      }
       const { response } = yield* Effect.tryPromise(() =>
         dialog.showMessageBox({
           buttons: ["Restart and Install", "Later"],
@@ -45,7 +48,7 @@ export function startUpdates(): Updates {
           type: "info",
         }),
       );
-      if (response === 0) {
+      if (response === 0 && !busy()) {
         setState("installing");
         autoUpdater.quitAndInstall();
       }

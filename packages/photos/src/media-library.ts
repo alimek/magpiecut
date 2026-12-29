@@ -46,7 +46,7 @@ export type CopyEvent =
   | { readonly _tag: "Progress"; readonly fraction: number }
   | {
       readonly _tag: "Copied";
-      /** The video for a video, and the picture for a photo or a Live Photo. */
+      /** The requested part, or the picture when copying both parts of a Live Photo. */
       readonly media: ResolvedMedia;
       /** The moving part of a Live Photo. */
       readonly pairedVideo?: ResolvedMedia;
@@ -122,6 +122,7 @@ export class MediaLibrary extends Context.Service<
     readonly copyOriginal: (
       asset: MediaAsset,
       folder: string,
+      livePart?: "photo" | "video",
     ) => Stream.Stream<CopyEvent, MediaLibraryError>;
   }
 >()("@magpiecut/photos/MediaLibrary") {
@@ -326,6 +327,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     asset: MediaAsset,
     temporary: string,
     folder: string,
+    livePart?: "photo" | "video",
   ) {
     const [item]: ReadonlyArray<PhotosItem> = yield* ask("asset", [
       "assets",
@@ -335,7 +337,12 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
       return yield* new MediaGone({ message: `${asset.filename} is no longer in Photos` });
     }
     const { picture, video } = partsOf(item);
-    const parts = [picture, video].filter((part) => part !== undefined);
+    const selected =
+      livePart === "photo" ? [picture] : livePart === "video" ? [video] : [picture, video];
+    const parts = selected.filter((part) => part !== undefined);
+    if (!parts.length) {
+      return yield* new MediaGone({ message: "The requested part is missing" });
+    }
     const files = parts.map((part) => join(temporary, copyName(asset, part.filename)));
 
     const progress = runHelper([
@@ -406,6 +413,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
   const copyOriginal = (
     asset: MediaAsset,
     folder: string,
+    livePart?: "photo" | "video",
   ): Stream.Stream<CopyEvent, MediaLibraryError> =>
     Stream.unwrap(
       Effect.gen(function* () {
@@ -417,7 +425,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
           .pipe(Effect.mapError(writeFailed));
         return asset.source._tag === "Disk"
           ? yield* copyFromDisk(asset, asset.source.path, temporary, target)
-          : yield* copyFromPhotos(asset, temporary, target);
+          : yield* copyFromPhotos(asset, temporary, target, livePart);
       }),
     );
 

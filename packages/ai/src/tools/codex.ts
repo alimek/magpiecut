@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer, ToolFailed } from "../errors.ts";
 import { runProcess } from "../process.ts";
@@ -114,8 +114,8 @@ export const askCodex = (command: string): AiTool["ask"] =>
         "--disable",
         PICTURES,
         "--output-schema",
-        schemaPath,
-        ...copies.flatMap(({ path }) => ["--image", path]),
+        basename(schemaPath),
+        ...copies.flatMap(({ path }) => ["--image", basename(path)]),
         ...(model === undefined ? [] : ["--model", model]),
       ],
       command,

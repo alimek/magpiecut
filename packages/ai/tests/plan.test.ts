@@ -58,6 +58,41 @@ const revise = (from: Cut, cuts: ReadonlyArray<Cut>, draft: Draft) => {
 };
 
 describe("planning a cut", () => {
+  it.effect("chooses each Live Photo part independently", () =>
+    Effect.gen(function* () {
+      const draft = film(
+        scene("s1", [shot("a1", 100, 3000), shot("a2", 0, 2000), shot("a1-video", 250, 1000)]),
+      );
+      const { tool } = scriptedTool([draft]);
+      const cut = yield* planCut(tool, {
+        ...options,
+        assets: [{ ...asset("road", 1500), kind: "livePhoto" }, asset("cabin")],
+      });
+      expect(cut.video[0]).toMatchObject({ livePart: "photo", sourceInMs: 0 });
+      expect(cut.video[2]).toMatchObject({ livePart: "video", sourceInMs: 250 });
+    }),
+  );
+
+  it.effect("matches repeated lines to separate recordings in order", () =>
+    Effect.gen(function* () {
+      const draft = film(
+        scene("s1", [shot("a1", 0, 6000)], { voice: [line("Go", 0), line("Go", 3000)] }),
+      );
+      const { cut } = yield* plan(draft);
+      const voice = [0, 1].map((i) => ({
+        id: ClipId.make("voice" + i),
+        text: "Go",
+        path: "audio" + i,
+        durationFrames: 10 + i,
+        startFrame: i * 75,
+      }));
+      const from = { ...cut, voice };
+      const next = yield* revise(from, [from], draft);
+      expect(next.cut.voice).toEqual(voice);
+      expect(next.cut.voiceScript?.map((item) => item.durationFrames)).toEqual([10, 11]);
+    }),
+  );
+
   it.effect("places shots one after another on whole frames", () =>
     Effect.gen(function* () {
       const { cut } = yield* plan(good);

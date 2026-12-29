@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Effect, Schema } from "effect";
 import { InvalidAnswer, ToolFailed } from "../errors.ts";
 import { runProcess } from "../process.ts";
@@ -121,7 +121,7 @@ export const askAntigravity = (command: string): AiTool["ask"] =>
     const folder = yield* temporaryFolder(tool);
     const copies = yield* copyPictures(tool, pictures, folder);
     // It takes no attached pictures, so it opens them itself.
-    const list = copies.map(({ path }, index) => `${index + 1}. ${path}`).join("\n");
+    const list = copies.map(({ path }, index) => `${index + 1}. ${basename(path)}`).join("\n");
     const answer = yield* run({
       args: [
         "--json-schema",

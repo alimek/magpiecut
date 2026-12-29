@@ -115,15 +115,21 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   for (const scene of draft.scenes) {
     const startFrame = position;
     for (const shot of scene.shots) {
-      const asset = footage.get(shot.item);
+      const moving = shot.item.endsWith("-video");
+      const candidate = footage.get(moving ? shot.item.slice(0, -6) : shot.item);
+      const asset = moving && candidate?.kind !== "livePhoto" ? undefined : candidate;
+      const live = asset?.kind === "livePhoto";
       const durationFrames = Math.max(1, frames(shot.durationMs));
       shots.push({
         // An invented reference stays as it is, for `findCutProblems` to report.
+        ...(live ? { livePart: moving ? ("video" as const) : ("photo" as const) } : null),
         assetId: asset?.id ?? AssetId.make(shot.item),
         durationFrames,
         label: shot.label,
         sourceInMs:
-          asset && asset.durationMs === undefined ? 0 : Math.max(0, Math.round(shot.startMs)),
+          asset && (live ? !moving : asset.durationMs === undefined)
+            ? 0
+            : Math.max(0, Math.round(shot.startMs)),
         startFrame: position,
       });
       position += durationFrames;
@@ -173,7 +179,8 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     (index) => clipId("title", index),
   );
 
-  const recorded = new Map(previous?.voice.map((clip) => [clip.text, clip]));
+  const recorded = [...(previous?.voice ?? [])];
+  const recordingsByLine = new Map<number, (typeof recorded)[number]>();
   const lines = draft.scenes.flatMap((scene, index) =>
     scene.voice.map(({ startMs, text }) => ({
       startFrame: (starts[index] ?? 0) + frames(startMs),
@@ -185,12 +192,19 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   const voiceScript: ReadonlyArray<VoiceLine> = keepIds(
     spokenLines
       .toSorted((a, b) => a.startFrame - b.startFrame)
-      .map((line) => ({
-        ...line,
-        durationFrames:
-          recorded.get(line.text)?.durationFrames ??
-          Math.max(1, frames((line.text.length / SPOKEN_CHARACTERS_PER_SECOND) * 1000)),
-      })),
+      .map((line, index) => {
+        const match = recorded.findIndex((clip) => clip.text === line.text);
+        const clip = match < 0 ? undefined : recorded.splice(match, 1)[0];
+        if (clip) {
+          recordingsByLine.set(index, clip);
+        }
+        return {
+          ...line,
+          durationFrames:
+            clip?.durationFrames ??
+            Math.max(1, frames((line.text.length / SPOKEN_CHARACTERS_PER_SECOND) * 1000)),
+        };
+      }),
     previous?.voiceScript ?? previous?.voice ?? [],
     [(line, old) => line.text === old.text],
     (index) => clipId("line", index),
@@ -241,8 +255,8 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     titles,
     version,
     video,
-    voice: voiceScript.flatMap(({ startFrame, text }) => {
-      const clip = recorded.get(text);
+    voice: voiceScript.flatMap(({ startFrame }, index) => {
+      const clip = recordingsByLine.get(index);
       return clip ? [{ ...clip, startFrame }] : [];
     }),
     voiceScript,
@@ -279,7 +293,7 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
       note,
       shots: inScene(cut.video, index).map((clip) => ({
         durationMs: ms(clip.durationFrames),
-        item: refs.get(clip.assetId) ?? clip.assetId,
+        item: (refs.get(clip.assetId) ?? "missing") + (clip.livePart === "video" ? "-video" : ""),
         label: clip.label,
         startMs: clip.sourceInMs,
       })),

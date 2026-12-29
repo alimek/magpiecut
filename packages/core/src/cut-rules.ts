@@ -42,7 +42,10 @@ export const findCutProblems = (
     const asset = assets.get(clip.assetId);
     if (!asset) {
       problems.push({ _tag: "UnknownAsset", assetId: clip.assetId });
-    } else if (asset.durationMs !== undefined) {
+    } else if (
+      asset.durationMs !== undefined &&
+      !(asset.kind === "livePhoto" && clip.livePart === "photo")
+    ) {
       const overrunMs =
         clip.sourceInMs + framesToMs(clip.durationFrames, frameRate) - asset.durationMs;
       // Rounding to whole frames may overshoot by less than one frame. That is not an error.

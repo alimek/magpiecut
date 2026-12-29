@@ -1,0 +1,116 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { describeFootage, findTools, needsDescription, planCut, reviseCut } from "@magpiecut/ai";
+import type { AiTool, ToolInfo } from "@magpiecut/ai";
+import type { DescriptionQuality, MediaAsset, Project, Tools } from "@magpiecut/core";
+import type { MediaLibrary } from "@magpiecut/photos";
+import { Effect, Stream } from "effect";
+import type { Publish, Report } from "./jobs";
+import { publicCut } from "./storage";
+import type { Store } from "./storage";
+
+const models = {
+  claude: { describe: "haiku", plan: "sonnet" },
+  codex: { describe: "gpt-5.4-mini", plan: "gpt-5.4" },
+  antigravity: { describe: "gemini-3-flash", plan: "gemini-3.1-pro" },
+};
+
+export function assignments(installed: ReadonlyArray<ToolInfo>): Tools {
+  const choose = (role: "describe" | "plan") => {
+    const match = installed.find(
+      (info) => info.canAnswerAsJson && (role === "plan" || info.canLookAtPictures),
+    );
+    return match ? { tool: match.id, model: models[match.id][role] } : null;
+  };
+  return {
+    installed,
+    describe: choose("describe"),
+    plan: choose("plan"),
+    pictures: installed.find((info) => info.canMakePictures)?.id ?? null,
+  };
+}
+export function editing(store: Store, library: MediaLibrary["Service"], scratch: string) {
+  let tools: ReadonlyArray<AiTool> | undefined;
+  const getTools = Effect.gen(function* () {
+    tools = yield* findTools;
+    return assignments(tools.map((tool) => tool.info));
+  });
+  const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
+    const choices = tools ? assignments(tools.map((tool) => tool.info)) : yield* getTools;
+    const assignment = choices[role];
+    const tool = tools?.find((item) => item.info.id === assignment?.tool);
+    if (!assignment || !tool) {
+      return yield* Effect.fail("ToolMissing" as const);
+    }
+    return { tool, model: assignment.model };
+  });
+  const loadFrames = (asset: MediaAsset, quality: "preview" | "high") => {
+    const folder = join(scratch, randomUUID());
+    const options = {
+      maxPixels: quality === "high" ? 1600 : 640,
+      allowDownload: quality === "high",
+    };
+    const duration = asset.durationMs;
+    if (asset.kind !== "video" || !duration) {
+      return library
+        .writePreview(asset, join(folder, "image.jpg"), options)
+        .pipe(Effect.map((frame) => [frame]));
+    }
+    const count = Math.min(quality === "high" ? 12 : 6, Math.ceil(duration / 500));
+    const times = Array.from({ length: count }, (_, i) =>
+      Math.floor((duration * (i + 0.5)) / count),
+    );
+    return library.writeFrames(asset, times, folder, options);
+  };
+  const describe = Effect.fnUntraced(function* (
+    assets: ReadonlyArray<MediaAsset>,
+    quality: DescriptionQuality,
+    language: "en" | "pl",
+    report: Report,
+    publish: Publish,
+  ) {
+    const existing = yield* store.descriptions(assets.map((asset) => asset.id));
+    const total = assets.filter((asset) =>
+      needsDescription(existing.get(asset.id), quality),
+    ).length;
+    let done = 0;
+    report("describing", done, total);
+    if (!total) {
+      return;
+    }
+    const { tool, model } = yield* select("describe");
+    yield* describeFootage(tool, { assets, existing, loadFrames, model, quality, language }).pipe(
+      Stream.runForEach((description) =>
+        Effect.gen(function* () {
+          yield* store.saveDescription(description);
+          publish({ _tag: "Described", description });
+          report("describing", ++done, total);
+        }),
+      ),
+    );
+  });
+  const plan = Effect.fnUntraced(function* (
+    project: Project,
+    assets: ReadonlyArray<MediaAsset>,
+    report: Report,
+    publish: Publish,
+    revision?: { version: number; instruction: string },
+  ) {
+    report("planning", 0, 1);
+    const { tool, model } = yield* select("plan");
+    const descriptions = yield* store.descriptions(assets.map((asset) => asset.id));
+    const options = { ...project, assets, descriptions, model };
+    const from = project.cuts.find((cut) => cut.version === revision?.version);
+    if (revision && !from) {
+      return yield* Effect.fail("CutMissing" as const);
+    }
+    const { cut, changes } =
+      revision && from
+        ? yield* reviseCut(tool, { ...options, from, instruction: revision.instruction })
+        : { cut: yield* planCut(tool, options), changes: [] };
+    yield* store.write({ ...project, cuts: [...project.cuts, cut] });
+    publish({ _tag: "CutReady", cut: publicCut(cut), changes });
+    report("planning", 1, 1);
+  });
+  return { getTools, describe, plan };
+}
