@@ -71,9 +71,10 @@ private final class Probe: Sendable {
   }
 }
 
-/// Copies the named files of an item into a folder, each under the name of its role. Downloads
-/// from iCloud what is not on this Mac.
-func copyResources(of asset: PHAsset, roles: [String], to folder: URL) async throws {
+/// Only an explicit download or an approved export may fetch missing originals.
+func copyResources(of asset: PHAsset, roles: [String], to folder: URL, mayDownload: Bool)
+  async throws
+{
   let available = contentResources(of: asset)
   let resources = try roles.map { role in
     guard let match = available.first(where: { $0.0.rawValue == role }) else {
@@ -84,7 +85,7 @@ func copyResources(of asset: PHAsset, roles: [String], to folder: URL) async thr
 
   for (index, (role, resource)) in resources.enumerated() {
     let options = PHAssetResourceRequestOptions()
-    options.isNetworkAccessAllowed = true
+    options.isNetworkAccessAllowed = mayDownload
     options.progressHandler = { fraction in
       emit(ProgressMessage(fraction: (Double(index) + fraction) / Double(resources.count)))
     }
@@ -92,6 +93,9 @@ func copyResources(of asset: PHAsset, roles: [String], to folder: URL) async thr
       try await PHAssetResourceManager.default().writeData(
         for: resource, toFile: folder.appending(component: role.rawValue), options: options)
     } catch {
+      if !mayDownload, (error as? PHPhotosError)?.code == .networkAccessRequired {
+        throw Failure(.notOnThisMac, "Download the original before copying it")
+      }
       throw copyFailure(error)
     }
     emit(ProgressMessage(fraction: Double(index + 1) / Double(resources.count)))

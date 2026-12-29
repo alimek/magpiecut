@@ -7,6 +7,7 @@ import {
   AlbumId,
   AssetDescription,
   AssetId,
+  DescriptionQuality,
   FrameRate,
   MediaAsset,
   ResolvedMedia,
@@ -24,8 +25,6 @@ export const RECORDING_TYPE = "audio/mp4;codecs=mp4a.40.2";
 const RecordedBytes = S.Uint8Array.check(
   S.makeFilter((bytes) => bytes.byteLength > 0 && bytes.byteLength <= 32 * 1024 * 1024),
 );
-const DescriptionQuality = S.Literals(["automatic", "high"]);
-export type DescriptionQuality = typeof DescriptionQuality.Type;
 const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
 export type ExportFormat = typeof ExportFormat.Type;
 const installed = { installedVersion: S.String };
@@ -73,6 +72,7 @@ export const DesktopError = S.Literals([
   "ShapeLocked",
   "ProjectMissing",
   "CutMissing",
+  "ConsentRequired",
   "ToolMissing",
   "ToolFailed",
   "ToolTimedOut",
@@ -217,6 +217,7 @@ const method = <const A extends ReadonlyArray<S.Constraint>, B extends S.Constra
 });
 
 export const ExportOptions = S.Struct({
+  downloadToken: S.optionalKey(S.String),
   formats: S.NonEmptyArray(ExportFormat),
   resolution: S.Literals(["1080p", "2160p"]),
   codec: S.Literals(["h264", "h265"]),
@@ -227,6 +228,7 @@ export type ExportOptions = typeof ExportOptions.Type;
  * Antigravity keeps conversations. Only request Photos access after a user action.
  */
 export const desktopMethods = {
+  requestAiConsent: method([S.Literals(["describe", "plan"]), Tool], S.Boolean),
   chooseTool: method([ToolRole, ToolChoice], Tools),
   editCut: method([ProjectId, version, CutEdit], Cut),
   prepareMedia: method([ProjectId, version], S.String),
@@ -276,13 +278,14 @@ export const desktopMethods = {
   updateProject: method([ProjectId, S.Struct({ name: S.String, brief: Brief })], Project),
   setFootage: method([ProjectId, ids], Project),
   getDescriptions: method([ids], S.Array(AssetDescription)),
-  describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"])], S.String),
+  describe: method([ids, DescriptionQuality, S.Literals(["en", "pl"]), ids], S.String),
   planCut: method([ProjectId], S.String),
   reviseCut: method([ProjectId, version, S.NonEmptyString], S.String),
   getPreview: method([ProjectId, version], Preview),
   getExportInfo: method(
     [ProjectId, version],
     S.Struct({
+      downloadToken: S.String,
       cloudItems: S.Int,
       usedItems: S.Int,
       truncatedVoiceIds: S.Array(ClipId),

@@ -87,6 +87,40 @@ export const AssetDescription = Schema.Struct({
 });
 export type AssetDescription = typeof AssetDescription.Type;
 
+export const DescriptionQuality = Schema.Literals(["automatic", "high"]);
+export type DescriptionQuality = typeof DescriptionQuality.Type;
+export const DESCRIPTION_PROMPT_VERSION = 1;
+export const needsDescription = (
+  description: AssetDescription | undefined,
+  quality: DescriptionQuality,
+): boolean =>
+  (description?.promptVersion ?? 0) < DESCRIPTION_PROMPT_VERSION ||
+  (description?.promptVersion === DESCRIPTION_PROMPT_VERSION &&
+    quality === "high" &&
+    description.inputQuality === "preview");
+
+export function descriptionCounts(
+  ids: Iterable<AssetId>,
+  notes: ReadonlyMap<AssetId, AssetDescription>,
+  quality: DescriptionQuality,
+) {
+  let send = 0,
+    renew = 0,
+    reuse = 0;
+  for (const id of ids) {
+    const note = notes.get(id);
+    if (needsDescription(note, quality)) {
+      send++;
+      if (note) {
+        renew++;
+      }
+    } else {
+      reuse++;
+    }
+  }
+  return { send, renew, reuse };
+}
+
 /** An original that has been copied into the project folder and can be opened as a normal file. */
 export const ResolvedMedia = Schema.Struct({
   assetId: AssetId,

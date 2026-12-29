@@ -1,5 +1,6 @@
 export { setToolTemporaryRoot } from "./tools/shared.ts";
-export { describeFootage, needsDescription } from "./describe.ts";
+export { needsDescription } from "@magpiecut/core";
+export { describeFootage } from "./describe.ts";
 export type { DescribeOptions, Frame } from "./describe.ts";
 export {
   CutNotPlanned,

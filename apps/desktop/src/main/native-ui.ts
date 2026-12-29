@@ -1,3 +1,4 @@
+import type { Consent } from "./storage";
 import type { ConfirmOptions, ContextMenuItem, JobEvent, MenuAction } from "@magpiecut/core";
 import { app, dialog, Menu, Notification, shell } from "electron";
 import type { BrowserWindow, MenuItemConstructorOptions } from "electron";
@@ -239,16 +240,72 @@ export function showNativeContextMenu(
   });
 }
 
+export function aiConsentOptions(language: UiLanguage, { role, tool }: Consent): ConfirmOptions {
+  const recipient = {
+    claude: "Claude Code (Anthropic)",
+    codex: "Codex (OpenAI)",
+    antigravity: "Antigravity (Google)",
+  }[tool];
+  const polish = language === "pl";
+  const detail = polish
+    ? {
+        describe:
+          "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Może dostać więcej klatek przy ponownej próbie.",
+        plan: "Narzędzie otrzyma Twoje polecenie, ustawienia filmu, opisy, rodzaj, wymiary, długość i kolejność materiałów. Przy poprawkach dostanie też Twoje uwagi, sceny, notatki, czasy ujęć, kadrowanie, napisy, narrację i pomysł na muzykę. Może dostać poprzednią odpowiedź i listę błędów.",
+        pictures:
+          "Narzędzie otrzyma opis ilustracji z planu filmu, proporcje obrazu i informację o przezroczystości. Opis może zawierać szczegóły z Twoich materiałów.",
+      }
+    : {
+        describe:
+          "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry.",
+        plan: "The tool receives your request, film settings, descriptions, media types, dimensions, lengths and order. Revisions include your changes, scenes, notes, shot timings, framing, titles, narration and music ideas. Retries may include the previous answer and errors.",
+        pictures:
+          "The tool receives the picture prompt from the plan, aspect ratio and transparency setting. The prompt may include details from your footage.",
+      };
+  const job = polish
+    ? { describe: "opisy materiałów", plan: "montaż i poprawki", pictures: "ilustracje" }
+    : { describe: "footage descriptions", plan: "planning and revisions", pictures: "pictures" };
+  const copies =
+    tool === "antigravity"
+      ? polish
+        ? "Antigravity zachowuje rozmowy i obrazy."
+        : "Antigravity keeps conversations and images."
+      : tool === "codex" && role === "pictures"
+        ? polish
+          ? "Codex zachowuje wygenerowane obrazy."
+          : "Codex keeps generated images."
+        : "";
+  return {
+    title: polish
+      ? "Zezwolić na " + job[role] + " przez " + recipient + "?"
+      : "Allow " + recipient + " for " + job[role] + "?",
+    message: [
+      detail[role],
+      tool === "antigravity" &&
+        role === "describe" &&
+        (polish
+          ? "Ścieżki do tymczasowych kopii mogą zawierać nazwę Twojego konta na Macu."
+          : "Temporary picture paths can include your Mac username."),
+      copies,
+      polish ? "Zgoda dotyczy też kolejnych filmów." : "This also applies to future films.",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    confirmLabel: polish ? "Zezwól" : "Allow",
+    cancelLabel: polish ? "Anuluj" : "Cancel",
+  };
+}
 export async function showNativeConfirm(
   win: BrowserWindow,
   options: ConfirmOptions,
+  defaultCancel = false,
 ): Promise<boolean> {
   const { response } = await dialog.showMessageBox(win, {
     type: options.destructive ? "warning" : "question",
     message: options.title,
     detail: options.message,
     buttons: [options.confirmLabel, options.cancelLabel],
-    defaultId: options.destructive ? 1 : 0,
+    defaultId: defaultCancel || options.destructive ? 1 : 0,
     cancelId: 1,
   });
   return response === 0;

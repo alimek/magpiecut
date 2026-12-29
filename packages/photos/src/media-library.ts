@@ -115,7 +115,7 @@ export class MediaLibrary extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<FrameImage>, MediaLibraryError>;
 
     /**
-     * Copies an item in full quality to `folder`, downloading it from iCloud if needed. An item
+     * Copies an item in full quality to `folder`, downloading only with permission. An item
      * edited in Photos is copied as edited. Ends with one `Copied`. The files appear in the folder
      * only when they are complete, and replace an earlier copy of the same item.
      */
@@ -123,6 +123,7 @@ export class MediaLibrary extends Context.Service<
       asset: MediaAsset,
       folder: string,
       livePart?: "photo" | "video",
+      allowDownload?: boolean,
     ) => Stream.Stream<CopyEvent, MediaLibraryError>;
   }
 >()("@magpiecut/photos/MediaLibrary") {
@@ -327,7 +328,8 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     asset: MediaAsset,
     temporary: string,
     folder: string,
-    livePart?: "photo" | "video",
+    livePart: "photo" | "video" | undefined,
+    allowDownload: boolean,
   ) {
     const [item]: ReadonlyArray<PhotosItem> = yield* ask("asset", [
       "assets",
@@ -347,6 +349,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
 
     const progress = runHelper([
       "copy",
+      ...option("download", [allowDownload ? "yes" : "no"]),
       ...option("local", [item.localIdentifier]),
       ...option("folder", [temporary]),
       ...option(
@@ -414,6 +417,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     asset: MediaAsset,
     folder: string,
     livePart?: "photo" | "video",
+    allowDownload = false,
   ): Stream.Stream<CopyEvent, MediaLibraryError> =>
     Stream.unwrap(
       Effect.gen(function* () {
@@ -425,7 +429,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
           .pipe(Effect.mapError(writeFailed));
         return asset.source._tag === "Disk"
           ? yield* copyFromDisk(asset, asset.source.path, temporary, target)
-          : yield* copyFromPhotos(asset, temporary, target, livePart);
+          : yield* copyFromPhotos(asset, temporary, target, livePart, allowDownload);
       }),
     );
 

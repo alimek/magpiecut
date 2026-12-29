@@ -25,7 +25,7 @@ The methods are documented in [`src/media-library.ts`](src/media-library.ts).
 
 ## Rules
 
-- **Downloads.** Listing never downloads. A preview or frame downloads only with `allowDownload`. `copyOriginal` downloads what it needs.
+- **Downloads.** Listing never downloads. Previews, frames and original copies download only with explicit permission. The fourth argument to `copyOriginal` defaults to false.
 - **Edited items.** Photos keeps the camera's file and a finished file of the edit. We use the finished one everywhere, so the size, the length, the frames the AI saw and the copied file all match. Edits that Photos only plays back, such as slow motion, have no finished file, so we use the camera's.
 - **Live Photos.** One asset of kind `livePhoto`. Copying gives the picture as `media` and its video as `pairedVideo`.
 - **IDs.** An `AssetId` holds the cloud identifier, which also works on the user's next Mac, or else the identifier of this Mac's library, or the file's path. `getAssets` finds items again from IDs alone.

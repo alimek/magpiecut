@@ -144,9 +144,10 @@ export function useJobs({
       assetIds: ReadonlyArray<AssetId>,
       quality: DescriptionQuality,
       language: Language,
+      downloads: ReadonlyArray<AssetId>,
       projectId: ProjectId | null = null,
     ) => {
-      const reply = await api.describe(assetIds, quality, language);
+      const reply = await api.describe(assetIds, quality, language, downloads);
       if (reply._tag !== "Ok") {
         onError(reply.error);
         return false;

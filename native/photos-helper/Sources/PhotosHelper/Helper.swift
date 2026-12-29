@@ -28,7 +28,8 @@ struct Helper {
       try await listAssets(local: arguments.all("local"), cloud: arguments.all("cloud"))
     case "copy":
       try await copyResources(
-        of: libraryAsset(arguments), roles: arguments.all("role"), to: arguments.file("folder"))
+        of: libraryAsset(arguments), roles: arguments.all("role"), to: arguments.file("folder"),
+        mayDownload: arguments.flag("download"))
     case "inspect": inspectPictures(paths: arguments.all("path"))
     case "preview": try await preview(arguments)
     case "frames": try await frames(arguments)

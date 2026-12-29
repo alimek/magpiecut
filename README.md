@@ -15,9 +15,12 @@ _Design mock-up with generated pictures._
 
 ## What happens to your footage
 
-- Originals stay in Apple Photos or on your disk. MagpieCut stores descriptions and identifiers.
-- Only the clips used in a film are copied, into that film's folder on your Mac.
-- To describe footage, MagpieCut sends small frames to the AI tool you choose. Nothing is sent before you pick what to describe.
+- Originals stay in Apple Photos or on disk. MagpieCut keeps identifiers, file details, descriptions and edits on your Mac. Preview can make temporary copies. Export copies the items used in the cut. Downloads from iCloud need your approval or an export that shows how many items will download.
+- MagpieCut checks installed tools, accounts and available models on startup and when you return to the window. These checks can use the network without sending your footage.
+- Before sharing material, MagpieCut asks once per task and tool. The recipients are Anthropic for Claude Code, OpenAI for Codex and Google for Antigravity. A new choice in Settings can ask for permission without starting work.
+- **Descriptions** send resized photos or sampled video frames, media type, duration, frame positions and language. A retry can send larger frames. The count includes items to describe again. Antigravity also receives temporary file paths that can contain your Mac username.
+- **Planning** sends your request, film settings, the descriptions including text seen in pictures, and each item's type, dimensions, duration and order. MagpieCut leaves out capture dates and favourites. **Corrections** also send your instruction, scene notes, shot labels, framing, timings, titles, narration text and music ideas. Retries may include the last answer and errors.
+- **Illustrations** send a picture prompt from the plan, aspect ratio and transparency setting to the approved picture tool. The prompt may contain details from your footage. Codex and Antigravity keep generated images. Antigravity keeps conversations too. Removing MagpieCut's temporary copies does not clear a tool's history or provider records.
 - The voice-over is spoken by a macOS voice on your Mac, or by you. **Apple allows its voices only in films you keep private**, so record the lines yourself in a film you want to publish. MagpieCut asks for the microphone only when you start recording, and the recording stays in the film's folder. Music is a file you choose and is copied into the film's folder. **You are responsible for having the rights to use it.**
 
 What works today is in [docs/features](docs/features/README.md).

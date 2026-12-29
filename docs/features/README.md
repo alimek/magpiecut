@@ -7,8 +7,8 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | Feature                         | State   | What it does                                                                                            |
 | ------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | [Footage](footage.md)           | Working | Finds photos, videos and Live Photos and detects replaced files on disk                                 |
-| [Descriptions](descriptions.md) | Working | AI notes what is in chosen footage, where the subject is and whether it has text to read                |
-| [AI tools](tools.md)            | Working | Chooses a tool for each editing job and adds generated graphics. More choices are built for Settings    |
+| [Descriptions](descriptions.md) | Working | Shows how many items need new or updated descriptions before sending frames                             |
+| [AI tools](tools.md)            | Working | Asks separately for each editing job and tool, including generated pictures                             |
 | [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film                                                     |
 | [Corrections](corrections.md)   | Working | Keeps each version and protects films saved by a newer app                                              |
 | [Sound](sound.md)               | Working | Voice-over by a macOS voice and music the user picked. The user's own voice is built, not on screen yet |

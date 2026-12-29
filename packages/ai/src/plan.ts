@@ -42,6 +42,7 @@ export type PlanOptions = {
   /** Only supplied by an active job. No footage or project paths are accepted from the plan. */
   readonly pictures?: {
     readonly tool: AiTool;
+    readonly allowed?: Effect.Effect<boolean>;
     readonly folder: string;
     readonly onSkipped: (error: InvalidAnswer | ToolFailed | ToolTimedOut) => void;
   };
@@ -72,8 +73,6 @@ const footageNotes = (footage: Footage, { descriptions }: PlanOptions) =>
       kind: asset.kind,
       ...(asset.kind === "livePhoto" && { movingItem: item + "-video" }),
       ...(asset.durationMs !== undefined && { lengthMs: asset.durationMs }),
-      ...(asset.capturedAt !== undefined && { capturedAt: asset.capturedAt }),
-      favorite: asset.isFavorite,
       width: asset.width,
       height: asset.height,
       shape: asset.width >= asset.height ? "landscape" : "portrait",
@@ -220,7 +219,11 @@ const illustrate = Effect.fnUntraced(function* (cut: Cut, draft: Draft, options:
     return cut;
   }
   const graphics: Array<GraphicClip> = [...cut.graphics];
-  for (const { transparent, ...clip } of requestedPictures(cut, draft, frameRate)) {
+  const requests = requestedPictures(cut, draft, frameRate);
+  if (requests.length && pictures.allowed && !(yield* pictures.allowed)) {
+    return cut;
+  }
+  for (const { transparent, ...clip } of requests) {
     const result = yield* pictures.tool
       .makePicture({
         folder: pictures.folder,
