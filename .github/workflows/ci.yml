@@ -42,6 +42,12 @@ jobs:
           persist-credentials: false
       - run: swift format lint --strict --recursive native
       - run: swift build --package-path native/photos-helper
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          cache: true
+          node-version-file: .node-version
+      - run: vp install --frozen-lockfile
+      - run: pnpm --filter @magpiecut/desktop package
 
   repository:
     name: Workflows, spelling, secrets

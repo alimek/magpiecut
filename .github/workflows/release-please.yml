@@ -17,6 +17,9 @@ jobs:
       pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
+      release_id: ${{ steps.release.outputs.id }}
+      sha: ${{ steps.release.outputs.sha }}
+      configured: ${{ steps.signing.outputs.configured }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
@@ -27,3 +30,71 @@ jobs:
           BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+      - name: Check signing configuration
+        id: signing
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          CONFIGURED: ${{ secrets.CSC_LINK != '' && secrets.CSC_KEY_PASSWORD != '' && secrets.APPLE_API_KEY != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::notice::Missing signing or notarization secrets. Skipping packaging and leaving the release in draft. See docs/releasing.md."
+          fi
+
+  package:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true' && needs.release-please.outputs.configured == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          node-version-file: .node-version
+      - run: vp install --frozen-lockfile
+      - run: pnpm --filter @magpiecut/desktop build:package
+      - name: Sign, notarize and verify
+        working-directory: apps/desktop
+        env:
+          MAGPIECUT_DISTRIBUTION: "true"
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          export APPLE_API_KEY="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$APPLE_API_KEY"' EXIT
+          printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY"
+          unset APPLE_API_KEY_CONTENT
+          log="$RUNNER_TEMP/builder.log"
+          if ! pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never >"$log" 2>&1; then
+            echo "::error::Signing or notarization failed. See the end of the log below."
+            tail -n 80 "$log"
+            exit 1
+          fi
+          app=release/mac-arm64/MagpieCut.app
+          codesign --verify --deep --strict "$app"
+          codesign --verify -R 'anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app/Contents/Resources/magpie-photos"
+          codesign --display --entitlements - --xml "$app" | grep -q photos-library
+          xcrun stapler validate "$app"
+      - name: Attach files before publishing the draft
+        working-directory: apps/desktop/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.release-please.outputs.release_id }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          test "$(gh api "$endpoint" --jq .draft)" = true
+          test "$TAG" = "v$(node -p "require('../package.json').version")"
+          assets=(*.dmg *.zip *.dmg.blockmap *.zip.blockmap latest-mac.yml)
+          for file in "${assets[@]}"; do test -s "$file"; done
+          gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh api --method PATCH "$endpoint" -F draft=false --silent

@@ -4,7 +4,7 @@
   "workspaces": {
     "apps/desktop": {
       "entry": ["src/renderer/main.tsx"],
-      "ignoreDependencies": ["@magpiecut/core", "effect", "@magpiecut/ui"]
+      "ignoreDependencies": ["@magpiecut/core", "@magpiecut/ui"]
     },
     "packages/render": {
       "entry": ["src/composition/entry.ts"]
