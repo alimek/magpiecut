@@ -2,20 +2,20 @@
 
 Checked 29 December 2026 on macOS 27.2. **T** means tried with the existing sign-in or locally, with a file decoded. **D** means documented, not tried. **Text** means documented headless text output only, a candidate for describing graphics. **—** means no verified headless route in this check. It says nothing about a provider's website, plug-ins or what arbitrary shell commands could do.
 
-| Tool and version checked | Picture | Edit reference | Alpha | Graphics from code | Speech | Music | Effects | Video |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Codex](https://developers.openai.com/codex/noninteractive/) 0.180.0 | T | T | T | Text | — | — | — | — |
-| [Antigravity](https://antigravity.google/docs/cli/headless/) 1.6.4 | T | T | T | Text | — | — | — | — |
-| [Claude Code](https://code.claude.com/docs/en/headless) 2.1.358 | — | — | — | T (static SVG) | — | — | — | — |
-| [Grok Build](https://docs.grok.com/build/cli/headless-scripting) 1.0.89 | — | — | — | Text | — | — | — | — |
-| [Cursor Agent](https://cursor.com/docs/cli/headless) 2026.10.16-e3cb207 | — | — | — | Text | — | — | — | — |
-| [OpenCode](https://opencode.ai/docs/cli/) 2.0.29 | — | — | — | Text | — | — | — | — |
-| [Callstack Apex](https://github.com/callstack/apex-cli) 0.4.3 | — | — | — | — | — | — | — | — |
-| [macOS say](https://support.apple.com/guide/mac-help/change-the-voice-your-mac-uses-to-speak-text-mchlp2290/mac) | — | — | — | — | T | — | — | — |
-| [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md), local models | — | — | — | — | D | — | — | — |
-| [ElevenLabs CLI](https://github.com/elevenlabs/cli), API | D | D | D | — | D | D | D | D |
-| [OpenAI CLI](https://developers.openai.com/api/docs/libraries/openai-cli), API | D | D | — | — | D | — | — | — |
-| [Runway CLI](https://docs.dev.runwayml.com/guides/quickstart/), API | D | — | — | — | — | — | — | D |
+| Tool and version checked                                                                                         | Picture | Edit reference | Alpha | Graphics from code | Speech | Music | Effects | Video |
+| ---------------------------------------------------------------------------------------------------------------- | ------- | -------------- | ----- | ------------------ | ------ | ----- | ------- | ----- |
+| [Codex](https://developers.openai.com/codex/noninteractive/) 0.180.0                                             | T       | T              | T     | Text               | —      | —     | —       | —     |
+| [Antigravity](https://antigravity.google/docs/cli/headless/) 1.6.4                                               | T       | T              | T     | Text               | —      | —     | —       | —     |
+| [Claude Code](https://code.claude.com/docs/en/headless) 2.1.358                                                  | —       | —              | —     | T (static SVG)     | —      | —     | —       | —     |
+| [Grok Build](https://docs.grok.com/build/cli/headless-scripting) 1.0.89                                          | —       | —              | —     | Text               | —      | —     | —       | —     |
+| [Cursor Agent](https://cursor.com/docs/cli/headless) 2026.10.16-e3cb207                                          | —       | —              | —     | Text               | —      | —     | —       | —     |
+| [OpenCode](https://opencode.ai/docs/cli/) 2.0.29                                                                 | —       | —              | —     | Text               | —      | —     | —       | —     |
+| [Callstack Apex](https://github.com/callstack/apex-cli) 0.4.3                                                    | —       | —              | —     | —                  | —      | —     | —       | —     |
+| [macOS say](https://support.apple.com/guide/mac-help/change-the-voice-your-mac-uses-to-speak-text-mchlp2290/mac) | —       | —              | —     | —                  | T      | —     | —       | —     |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md), local models                             | —       | —              | —     | —                  | D      | —     | —       | —     |
+| [ElevenLabs CLI](https://github.com/elevenlabs/cli), API                                                         | D       | D              | D     | —                  | D      | D     | D       | D     |
+| [OpenAI CLI](https://developers.openai.com/api/docs/libraries/openai-cli), API                                   | D       | D              | —     | —                  | D      | —     | —       | —     |
+| [Runway CLI](https://docs.dev.runwayml.com/guides/quickstart/), API                                              | D       | —              | —     | —                  | —      | —     | —       | D     |
 
 The last four are documentation checks only. No installation, new login, API key, paid generation or playback. Timings below are single wall-clock measurements including startup. No account was deliberately exhausted. Where a command wasn't tried, actual bytes, duration, latency, extra copies, marks and exact CLI error text are unknown unless specified.
 
@@ -25,11 +25,11 @@ Run in a fresh private directory. Examples use shell syntax for contributors. In
 
 ### Pictures
 
-One small square yellow toy sailboat with a red sail, then a request to change only the sail to purple. Both edits kept the boat and framing by visual inspection. Neither promises pixel accuracy or exact dimensions. FFmpeg decoded all four PNGs and their alpha planes contained both 0 and 255. No visible logo in the previews. All contained C2PA markers, and Google's also contained a SynthID label. This was a byte inspection, not signature or invisible watermark verification. Keep the originals and [provenance](https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools).
+One small square yellow toy sailboat with a red sail, then a request to change only the sail to purple. Both edits kept the boat and framing by visual inspection. Neither promises pixel accuracy or exact dimensions. FFmpeg decoded all four images and their alpha planes contained both 0 and 255. No visible logo in the previews. All contained C2PA markers, and Google's also contained a SynthID label. This was a byte inspection, not signature or invisible watermark verification. Keep the originals and [provenance](https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools).
 
-| Tried | New PNG | Edited PNG | What failed on the first edit attempt |
-| --- | --- | --- | --- |
-| Codex, ChatGPT login, GPT Image family in metadata, revision unknown | 1254 × 1254, 768,669 bytes, 42.2 s | 1254 × 1254, 760,946 bytes, 28.4 s | Relative attachment, 15.4 s, exit 0 and `turn.completed`, no image. Supplying the absolute path in both places worked. |
+| Tried                                                                                                                   | New PNG                              | Edited PNG                           | What failed on the first edit attempt                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex, ChatGPT login, GPT Image family in metadata, revision unknown                                                    | 1254 × 1254, 768,669 bytes, 42.2 s   | 1254 × 1254, 760,946 bytes, 28.4 s   | Relative attachment, 15.4 s, exit 0 and `turn.completed`, no image. Supplying the absolute path in both places worked.                                                       |
 | Antigravity, Google sign-in, [Nano Banana 3](https://antigravity.google/blog/nano-banana-3/) named in the service error | 1024 × 1024, 1,664,360 bytes, 23.7 s | 1024 × 1024, 1,691,912 bytes, 22.3 s | 8.9 s, tool step `ERROR`, HTTP 503, no capacity for `gemini-nano-banana-3`. Final status still `SUCCESS`, no image. This is a service failure, not proof of exhausted quota. |
 
 **Codex** ([flags](https://developers.openai.com/codex/cli/reference)). Run each request separately. `OUT` is an existing empty destination outside the scratch directory. The examples assume one PNG per successful run.
@@ -184,13 +184,13 @@ runway generate image-to-video --model seedance2_5_flash --prompt-image "$OUT/bo
 3. **Handle failure per operation.** Offer “Sign in with the tool” for authentication failures, “Try after …” for explicit exhausted limits with a reset, and “Try again” for temporary capacity errors. No automatic repeat of a possibly billed job. Catch tool-step failures even on exit 0. Decode media, check dimensions, alpha, duration and audio tracks, then copy under a fresh name. Cancel the process tree and clean scratch files. Keep the existing cut until the user accepts a preview.
 4. **Let the user choose.** Show source, model if known, what leaves the Mac, expected charge or unknown cost, local copies and export restrictions before sending. Remember preferences by kind. Offer the next option without sending the same footage to another service automatically.
 
-| Need | Offer in order |
-| --- | --- |
-| New still, reference edit or cutout | User's own still → Codex → Antigravity → import or skip. Require verified alpha for a cutout. |
-| Static or animated graphics | Local renderer with editable timing and exact frame size → optional tool-written description → imported artwork. No generation fee for drawing. |
-| Narration | Own recording → installed macOS voice for private timing only → cleared Piper voice → explicitly enabled ElevenLabs. For publishing skip restricted voices. |
-| Music | User's licensed track → silence. Offer generation only with verified film rights. Import is free in the app but doesn't license a song or guarantee it fits the cut. |
-| Effects | User's recording → silence → optional ElevenLabs preview. |
-| Video | Own footage → locally animated still → explicitly enabled Runway → leave a gap. A moving still can't supply new action. |
+| Need                                | Offer in order                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New still, reference edit or cutout | User's own still → Codex → Antigravity → import or skip. Require verified alpha for a cutout.                                                                        |
+| Static or animated graphics         | Local renderer with editable timing and exact frame size → optional tool-written description → imported artwork. No generation fee for drawing.                      |
+| Narration                           | Own recording → installed macOS voice for private timing only → cleared Piper voice → explicitly enabled ElevenLabs. For publishing skip restricted voices.          |
+| Music                               | User's licensed track → silence. Offer generation only with verified film rights. Import is free in the app but doesn't license a song or guarantee it fits the cut. |
+| Effects                             | User's recording → silence → optional ElevenLabs preview.                                                                                                            |
+| Video                               | Own footage → locally animated still → explicitly enabled Runway → leave a gap. A moving still can't supply new action.                                              |
 
 Start with reference and alpha validation in the two existing adapters. Next test Piper voices with clear publication rights, then ElevenLabs speech and effects behind a separate billing choice. Leave paid video and music until cost, retention and rights can be shown reliably.
