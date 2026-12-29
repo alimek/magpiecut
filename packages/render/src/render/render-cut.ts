@@ -294,11 +294,18 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
             (error: unknown) => {
               if (!settled) {
                 settled = true;
+                const message = error instanceof Error ? error.message : String(error);
+                // Remotion names the address it could not read, which is ours for that file. It
+                // also does when a file only takes too long, and that says nothing about the file.
+                const unread = message.includes("delayRender")
+                  ? undefined
+                  : [...assetTokens].find(([, token]) => message.includes(token));
                 resume(
                   Effect.fail(
                     new RenderFailedError({
+                      ...(unread && { assetId: unread[0] }),
                       cause: error,
-                      message: `Render failed: ${error instanceof Error ? error.message : String(error)}`,
+                      message: `Render failed: ${message}`,
                     }),
                   ),
                 );

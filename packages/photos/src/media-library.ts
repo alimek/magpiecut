@@ -15,7 +15,7 @@ import { HelperFailed, MediaGone, MediaUnreadable, WriteFailed } from "./errors.
 import type { MediaLibraryError } from "./errors.ts";
 import type { HelperMessage, PhotosItem } from "./helper-messages.ts";
 import { partsOf, photosItemToAsset } from "./photos-item.ts";
-import { makePhotosHelper, makeVideoProbe } from "./programs.ts";
+import { makeCutShortCheck, makePhotosHelper, makeVideoProbe } from "./programs.ts";
 
 export type MediaLibraryConfig = {
   /** Absolute path of ffprobe. */
@@ -121,6 +121,15 @@ export class MediaLibrary extends Context.Service<
       folder: string,
       options: PreviewOptions,
     ) => Effect.Effect<ReadonlyArray<FrameImage>, MediaLibraryError>;
+
+    /**
+     * Whether a video file breaks off before this position, for example because copying it was
+     * stopped. Such a file still opens and gives its full length.
+     */
+    readonly isCutShort: (
+      path: string,
+      untilMs: number,
+    ) => Effect.Effect<boolean, MediaLibraryError>;
 
     /**
      * Copies an item in full quality to `folder`, downloading only with permission. An item
@@ -463,6 +472,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
   return MediaLibrary.of({
     copyOriginal,
     getAssets,
+    isCutShort: makeCutShortCheck(spawner, config.ffprobePath),
     listAlbums: ask("album", ["albums"]).pipe(
       Effect.map((albums) =>
         albums.map((album) => ({

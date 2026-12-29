@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { videoFacts } from "../src/disk-file.ts";
+import { breaksOffBefore, videoFacts } from "../src/disk-file.ts";
 
 const stream = {
   avg_frame_rate: "30/1",
@@ -62,5 +62,28 @@ describe("reading a video file from disk", () => {
       latitude: -10.5,
       longitude: -20.25,
     });
+  });
+});
+
+const frames = (from: number, to: number) => ({
+  packets: Array.from({ length: (to - from) * 25 }, (_, index) => ({
+    duration_time: 0.04,
+    pts_time: from + index * 0.04,
+  })),
+});
+
+describe("finding a video that breaks off", () => {
+  it("finds a shot that needs more than the file has", () => {
+    expect(breaksOffBefore(5000, frames(0, 3))).toBe(true);
+    expect(breaksOffBefore(5000, { packets: [] })).toBe(true);
+    expect(breaksOffBefore(5000, frames(4, 5))).toBe(false);
+  });
+
+  it("allows for the last frames of a shot, which nobody would miss", () => {
+    expect(breaksOffBefore(5300, frames(4, 5))).toBe(false);
+  });
+
+  it("knows that one frame of a still screen can last for seconds", () => {
+    expect(breaksOffBefore(9000, { packets: [{ duration_time: 7, pts_time: 2 }] })).toBe(false);
   });
 });

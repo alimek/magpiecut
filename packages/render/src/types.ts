@@ -83,6 +83,8 @@ export class StillConversionError extends Data.TaggedError("StillConversionError
 }> {}
 
 export class RenderFailedError extends Data.TaggedError("RenderFailedError")<{
+  /** The footage that could not be read, when the error is about one file. */
+  readonly assetId?: string;
   readonly cause?: unknown;
   readonly message: string;
 }> {}

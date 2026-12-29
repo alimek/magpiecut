@@ -84,6 +84,8 @@ export const DesktopError = S.Literals([
   "DownloadFailed",
   "MediaUnreadable",
   "WriteFailed",
+  "ExportFolderGone",
+  "ExportFolderReadOnly",
   "HelperFailed",
   "HelperMissing",
   "BrowserFailed",
@@ -170,6 +172,8 @@ export const JobEvent = S.Union([
       ]),
     ),
     assetIds: S.optionalKey(S.Array(AssetId)),
+    /** The files the person has to repair or leave out. */
+    filenames: S.optionalKey(S.Array(S.String)),
   }),
 ]);
 export type JobEvent = typeof JobEvent.Type;
@@ -239,6 +243,12 @@ export const ExportOptions = S.Struct({
   codec: S.Literals(["h264", "h265"]),
 });
 export type ExportOptions = typeof ExportOptions.Type;
+export const ExportFolder = S.Struct({
+  /** Text to show, such as "~/Movies/MagpieCut/Trip". The page can't choose a folder with it. */
+  path: S.String,
+  problem: S.optionalKey(S.Literals(["ExportFolderGone", "ExportFolderReadOnly"])),
+});
+export type ExportFolder = typeof ExportFolder.Type;
 /** Subscribe before starting work. Every job ends with Completed, Cancelled or Failed.
  * Before first use explain that Codex and Antigravity keep generated pictures and
  * Antigravity keeps conversations. Only request Photos access after a user action.
@@ -320,6 +330,8 @@ export const desktopMethods = {
     [ProjectId, version],
     S.Struct({
       downloadToken: S.String,
+      /** The resolution most of the film's footage has. */
+      resolution: ExportOptions.fields.resolution,
       cloudItems: S.Int,
       usedItems: S.Int,
       truncatedVoiceIds: S.Array(ClipId),
@@ -328,6 +340,10 @@ export const desktopMethods = {
     }),
   ),
   exportCut: method([ProjectId, version, ExportOptions], S.String),
+  /** Where a film's exports go. */
+  getExportFolder: method([ProjectId], ExportFolder),
+  /** Opens the system's folder window. The choice holds for every later export. */
+  chooseExportFolder: method([ProjectId], ExportFolder),
   showInFinder: method([S.String], S.Void),
   copyText: method([S.String], S.Void),
   cancelJob: method([S.String], S.Void),

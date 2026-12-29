@@ -3,12 +3,22 @@ import type {
   Cut,
   DesktopApi,
   DesktopError,
+  ExportFolder,
   ExportFormat,
   ExportOptions,
   ProjectId,
 } from "@magpiecut/core";
-import { Banner, Button, Checkbox, Dialog, Progress, SegmentedControl } from "@magpiecut/ui";
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Dialog,
+  Disclosure,
+  Progress,
+  SegmentedControl,
+} from "@magpiecut/ui";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { FilmUseNotice } from "../components/film-use-notice.tsx";
 import type { Messages } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
@@ -44,6 +54,9 @@ export interface ExportDialogProps {
   readonly cutContents: CutContents;
   readonly exportInfoState: ExportInfoState | null;
   readonly onRetryExportInfo: () => void;
+  /** Null until the app knows it. */
+  readonly folder: ExportFolder | null;
+  readonly onChangeFolder: () => void;
   readonly exportingJob: {
     readonly stage: JobStage;
     readonly done: number;
@@ -68,6 +81,8 @@ export function ExportDialog({
   cutContents,
   exportInfoState,
   onRetryExportInfo,
+  folder,
+  onChangeFolder,
   exportingJob,
   busyReason,
   onExport,
@@ -77,22 +92,14 @@ export function ExportDialog({
   returnsFocus,
   t,
 }: ExportDialogProps) {
-  const [includeMp4, setIncludeMp4] = useState(true);
-  const [includeDavinci, setIncludeDavinci] = useState(true);
-  const [includeFinalcut, setIncludeFinalcut] = useState(false);
-  const [resolution, setResolution] = useState<ExportOptions["resolution"]>("2160p");
-  const [codec, setCodec] = useState<ExportOptions["codec"]>("h265");
-
-  const selectedFormats: Array<ExportFormat> = [];
-  if (includeMp4) {
-    selectedFormats.push("mp4");
-  }
-  if (includeDavinci) {
-    selectedFormats.push("davinci");
-  }
-  if (includeFinalcut) {
-    selectedFormats.push("finalcut");
-  }
+  const [includeFilm, setIncludeFilm] = useState(true);
+  const [includeProject, setIncludeProject] = useState(false);
+  const [editor, setEditor] = useState<Exclude<ExportFormat, "mp4">>("davinci");
+  /** Null leaves it to the footage. */
+  const [chosenResolution, setChosenResolution] = useState<ExportOptions["resolution"] | null>(
+    null,
+  );
+  const [codec, setCodec] = useState<ExportOptions["codec"]>("h264");
 
   const matchesCurrentVersion =
     exportInfoState !== null &&
@@ -113,17 +120,22 @@ export function ExportDialog({
       ? t.exportDialog.lookupFailedTitle
       : t.exportDialog.checkingFiles;
 
-  const resolutionDisplay = resolution === "2160p" ? "4K" : "1080p";
-  const codecDisplay = codec === "h265" ? "H.265" : "H.264";
+  const footageResolution = readyInfo?.resolution ?? null;
+  const resolution = chosenResolution ?? footageResolution;
+  const exporting = exportingJob !== null;
+  const formats: ReadonlyArray<ExportFormat> = [
+    ...(includeFilm ? ["mp4" as const] : []),
+    ...(includeProject ? [editor] : []),
+  ];
 
   const handleExportClick = () => {
-    const first = selectedFormats[0];
-    if (!first || !readyInfo) {
+    const [first, ...rest] = formats;
+    if (!first || !readyInfo || !resolution) {
       return;
     }
     onExport({
       downloadToken: readyInfo.downloadToken,
-      formats: [first, ...selectedFormats.slice(1)],
+      formats: [first, ...rest],
       resolution,
       codec,
     });
@@ -144,8 +156,8 @@ export function ExportDialog({
       size="lg"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
-          <span className="truncate font-mono text-xs text-muted">
-            {busyReason && !exportingJob ? busyReason : t.exportDialog.destinationHint(filmName)}
+          <span className="truncate text-xs text-muted">
+            {busyReason && !exporting ? busyReason : null}
           </span>
           <div className="flex shrink-0 items-center gap-2">
             {exportingJob ? (
@@ -159,7 +171,13 @@ export function ExportDialog({
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={!readyInfo || selectedFormats.length === 0 || Boolean(busyReason)}
+                  disabled={
+                    !readyInfo ||
+                    !folder ||
+                    folder.problem !== undefined ||
+                    formats.length === 0 ||
+                    Boolean(busyReason)
+                  }
                   {...(busyReason ? { title: busyReason } : null)}
                   onClick={handleExportClick}
                 >
@@ -173,145 +191,139 @@ export function ExportDialog({
         </div>
       }
     >
-      {lookupError ? (
-        <Banner
-          tone="danger"
-          title={t.exportDialog.lookupFailedTitle}
-          description={t.errors[lookupError]}
-          action={
-            <Button size="sm" variant="secondary" onClick={onRetryExportInfo}>
-              {t.common.retry}
-            </Button>
-          }
-        />
-      ) : null}
+      {/* Scrolls by itself, so the folder, its warning and the buttons stay in view in a small window. */}
+      <div className="-mx-6 flex min-h-0 flex-col gap-3 overflow-y-auto px-6">
+        {lookupError ? (
+          <Banner
+            tone="danger"
+            title={t.exportDialog.lookupFailedTitle}
+            description={t.errors[lookupError]}
+            action={
+              <Button size="sm" variant="secondary" onClick={onRetryExportInfo}>
+                {t.common.retry}
+              </Button>
+            }
+          />
+        ) : null}
 
-      {hasTruncatedVoice ? (
-        <Banner
-          tone="warning"
-          title={t.exportDialog.voiceWarningTitle}
-          description={t.exportDialog.voiceWarningDescription}
-          action={
-            <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
-              {t.exportDialog.backToFix}
-            </Button>
-          }
-        />
-      ) : null}
+        {hasTruncatedVoice ? (
+          <Banner
+            tone="warning"
+            title={t.exportDialog.voiceWarningTitle}
+            description={t.exportDialog.voiceWarningDescription}
+            action={
+              <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
+                {t.exportDialog.backToFix}
+              </Button>
+            }
+          />
+        ) : null}
 
-      {readyInfo ? (
-        <FilmUseNotice
-          cut={cut}
-          use={readyInfo.use}
-          onCopy={onCopy}
-          onShowLines={onShowLines}
-          t={t}
-        />
-      ) : null}
+        {readyInfo ? (
+          <FilmUseNotice
+            cut={cut}
+            use={readyInfo.use}
+            onCopy={onCopy}
+            onShowLines={onShowLines}
+            t={t}
+          />
+        ) : null}
 
-      <div className="flex flex-col gap-2">
-        {/* MP4 option */}
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
-          <div className="flex items-start justify-between gap-3">
-            <Checkbox
-              checked={includeMp4}
-              onCheckedChange={setIncludeMp4}
-              disabled={Boolean(exportingJob)}
-              label={t.exportDialog.mp4Title}
-              description={t.exportDialog.mp4Description(
-                resolutionDisplay,
-                codecDisplay,
-                cutContents,
-              )}
+        <div className="flex flex-col gap-2">
+          <ExportOption
+            checked={includeFilm}
+            onCheckedChange={setIncludeFilm}
+            disabled={exporting}
+            title={t.exportDialog.filmTitle}
+            description={t.exportDialog.filmDescription(
+              resolution && {
+                resolution,
+                codec,
+                likeFootage: resolution === footageResolution,
+              },
+              cutContents,
+            )}
+            extension=".mp4"
+          >
+            <Disclosure label={t.exportDialog.moreOptions}>
+              <div className="flex flex-wrap gap-4">
+                <Setting label={t.exportDialog.resolutionLabel}>
+                  <SegmentedControl
+                    ariaLabel={t.exportDialog.resolutionLabel}
+                    value={resolution ?? ""}
+                    disabled={exporting || !resolution}
+                    onValueChange={(value) => {
+                      if (value === "1080p" || value === "2160p") {
+                        setChosenResolution(value);
+                      }
+                    }}
+                    options={[
+                      { value: "1080p", label: "1080p" },
+                      { value: "2160p", label: "4K" },
+                    ]}
+                  />
+                </Setting>
+                <Setting label={t.exportDialog.codecLabel}>
+                  <SegmentedControl
+                    ariaLabel={t.exportDialog.codecLabel}
+                    value={codec}
+                    disabled={exporting}
+                    onValueChange={(value) => {
+                      if (value === "h264" || value === "h265") {
+                        setCodec(value);
+                      }
+                    }}
+                    options={[
+                      { value: "h264", label: "H.264" },
+                      { value: "h265", label: "H.265" },
+                    ]}
+                  />
+                </Setting>
+              </div>
+              <p className="m-0 text-xs text-muted">{t.exportDialog.codecNote}</p>
+            </Disclosure>
+          </ExportOption>
+
+          <ExportOption
+            checked={includeProject}
+            onCheckedChange={setIncludeProject}
+            disabled={exporting}
+            title={t.exportDialog.projectTitle}
+            description={t.exportDialog.projectDescription}
+            extension=".fcpxml"
+          >
+            <Setting label={t.exportDialog.editorLabel}>
+              <SegmentedControl
+                ariaLabel={t.exportDialog.editorLabel}
+                value={editor}
+                disabled={exporting}
+                onValueChange={(value) => {
+                  if (value === "davinci" || value === "finalcut") {
+                    setEditor(value);
+                  }
+                }}
+                options={[
+                  { value: "davinci", label: "DaVinci Resolve" },
+                  { value: "finalcut", label: "Final Cut Pro" },
+                ]}
+              />
+            </Setting>
+          </ExportOption>
+        </div>
+
+        {/* Included vs manual finish columns (only when a timeline project is selected) */}
+        {includeProject ? (
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <TextList
+              heading={t.exportDialog.includedHeading}
+              items={t.exportDialog.includedItems(cutContents)}
             />
-            <span className="font-mono text-xs text-muted">.mp4</span>
+            <TextList heading={t.exportDialog.finishHeading} items={t.exportDialog.finishItems} />
           </div>
-          {includeMp4 ? (
-            <div className="flex flex-wrap items-center gap-4 pl-6">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted">{t.exportDialog.resolutionLabel}</span>
-                <SegmentedControl
-                  ariaLabel={t.exportDialog.resolutionLabel}
-                  value={resolution}
-                  disabled={Boolean(exportingJob)}
-                  onValueChange={(value) => {
-                    if (value === "1080p" || value === "2160p") {
-                      setResolution(value);
-                    }
-                  }}
-                  options={[
-                    { value: "1080p", label: "1080p" },
-                    { value: "2160p", label: "4K" },
-                  ]}
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted">{t.exportDialog.codecLabel}</span>
-                <SegmentedControl
-                  ariaLabel={t.exportDialog.codecLabel}
-                  value={codec}
-                  disabled={Boolean(exportingJob)}
-                  onValueChange={(value) => {
-                    if (value === "h264" || value === "h265") {
-                      setCodec(value);
-                    }
-                  }}
-                  options={[
-                    { value: "h264", label: "H.264" },
-                    { value: "h265", label: "H.265" },
-                  ]}
-                />
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* DaVinci Resolve */}
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
-          <Checkbox
-            checked={includeDavinci}
-            onCheckedChange={setIncludeDavinci}
-            disabled={Boolean(exportingJob)}
-            label={t.exportDialog.davinciTitle}
-            description={t.exportDialog.davinciDescription}
-          />
-          <span className="font-mono text-xs text-muted">.fcpxml</span>
-        </div>
-
-        {/* Final Cut Pro */}
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
-          <Checkbox
-            checked={includeFinalcut}
-            onCheckedChange={setIncludeFinalcut}
-            disabled={Boolean(exportingJob)}
-            label={t.exportDialog.finalcutTitle}
-            description={t.exportDialog.finalcutDescription}
-          />
-          <span className="font-mono text-xs text-muted">.fcpxml</span>
-        </div>
+        ) : null}
       </div>
 
-      {/* Included vs manual finish columns (only when a timeline project is selected) */}
-      {includeDavinci || includeFinalcut ? (
-        <div className="grid grid-cols-2 gap-4 pt-1 text-xs">
-          <div className="flex flex-col gap-1">
-            <h4 className="m-0 font-semibold text-ink">{t.exportDialog.includedHeading}</h4>
-            {t.exportDialog.includedItems(cutContents).map((item) => (
-              <span key={item} className="text-secondary">
-                {item}
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-col gap-1">
-            <h4 className="m-0 font-semibold text-ink">{t.exportDialog.finishHeading}</h4>
-            {t.exportDialog.finishItems.map((item) => (
-              <span key={item} className="text-secondary">
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <FolderRow folder={folder} disabled={exporting} onChange={onChangeFolder} t={t} />
 
       {exportingJob ? (
         <div className="pt-1">
@@ -324,5 +336,101 @@ export function ExportDialog({
         </div>
       ) : null}
     </Dialog>
+  );
+}
+
+interface ExportOptionProps {
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  readonly disabled: boolean;
+  readonly title: string;
+  readonly description: string;
+  readonly extension: string;
+  /** Shown while the option is ticked. */
+  readonly children: ReactNode;
+}
+
+function ExportOption({
+  checked,
+  onCheckedChange,
+  disabled,
+  title,
+  description,
+  extension,
+  children,
+}: ExportOptionProps) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+      <div className="flex items-start justify-between gap-3">
+        <Checkbox
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          disabled={disabled}
+          label={title}
+          description={description}
+        />
+        <span className="font-mono text-xs text-muted">{extension}</span>
+      </div>
+      {checked ? <div className="pl-6">{children}</div> : null}
+    </div>
+  );
+}
+
+function Setting({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-muted" aria-hidden="true">
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+interface TextListProps {
+  readonly heading: string;
+  readonly items: ReadonlyArray<string>;
+}
+
+function TextList({ heading, items }: TextListProps) {
+  return (
+    <div className="flex flex-col gap-1 text-xs">
+      <h3 className="m-0 font-semibold text-ink">{heading}</h3>
+      <ul className="m-0 list-none p-0 text-secondary">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface FolderRowProps {
+  readonly folder: ExportFolder | null;
+  readonly disabled: boolean;
+  readonly onChange: () => void;
+  readonly t: Messages;
+}
+
+function FolderRow({ folder, disabled, onChange, t }: FolderRowProps) {
+  return (
+    <>
+      <div className="flex items-center gap-2 text-secondary">
+        <span className="shrink-0 text-sm">{t.exportDialog.saveIn}</span>
+        <span className="min-w-0 flex-1 font-mono text-xs wrap-anywhere select-text">
+          {folder?.path}
+        </span>
+        <Button
+          size="sm"
+          className="shrink-0"
+          aria-label={t.exportDialog.changeFolderLabel}
+          disabled={disabled}
+          onClick={onChange}
+        >
+          {t.exportDialog.changeFolder}
+        </Button>
+      </div>
+      {folder?.problem ? <Banner tone="danger" title={t.errors[folder.problem]} /> : null}
+    </>
   );
 }

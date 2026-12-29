@@ -16,6 +16,7 @@ import {
   Conversation,
   CopyIcon,
   Dialog,
+  Disclosure,
   DownloadIcon,
   FilmIcon,
   FilterChips,
@@ -606,6 +607,16 @@ export function App() {
                 <Checkbox checked={true} disabled label="Disabled checked" />
                 <Checkbox checked={false} error label="Error state" />
               </div>
+            </div>
+
+            {/* Disclosure */}
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Disclosure
+              </h3>
+              <Disclosure label="More options">
+                <p className="m-0 text-xs text-muted">Settings most people never change.</p>
+              </Disclosure>
             </div>
 
             {/* Segmented Control, Filter Chips, Tabs */}
