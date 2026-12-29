@@ -64,10 +64,7 @@ test("a film can be worked on after an AI tool fails", async ({ madeUp, screen }
   await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
 
   await screen.getByRole("button", en.app.settingsLabel).click();
-  await screen
-    .getByRole("radiogroup", en.settings.planRole)
-    .getByRole("radio", en.tools.names.codex)
-    .click();
+  await screen.getByRole("combobox", en.settings.planRole).selectOption({ value: "codex" });
   await screen.getByRole("button", en.common.done).click();
   await madeUp.correctFilm("Make it shorter");
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();

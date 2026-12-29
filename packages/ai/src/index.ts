@@ -10,7 +10,7 @@ export {
   ToolId,
   ToolTimedOut,
 } from "./errors.ts";
-export { toolGuides, toolOptions } from "./catalog.ts";
+export { toolGuideUrl, toolGuides, toolOptions } from "./catalog.ts";
 export { toolFailureReason } from "./errors.ts";
 export { findTools, discoverTools } from "./find-tools.ts";
 export { planCut, reviseCut } from "./plan.ts";

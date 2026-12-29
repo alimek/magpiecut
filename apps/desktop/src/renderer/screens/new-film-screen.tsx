@@ -8,6 +8,8 @@ import type {
   PhotosAccess,
   Project,
   ProjectId,
+  Tool,
+  ToolId,
   Tools,
 } from "@magpiecut/core";
 import {
@@ -21,7 +23,10 @@ import {
   SidebarRow,
   TextField,
   ThumbnailImage,
+  ToolGuideCard,
+  ToolGuideRow,
 } from "@magpiecut/ui";
+import type { ReactNode } from "react";
 import type { Messages } from "../i18n/index.ts";
 import { cutDurationFrames, formatFramesShort } from "../rules/edit-rules.ts";
 
@@ -47,7 +52,10 @@ export interface NewFilmScreenProps {
   readonly onAddFromDisk: () => void;
   readonly tools: Tools;
   readonly toolsLoaded: boolean;
+  readonly toolGuides: ReadonlyArray<{ readonly id: Tool; readonly name: string }>;
+  readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly onOpenSettings: () => void;
+  readonly updateNotice?: ReactNode;
   readonly onPrimaryAction: () => void;
   readonly primaryBusy: boolean;
   readonly busyReason: string | null;
@@ -76,7 +84,10 @@ export function NewFilmScreen({
   onAddFromDisk,
   tools,
   toolsLoaded,
+  toolGuides,
+  onOpenToolGuide,
   onOpenSettings,
+  updateNotice,
   onPrimaryAction,
   primaryBusy,
   busyReason,
@@ -115,7 +126,27 @@ export function NewFilmScreen({
   const voiceValue =
     brief.voiceLanguage === "pl" ? "pl" : brief.voiceLanguage === "none" ? "none" : "en";
 
-  const onlyTool = tools.installed.length === 1 ? tools.installed[0] : undefined;
+  const usableTools = tools.installed.filter(
+    (item) => item.canAnswerAsJson || item.canLookAtPictures,
+  );
+  const onlyTool = usableTools.length === 1 ? usableTools[0] : undefined;
+  const allAiBlocked =
+    tools.installed.length > 0 &&
+    usableTools.length === 0 &&
+    tools.describe === null &&
+    tools.plan === null &&
+    (tools.jobs?.some(
+      (job) => (job.role === "describe" || job.role === "plan") && job.preference !== null,
+    ) ??
+      true);
+  const guides =
+    toolGuides.length > 0
+      ? toolGuides
+      : ([
+          { id: "claude", name: t.tools.fullNames.claude },
+          { id: "codex", name: t.tools.fullNames.codex },
+          { id: "antigravity", name: t.tools.fullNames.antigravity },
+        ] as const);
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -178,6 +209,8 @@ export function NewFilmScreen({
             </div>
           )}
         </ScrollArea>
+
+        {updateNotice ? <div className="mt-3 shrink-0">{updateNotice}</div> : null}
       </aside>
 
       {/* Main content */}
@@ -205,20 +238,41 @@ export function NewFilmScreen({
           ) : null}
 
           {toolsLoaded && tools.installed.length === 0 ? (
-            <Banner
-              tone="danger"
+            <ToolGuideCard
               title={t.tools.noneInstalledTitle}
               description={t.tools.noneInstalledDescription}
+              footerNote={t.tools.guideFooterNote}
+            >
+              {guides.map((guide) => (
+                <ToolGuideRow
+                  key={guide.id}
+                  name={guide.name}
+                  description={t.tools.guideDescriptions[guide.id]}
+                  actionLabel={t.tools.installGuide}
+                  onAction={() => onOpenToolGuide(guide.id)}
+                />
+              ))}
+            </ToolGuideCard>
+          ) : toolsLoaded && allAiBlocked ? (
+            <Banner
+              tone="warning"
+              title={t.tools.needsAttentionTitle}
+              description={t.tools.needsAttentionDescription}
               action={
                 <Button size="sm" variant="secondary" onClick={onOpenSettings}>
                   {t.common.openSettings}
                 </Button>
               }
             />
-          ) : toolsLoaded && onlyTool ? (
+          ) : toolsLoaded && onlyTool && projects.length === 0 ? (
             <Banner
-              tone="neutral"
-              title={t.tools.oneToolNote(t.tools.names[onlyTool.id])}
+              tone="positive"
+              title={t.tools.oneToolReadyTitle(t.tools.fullNames[onlyTool.id])}
+              description={
+                onlyTool.canMakePictures
+                  ? t.tools.oneToolReadyWithPictures
+                  : t.tools.oneToolReadyNoPictures
+              }
               action={
                 <Button size="sm" variant="ghost" onClick={onOpenSettings}>
                   {t.common.openSettings}

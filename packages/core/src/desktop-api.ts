@@ -1,4 +1,4 @@
-import { Tool, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
+import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
 import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
 import { Brief, ClipId, Cut, Project, ProjectId } from "./cut.ts";
@@ -262,9 +262,11 @@ export const desktopMethods = {
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),
   getToolGuides: method([], S.Array(ToolGuide)),
+  /** Opens a verified tool's official guide from the main process allow-list. */
+  openToolGuide: method([ToolId], S.Void),
   getUpdateState: method([], UpdateState),
   checkForUpdates: method([], UpdateState),
-  /** Always asks for confirmation in the native application. */
+  /** Installs a ready update after the user clicked Restart and Install in the notice card. */
   installUpdate: method([], UpdateState),
   getTools: method([], Tools),
   photosAccess: method([], PhotosAccess),

@@ -101,6 +101,27 @@ it("moves connections with their host, leaving music and scene times in place", 
   expect(next.scenes).toEqual(cut.scenes);
   expect(next.music).toEqual(cut.music);
 });
+it("inserts the last shot first without gaps and carries the displaced shots’ connections", () => {
+  const last = ClipId.make("last");
+  const source = {
+    ...cut,
+    video: [...cut.video.slice(0, 2), { ...shot, id: last, startFrame: 50, durationFrames: 15 }],
+    voiceScript: [{ id: ClipId.make("script"), text: "Last", startFrame: 52, durationFrames: 8 }],
+    music: cut.music.map((track) => ({ ...track, durationFrames: 65 })),
+    scenes: [],
+  };
+  const moved = Result.getOrThrow(editCut(source, { _tag: "Move", id: last, index: 0 }, context));
+  expect(moved.video.map((clip) => [clip.id, clip.startFrame, clip.durationFrames])).toEqual([
+    [last, 0, 15],
+    [first, 15, 25],
+    [second, 40, 25],
+  ]);
+  expect(moved.voiceScript?.[0]?.startFrame).toBe(2);
+  for (const track of [moved.voice, moved.graphics, moved.titles]) {
+    expect(track[0]?.startFrame).toBe(45);
+  }
+  expect(moved.music).toEqual(source.music);
+});
 it("moves lines that are not spoken yet like recorded ones", () => {
   const line = { ...overlay, id: ClipId.make("line"), text: "Voice" };
   const next = Result.getOrThrow(

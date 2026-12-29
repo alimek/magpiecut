@@ -14,7 +14,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Sound](sound.md)               | Working | Voice-over by a macOS voice and music the user picked. The user's own voice is built, not on screen yet |
 | [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                                                                 |
 | [Export](export.md)             | Working | Publishes finished MP4 and timeline exports in separate folders                                         |
-| [Updates](updates.md)           | Working | Checks for updates from the app menu and asks before restarting                                         |
+| [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu                    |
 
 Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
 

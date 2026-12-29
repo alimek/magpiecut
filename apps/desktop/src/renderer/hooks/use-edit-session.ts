@@ -122,15 +122,16 @@ export function useEditSession({
   const applyManualEdit = useCallback(
     async (edit: CutEdit) => {
       if (!activeProject || !activeCut) {
-        return;
+        return false;
       }
       const reply = await api.editCut(activeProject.id, activeCut.version, edit);
       if (reply._tag !== "Ok") {
         onError(reply.error);
-        return;
+        return false;
       }
       onCutCreated(activeProject.id, reply.value);
       setActiveCutVersion(reply.value.version);
+      return true;
     },
     [api, activeProject, activeCut, onCutCreated, onError],
   );

@@ -38,6 +38,14 @@ export {
 export { Progress, type ProgressProps, type ProgressTone } from "./components/progress.tsx";
 export { ScrollArea, type ScrollAreaProps } from "./components/scroll-area.tsx";
 export {
+  Select,
+  type SelectEntry,
+  type SelectOption,
+  type SelectOptionGroup,
+  type SelectProps,
+  type SelectSize,
+} from "./components/select.tsx";
+export {
   SegmentedControl,
   type SegmentedControlProps,
   type SegmentedOption,
@@ -66,6 +74,24 @@ export {
   type ToastTone,
   type ToastViewportProps,
 } from "./components/toast.tsx";
+export {
+  ToolGuideCard,
+  ToolGuideRow,
+  type ToolGuideCardProps,
+  type ToolGuideRowProps,
+} from "./components/tool-guide.tsx";
+export {
+  ToolJobRow,
+  type ToolJobRowProps,
+  type ToolJobStatus,
+  type ToolJobStatusTone,
+} from "./components/tool-job-row.tsx";
 export { Tooltip, type TooltipProps } from "./components/tooltip.tsx";
+export {
+  UpdateNotice,
+  type UpdateNoticeAction,
+  type UpdateNoticeProps,
+  type UpdateNoticeTone,
+} from "./components/update-notice.tsx";
 export * from "./icons.tsx";
 export { computeCheckedState, type CheckedState } from "./rules/selection.ts";
