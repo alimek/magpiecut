@@ -438,6 +438,8 @@ export function EditScreen({
     onRecordVoiceOver(activeVoiceId, corrections);
   };
 
+  const lost = preview?.lost ?? [];
+  const lostNames = lost.flatMap(({ filename }) => filename ?? []);
   const missingCloudCount = preview?.missingAssetIds.length ?? 0;
 
   return (
@@ -659,6 +661,21 @@ export function EditScreen({
 
         {/* Center preview stage */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden px-5 py-4">
+          {lost.length > 0 ? (
+            <Banner
+              tone="warning"
+              title={t.edit.lostTitle(lost.length)}
+              description={t.edit
+                .lostDescription(
+                  lostNames.length > 0
+                    ? `${lostNames.slice(0, 3).join(", ")}${lostNames.length > 3 ? "…" : "."}`
+                    : "",
+                )
+                .trim()}
+              className="w-full max-w-3xl"
+            />
+          ) : null}
+
           {missingCloudCount > 0 ? (
             <Banner
               tone="neutral"

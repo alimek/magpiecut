@@ -53,6 +53,12 @@ async function serve(file: string, request: Request) {
   return new Response(body, { status: range === null ? 200 : 206, headers });
 }
 
+/** A crossed-out picture in the middle of a frame of any shape. */
+const LOST_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<rect x="-2400" y="-2400" width="5040" height="5040" fill="#141414"/>
+<g fill="none" stroke="#6b6b6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(84 84) scale(3)">
+<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 9 9M14 13l2-2 5 5M2 2l20 20"/></g></svg>`;
+
 /** Work the app waits for before it quits. */
 type Track = <A>(work: Promise<A>) => Promise<A>;
 
@@ -153,8 +159,14 @@ export function media(store: Store, library: MediaLibrary["Service"], scratch: s
         { headers: { "Content-Type": "image/svg+xml" } },
       );
     }
+    if (hostname === "placeholder" && key === "lost") {
+      return new Response(LOST_PICTURE, { headers: { "Content-Type": "image/svg+xml" } });
+    }
     if (request.method === "GET" && hostname === "thumbnail" && /^[a-f0-9]{64}$/u.test(key)) {
-      return serveThumbnail(AssetId.make(key), signal, track);
+      const id = AssetId.make(key);
+      return Exit.isSuccess(await Effect.runPromiseExit(store.checkFile(id)))
+        ? serveThumbnail(id, signal, track)
+        : new Response(LOST_PICTURE, { headers: { "Content-Type": "image/svg+xml" } });
     }
     if (["GET", "HEAD"].includes(request.method)) {
       const file = hostname === "play" ? files.get(key) : undefined;

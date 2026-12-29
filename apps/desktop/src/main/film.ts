@@ -14,7 +14,14 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
-import type { Cut, ExportOptions, Project, MediaAsset, ResolvedMedia } from "@magpiecut/core";
+import type {
+  Cut,
+  ExportOptions,
+  LostFootage,
+  Project,
+  MediaAsset,
+  ResolvedMedia,
+} from "@magpiecut/core";
 import { exportFcpxml } from "@magpiecut/fcpxml";
 import type { MediaLibrary } from "@magpiecut/photos";
 import {
@@ -46,6 +53,7 @@ export function prepareCut(cut: Cut) {
 }
 type Film = { project: Project; cut: Cut; assets: ReadonlyArray<MediaAsset>; directory: string };
 const urlPlaceholder = "magpie-media://placeholder/video";
+const urlLost = "magpie-media://placeholder/lost";
 const format = ({ width, height, brief, frameRate }: Project) => ({
   width,
   height,
@@ -245,21 +253,32 @@ export function films(
     return { cut, media, generated, missingAssetIds: [...missingAssetIds] };
   });
   let offered: { cut: Cut["id"]; project: Project["id"]; ids: ReadonlySet<AssetId> } | undefined;
-  const preview = Effect.fnUntraced(function* (film: Film) {
+  const preview = Effect.fnUntraced(function* (film: Film, lost: ReadonlyArray<LostFootage>) {
     const { cut, media, generated, missingAssetIds } = yield* resolve(film);
+    const { width, height } = film.project;
+    const lostMedia = lost.flatMap(({ assetId }) =>
+      [assetId, AssetId.make(assetId + "-video")].map((id) => ({ assetId: id, width, height })),
+    );
     offered = { cut: film.cut.id, project: film.project.id, ids: new Set(missingAssetIds) };
     return {
       ...format(film.project),
       missingAssetIds,
+      lost,
       cut: publicCut(cut),
-      media: media.map((item) => ({ ...item, path: item.assetId })),
+      media: [
+        ...media.map((item) => ({ ...item, path: item.assetId })),
+        ...lostMedia.map((item) => ({ ...item, path: item.assetId, hasAudio: false })),
+      ],
       mediaUrls: {
-        assets: Object.fromEntries(
-          media.map((item) => [
-            item.assetId,
-            item.path ? url(item.path, item.assetId) : urlPlaceholder,
-          ]),
-        ),
+        assets: {
+          ...Object.fromEntries(
+            media.map((item) => [
+              item.assetId,
+              item.path ? url(item.path, item.assetId) : urlPlaceholder,
+            ]),
+          ),
+          ...Object.fromEntries(lostMedia.map((item) => [item.assetId, urlLost])),
+        },
         generated: Object.fromEntries(
           [...generated].map(([key, path]) => [opaque(key), url(path)]),
         ),
