@@ -66,6 +66,15 @@ const ProgressMessage = Schema.Struct({
   type: Schema.Literal("progress"),
 });
 
+const SampleMessage = Schema.Struct({
+  type: Schema.Literal("sample"),
+  sheets: Schema.Array(Schema.Array(Schema.Int)),
+  changes: Schema.Array(Schema.Int),
+  hasAudio: Schema.Boolean,
+  audioLeadMs: Schema.Int,
+  framesPerSecond: Schema.optionalKey(Schema.Finite),
+});
+
 const ImageMessage = Schema.Struct({
   atMs: Schema.optionalKey(Schema.Int),
   framesPerSecond: Schema.optionalKey(Schema.Finite),
@@ -116,6 +125,7 @@ export const HelperMessage = Schema.fromJsonString(
     HasPictureMessage,
     ProgressMessage,
     ImageMessage,
+    SampleMessage,
     PictureMessage,
     NotPictureMessage,
     ErrorMessage,

@@ -228,7 +228,7 @@ func writeFrames(of video: AVAsset, atMs times: [Int], maxPixels: Int, to folder
   }
 }
 
-private func frameGenerator(_ video: AVAsset, maxPixels: Int) -> AVAssetImageGenerator {
+func frameGenerator(_ video: AVAsset, maxPixels: Int) -> AVAssetImageGenerator {
   let generator = AVAssetImageGenerator(asset: video)
   generator.appliesPreferredTrackTransform = true
   generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)

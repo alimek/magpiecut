@@ -33,7 +33,7 @@ struct Helper {
         mayDownload: arguments.flag("download"))
     case "inspect": inspectPictures(paths: arguments.all("path"))
     case "preview": try await preview(arguments)
-    case "frames": try await frames(arguments)
+    case "sample", "frames": try await frames(arguments)
     default: throw Failure(.invalidArguments, "Unknown command \(arguments.command)")
     }
   }
@@ -63,7 +63,14 @@ struct Helper {
         try await libraryVideo(
           of: libraryAsset(arguments), mayDownload: arguments.flag("download"))
       }
-    try await writeFrames(of: video, atMs: times, maxPixels: maxPixels, to: folder)
+    if arguments.command == "sample" {
+      try await sample(
+        video, start: arguments.milliseconds("start-ms").first ?? 0,
+        length: arguments.positive("length-ms"), interval: arguments.positive("interval-ms"),
+        maxPixels: maxPixels, folder: folder)
+    } else {
+      try await writeFrames(of: video, atMs: times, maxPixels: maxPixels, to: folder)
+    }
   }
 
   private static func libraryAsset(_ arguments: Arguments) throws -> LibraryAsset {

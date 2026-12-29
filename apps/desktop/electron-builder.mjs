@@ -47,6 +47,8 @@ export default {
     entitlements: "build/entitlements.app.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     extendInfo: {
+      NSSpeechRecognitionUsageDescription:
+        "MagpieCut transcribes speech in the videos you choose on this Mac.",
       NSMicrophoneUsageDescription:
         "MagpieCut uses the microphone when you record a line of the voice-over yourself.",
       NSPhotoLibraryUsageDescription:

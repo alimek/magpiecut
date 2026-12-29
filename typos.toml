@@ -8,3 +8,5 @@ extend-exclude = [
 
 [default.extend-words]
 seeked = "seeked"
+# Audio file extension for Core Audio Format.
+caf = "caf"

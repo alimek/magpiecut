@@ -27,13 +27,19 @@ function index(
             return [];
           }
           const entries = [
-            { startMs: 0, endMs: durationMs ?? 0, quality: "good", summary: note.summary },
+            {
+              startMs: 0,
+              endMs: durationMs ?? 0,
+              kind: "scene",
+              quality: "good",
+              summary: note.summary,
+            },
             ...note.moments,
           ];
           return entries.flatMap((moment) => {
             const text = (moment.summary + " " + note.details).toLowerCase();
             return words.every((word) => text.includes(word))
-              ? [{ ...moment, item: id, kind: "scene" }]
+              ? [{ ...moment, item: id, kind: moment.kind ?? "scene" }]
               : [];
           });
         });

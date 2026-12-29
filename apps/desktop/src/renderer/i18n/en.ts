@@ -358,9 +358,10 @@ export const en: Messages = {
     footerDetails: (alreadyDescribed, cloudOnly) =>
       `${alreadyDescribed} already described.${cloudOnly ? ` ${cloudOnly} of those loaded only in iCloud.` : ""}`,
     qualityLabel: "Description quality",
+    qualityQuick: "Quick",
     qualityAuto: "Automatic",
     qualityHigh: "High",
-    qualityHint: "High quality sends larger frames again for items described from previews.",
+    qualityHint: "Quick samples every 5 seconds. High sends larger frames.",
     useSelected: (count) => `Use ${count} selected`,
     removeFromFilm: "Remove from film",
     clearSelection: "Clear selection",
@@ -389,7 +390,10 @@ export const en: Messages = {
       skipped: "Skipped",
     },
     describedProgress: (done, total) => `Described ${done} of ${total}`,
-    describingProgress: (done, total) => `Describing ${done} of ${total}…`,
+    describingProgress: (done, total) =>
+      !Number.isInteger(done)
+        ? "Describing " + Math.floor((100 * done) / total) + "%…"
+        : `Describing ${done} of ${total}…`,
     addFootage: "Add footage",
     describeRemaining: (count, renew) =>
       "Describe " + count + (renew ? " (" + renew + " again)" : ""),
@@ -411,6 +415,7 @@ export const en: Messages = {
       `Used in ${pluralEn(versions.length, "version", "versions")} ${joinEn.format(versions.map(String))}. Removing it leaves existing versions and the original untouched.`,
     removedToast: "Removed from film. Original stays where it is.",
     momentsHeading: "Moments in this shot",
+    momentKind: { scene: "Scene", event: "Event", speech: "Speech", sound: "Sound" },
     momentQuality: {
       strong: "Strong",
       good: "Good",
@@ -469,7 +474,8 @@ export const en: Messages = {
   },
   history: {
     ...historyDates("en"),
-    count: (done, total) => done + " of " + total,
+    count: (done, total) =>
+      !Number.isInteger(done) ? Math.floor((100 * done) / total) + "%" : done + " of " + total,
     from: (n) => ", from version " + n,
     failureTitle: "The correction didn’t work",
     unchangedFilm: "The film hasn’t changed.",

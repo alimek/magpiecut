@@ -1,3 +1,4 @@
+export type { VideoPart } from "./moments.ts";
 export { setToolTemporaryRoot } from "./tools/shared.ts";
 export { needsDescription } from "@magpiecut/core";
 export { describeFootage } from "./describe.ts";

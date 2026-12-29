@@ -26,6 +26,27 @@ const AudioMessage = Schema.Struct({
   type: Schema.Literal("audio"),
 });
 
+const CueMessage = Schema.Struct({
+  type: Schema.Literal("cue"),
+  summary: Schema.String,
+  startMs: Schema.Int,
+  endMs: Schema.Int,
+});
+
+const Transcript = Schema.Struct({
+  type: Schema.Literal("transcript"),
+  locale: Schema.String,
+  words: Schema.Array(
+    Schema.Struct({
+      summary: Schema.String,
+      startMs: Schema.Int,
+      endMs: Schema.Int,
+      confidence: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+    }),
+  ),
+});
+export type Transcript = typeof Transcript.Type;
+
 const LevelsMessage = Schema.Struct({
   levels: Schema.Array(Schema.Int),
   type: Schema.Literal("levels"),
@@ -47,7 +68,7 @@ const ErrorMessage = Schema.Struct({
 
 /** One line of the helper's output. Mirrors `Output.swift`. */
 const HelperMessage = Schema.fromJsonString(
-  Schema.Union([VoiceMessage, AudioMessage, LevelsMessage, ErrorMessage]),
+  Schema.Union([VoiceMessage, AudioMessage, LevelsMessage, CueMessage, Transcript, ErrorMessage]),
 );
 type HelperMessage = typeof HelperMessage.Type;
 
@@ -80,7 +101,7 @@ const TIMEOUT = "3 minutes";
 /** Runs the Swift helper to its end. Interrupting it stops the process. */
 export const makeHelper =
   (spawner: ChildProcessSpawner.ChildProcessSpawner["Service"], helperPath: string) =>
-  <Type extends "audio" | "levels" | "voice">(
+  <Type extends "audio" | "levels" | "voice" | "cue" | "transcript">(
     type: Type,
     args: ReadonlyArray<string>,
     stdin?: string,
