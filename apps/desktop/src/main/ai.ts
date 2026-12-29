@@ -1,6 +1,5 @@
 import { filmFrameRate, findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { descriptionFrames } from "./description-frames";
 import {
   setToolTemporaryRoot,
   describeFootage,
@@ -235,37 +234,6 @@ export function editing(
     const tool = tools.find((item) => item.info.id === selected);
     return { selected, sources: tool?.speech ? [tool.speech] : [] };
   });
-  /** Read together with the frames we describe, so it needs no extra look at the video. */
-  const frameRates = new Map<AssetId, number>();
-  const loadFrames =
-    (downloads: ReadonlySet<AssetId>) => (asset: MediaAsset, quality: "preview" | "high") => {
-      const folder = join(scratch, randomUUID());
-      const options = {
-        maxPixels: quality === "high" ? 1600 : 640,
-        allowDownload: downloads.has(asset.id),
-      };
-      const duration = asset.durationMs;
-      if (asset.kind !== "video" || !duration) {
-        return library.writePreview(asset, join(folder, "image.jpg"), options).pipe(
-          Effect.tap(() => store.checkFile(asset.id)),
-          Effect.map((frame) => [frame]),
-        );
-      }
-      const count = Math.min(quality === "high" ? 12 : 6, Math.ceil(duration / 500));
-      const times = Array.from({ length: count }, (_, i) =>
-        Math.floor((duration * (i + 0.5)) / count),
-      );
-      return library.writeFrames(asset, times, folder, options).pipe(
-        Effect.tap(() => store.checkFile(asset.id)),
-        Effect.tap(([frame]) =>
-          Effect.sync(() => {
-            if (frame?.framesPerSecond) {
-              frameRates.set(asset.id, frame.framesPerSecond);
-            }
-          }),
-        ),
-      );
-    };
   const describe = Effect.fnUntraced(function* (
     assets: ReadonlyArray<MediaAsset>,
     quality: DescriptionQuality,
@@ -279,7 +247,17 @@ export function editing(
     const total = assets.filter((asset) =>
       needsDescription(existing.get(asset.id), quality),
     ).length;
+    const partial = new Map<AssetId, number>();
+    // Automatic retries may request larger local frames without iCloud consent.
+    const loadFrames = descriptionFrames(
+      library,
+      scratch,
+      audioHelper,
+      quality === "high" ? downloads : new Set(),
+    );
     let done = 0;
+    const progress = () =>
+      report("describing", done + [...partial.values()].reduce((sum, n) => sum + n, 0), total);
     report("describing", done, total);
     if (!total) {
       return;
@@ -287,19 +265,23 @@ export function editing(
     yield* describeFootage(tool, {
       assets,
       existing,
-      // Automatic retries may request larger local frames without iCloud consent.
-      loadFrames: loadFrames(quality === "high" ? downloads : new Set()),
+      loadFrames: (asset, input, part) =>
+        loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
+      onProgress(id, fraction) {
+        partial.set(id, fraction);
+        progress();
+      },
       ...(model !== "default" && { model }),
       quality,
       language,
     }).pipe(
-      Stream.runForEach((described) =>
+      Stream.runForEach((description) =>
         Effect.gen(function* () {
-          const framesPerSecond = frameRates.get(described.assetId);
-          const description = { ...described, ...(framesPerSecond && { framesPerSecond }) };
+          partial.delete(description.assetId);
           yield* store.saveDescription(description);
           publish({ _tag: "Described", description });
-          report("describing", ++done, total);
+          done++;
+          progress();
         }),
       ),
       Effect.tap(() => Effect.sync(() => failures.delete("describe"))),

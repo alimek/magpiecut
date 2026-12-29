@@ -1,24 +1,32 @@
 # Descriptions
 
-AI looks at the footage the user chose and writes down what is in it. Films are planned from these notes, so the pictures don't have to be sent again.
+MagpieCut describes footage the user chooses from Photos or disk. Each item gets a summary and notes on people, place, light, movement, framing, readable text and flaws. People are described without guessing names.
 
-Each item gets one sentence that tells it apart, details an editor needs (people, place, light, camera movement, flaws) and, for a video, its moments with times, each rated strong, good or skip.
+Videos also get a list of moments. Each has a start, an end, a description and a rating of strong, good or skip. A scene can contain a shorter event, a spoken phrase and a sound at the same time. The details panel shows tenths of a second. Searching descriptions also finds spoken phrases and sound labels.
 
-## Rules
+## What the AI sees
 
-- Nothing is described before the user chooses it, and the app says how many items are new.
-- The AI tool gets small still frames under neutral names: up to 6 per item, or up to 12 larger ones when quality is high. In the automatic mode larger ones follow only when the tool wasn't sure.
-- Automatic mode uses only frames available on this Mac, even for a second look. Only the items approved in the iCloud download dialog may use the network. If no frames are available, the app reports which items need another try.
-- A description belongs to the item, not to the film. It is kept and used again in other films, so nothing is paid for twice.
-- The picker and film screen show how many items will be sent again. This includes older or unversioned descriptions and, at high quality, descriptions made from previews. Existing notes stay available until replaced.
-- New descriptions mark the main subject’s position when there is one and flag writing the viewer needs to read. Older notes still work without these details.
-- People are described, never named.
-- One item that fails doesn't stop the others.
+- Automatic and High sample about once a second. On this Mac, MagpieCut compares small pictures every quarter second and adds frames around up to ten of the strongest changes per minute. High uses larger pictures. Automatic tries larger local pictures if the model is unsure.
+- Quick takes a frame about every five seconds for a first pass. Automatic and High can replace a Quick video description later.
+- The tool gets sheets of up to 16 frames with times under them, under neutral file names. Long videos go a minute at a time. Progress updates after each part. Cancelling stops the current work. Only a complete description replaces the previous one.
+- MagpieCut moves estimated boundaries to the closest detected picture change or phrase edge within half a second. Times are stored in milliseconds from the start of the video.
 
-## Limits
+## What stays on this Mac
 
-The AI sees frames, not the whole video, and hears nothing. Times of moments are estimates.
+Apple's Sound Analysis identifies sounds such as laughter, applause and music. Speech recognition runs on device. The description language only sets the language of the visual notes.
+
+- MagpieCut tries up to three locally available languages from the Mac’s preferred languages, English and Polish, skipping repeats. It keeps the transcript with the highest mean word confidence, provided it scores at least 60%. Later parts try just that language. A silent opening leaves the choice open.
+- On macOS 26 or later it checks installed SpeechTranscriber and DictationTranscriber models. The fallback, also used on macOS 15, asks for speech recognition permission when an on-device SFSpeechRecognizer is available. It requires local processing. No models are downloaded. Without permission or a suitable recognizer, pictures and sound classification still work.
+- Speech stays in the original language. A phrase starts with its first word and ends with its last. Sentences, pauses of at least 0.6 seconds and a ten-second limit separate phrases. Audio overlaps by 1.5 seconds on each side so a phrase can continue across a minute boundary.
+
+The original is only read. Temporary audio stays on the Mac. The microphone is never used. The tool describing pictures receives no audio or transcript. When the user asks for a film, the planning tool gets the saved notes as text, including recognized words and sound labels.
+
+## Reuse and limits
+
+- Nothing is described before the user chooses it. Only items approved in the iCloud download dialog may use the network to fetch footage.
+- The picker and film screen count new and repeat requests. A description belongs to its item across films. Older notes still work, with unlabelled moments treated as scenes. They count toward the next refresh. High also refreshes descriptions made from previews.
+- Fast action between samples can be missed. Speech can be missed, especially at part boundaries or after a change of language. Sound labels and times are estimates. One unreadable item does not stop the rest.
 
 ## Code
 
-`describeFootage` in [`packages/ai`](../../packages/ai/README.md), the prompt in `packages/ai/src/prompts/describe-footage.ts`. Screen: [3](../design/README.md).
+See [describeFootage](../../packages/ai/src/describe.ts), the [prompt](../../packages/ai/src/prompts/describe-footage.ts), [sampling](../../native/photos-helper/Sources/PhotosHelper/Sample.swift) and [listening](../../native/audio-helper/Sources/AudioHelper/Listen.swift). See [screens 3 and 4](../design/README.md) for the details panel.

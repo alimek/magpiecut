@@ -31,7 +31,15 @@ const describe = (items: NonNullable<Data["items"]>) => ({
     moments:
       lengthMs === undefined
         ? []
-        : [{ endMs: lengthMs, quality: "strong", startMs: 0, summary: "The colours move." }],
+        : [
+            {
+              endMs: lengthMs,
+              kind: "scene",
+              quality: "strong",
+              startMs: 0,
+              summary: "The colours move.",
+            },
+          ],
     readableText: false,
     subject: null,
     summary: `Made-up footage ${item}`,

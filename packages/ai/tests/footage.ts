@@ -1,4 +1,4 @@
-import { AssetId } from "@magpiecut/core";
+import { AssetId, DESCRIPTION_PROMPT_VERSION } from "@magpiecut/core";
 import type { AssetDescription, MediaAsset } from "@magpiecut/core";
 import { Effect } from "effect";
 import type { AiTool, AskRequest } from "../src/tool.ts";
@@ -25,7 +25,7 @@ export const description = (
   inputQuality: "preview",
   model: "test",
   moments: [],
-  promptVersion: 1,
+  promptVersion: DESCRIPTION_PROMPT_VERSION,
   summary: name,
   ...changes,
 });

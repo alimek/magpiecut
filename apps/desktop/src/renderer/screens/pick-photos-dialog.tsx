@@ -465,11 +465,12 @@ export function PickPhotosDialog({
                     ariaLabel={t.pickPhotos.qualityLabel}
                     value={quality}
                     onValueChange={(value) => {
-                      if (value === "automatic" || value === "high") {
+                      if (value === "quick" || value === "automatic" || value === "high") {
                         onQualityChange(value);
                       }
                     }}
                     options={[
+                      { value: "quick", label: t.pickPhotos.qualityQuick },
                       { value: "automatic", label: t.pickPhotos.qualityAuto },
                       { value: "high", label: t.pickPhotos.qualityHigh },
                     ]}

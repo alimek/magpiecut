@@ -7,6 +7,9 @@ import type {
   Moment,
 } from "@magpiecut/core";
 import { DateTime, Effect, Schema, Stream } from "effect";
+import type { Scope } from "effect";
+import { joinParts, videoParts } from "./moments.ts";
+import type { VideoPart } from "./moments.ts";
 import { FootageNotDescribed } from "./errors.ts";
 import type { ToolFailed, ToolTimedOut } from "./errors.ts";
 import { describeFootagePrompt } from "./prompts/describe-footage.ts";
@@ -15,11 +18,21 @@ import type { AiTool } from "./tool.ts";
 
 const BATCH_SIZE = 4;
 const CONCURRENCY = 2;
-const MAX_FRAMES = { high: 12, preview: 6 };
 const TIMEOUT_MS = 5 * 60_000;
 
-/** A JPEG, PNG or WebP picture of an item. `atMs` is missing for a still photo. */
-export type Frame = { readonly atMs?: number; readonly path: string };
+/** A still, one timed frame, or a sheet with tile times in reading order. */
+export type Frame = {
+  readonly atMs?: number;
+  readonly timesMs?: ReadonlyArray<number>;
+  readonly path: string;
+};
+
+type Pictures = {
+  readonly frames: ReadonlyArray<Frame>;
+  readonly framesPerSecond?: number;
+  readonly changesMs?: ReadonlyArray<number>;
+  readonly audio?: ReadonlyArray<Moment>;
+};
 
 type InputQuality = AssetDescription["inputQuality"];
 
@@ -27,11 +40,13 @@ export type DescribeOptions<E, R> = {
   readonly assets: ReadonlyArray<MediaAsset>;
   /** What we know already, so nothing is paid for twice. */
   readonly existing: ReadonlyMap<AssetId, AssetDescription>;
-  /** Called right before the frames are needed: `high` only when `preview` was not enough. */
+  /** The scope holds pictures for one batch or part, including a possible higher quality retry. */
   readonly loadFrames: (
     asset: MediaAsset,
     quality: InputQuality,
-  ) => Effect.Effect<ReadonlyArray<Frame>, E, R>;
+    part?: VideoPart,
+  ) => Effect.Effect<Pictures, E, R | Scope.Scope>;
+  readonly onProgress?: (id: AssetId, fraction: number) => void;
   readonly language?: "en" | "pl";
   readonly model?: string;
   readonly quality: DescriptionQuality;
@@ -44,6 +59,7 @@ const DescribedItem = Schema.Struct({
   moments: Schema.Array(
     Schema.Struct({
       endMs: Schema.Finite,
+      kind: Schema.Literals(["scene", "event"]),
       quality: Schema.Literals(["strong", "good", "skip"]),
       startMs: Schema.Finite,
       summary: text,
@@ -58,59 +74,43 @@ const Answer = Schema.Struct({
   items: Schema.Array(DescribedItem).check(Schema.isMaxLength(BATCH_SIZE)),
 });
 
-/** Keeps moments inside the video, because the AI only estimates times between frames. */
-const fitMoments = (
-  moments: (typeof DescribedItem.Type)["moments"],
-  durationMs: number | undefined,
-): ReadonlyArray<Moment> => {
-  if (durationMs === undefined) {
-    return [];
-  }
-  const fit = (ms: number) => Math.min(durationMs, Math.max(0, Math.round(ms)));
-  return moments
-    .map((moment) => ({ ...moment, endMs: fit(moment.endMs), startMs: fit(moment.startMs) }))
-    .filter(({ endMs, startMs }) => endMs > startMs)
-    .toSorted((a, b) => a.startMs - b.startMs);
-};
-
-/** Spreads the choice over the whole item, first and last frame included. */
-const pickFrames = (frames: ReadonlyArray<Frame>, limit: number): ReadonlyArray<Frame> =>
-  frames.length <= limit
-    ? frames
-    : Array.from({ length: limit }, (_, index) =>
-        frames.at(Math.round((index * (frames.length - 1)) / (limit - 1))),
-      ).filter((frame) => frame !== undefined);
-
-type Item = { readonly asset: MediaAsset; readonly frames: ReadonlyArray<Frame> };
+type Item = Pictures & { readonly asset: MediaAsset; readonly part?: VideoPart };
 type Result = {
   readonly asset: MediaAsset;
   readonly description: AssetDescription;
   readonly sure: boolean;
+  readonly changesMs: ReadonlyArray<number>;
 };
 
 const buildPrompt = (items: ReadonlyArray<Item>, language = "en"): string => {
   const data = {
-    items: items.map(({ asset }, index) => ({
+    items: items.map(({ asset, part, changesMs }, index) => ({
       item: `a${index + 1}`,
       kind: asset.kind,
-      ...(asset.durationMs !== undefined && { lengthMs: asset.durationMs }),
+      ...(part && { lengthMs: part.lengthMs, changesMs }),
     })),
     pictures: items.flatMap(({ frames }, index) =>
-      frames.map(({ atMs }) => ({ item: `a${index + 1}`, ...(atMs !== undefined && { atMs }) })),
+      frames.map(({ atMs, timesMs }) => ({
+        timesMs,
+        item: `a${index + 1}`,
+        ...(atMs !== undefined && { atMs }),
+      })),
     ),
   };
   return `${describeFootagePrompt.text}\nWrite summaries and details in ${language === "pl" ? "Polish" : "English"}.\n\nData:\n${JSON.stringify(data)}`;
 };
 
-/** An item without pictures is reported at the end. The rest is still worth describing. */
 const load = <E, R>(
   loadFrames: DescribeOptions<E, R>["loadFrames"],
   asset: MediaAsset,
-  quality: InputQuality,
+  input: InputQuality,
+  part?: VideoPart,
 ) =>
-  loadFrames(asset, quality).pipe(
-    Effect.map((frames) => pickFrames(frames, MAX_FRAMES[quality])),
-    Effect.orElseSucceed((): ReadonlyArray<Frame> => []),
+  loadFrames(asset, input, part).pipe(
+    Effect.map((pictures): Item | undefined =>
+      pictures.frames.length ? { ...pictures, asset, ...(part && { part }) } : undefined,
+    ),
+    Effect.orElseSucceed(() => undefined),
   );
 
 /**
@@ -120,8 +120,12 @@ const load = <E, R>(
  */
 export const describeFootage = <E, R>(
   tool: AiTool,
-  { assets, existing, loadFrames, language, model, quality }: DescribeOptions<E, R>,
-): Stream.Stream<AssetDescription, FootageNotDescribed | ToolFailed | ToolTimedOut, R> =>
+  { assets, existing, loadFrames, language, model, quality, onProgress }: DescribeOptions<E, R>,
+): Stream.Stream<
+  AssetDescription,
+  FootageNotDescribed | ToolFailed | ToolTimedOut,
+  Exclude<R, Scope.Scope>
+> =>
   Stream.suspend(() => {
     const failed: Array<{ readonly assetId: AssetId; readonly reason: string }> = [];
 
@@ -136,44 +140,50 @@ export const describeFootage = <E, R>(
         timeoutMs: TIMEOUT_MS,
       }).pipe(Effect.catchTag("InvalidAnswer", () => Effect.succeed(undefined)));
       const describedAt = DateTime.formatIso(yield* DateTime.now);
-      return items.map(({ asset }, index): Result | undefined => {
-        const found = answer?.value.items.find(({ item }) => item === `a${index + 1}`);
-        return (
-          answer &&
-          found && {
-            asset,
-            description: {
-              assetId: asset.id,
-              describedAt,
-              details: found.details,
-              readableText: found.readableText,
-              ...(found.subject && { subject: found.subject }),
-              inputQuality,
-              model: answer.model,
-              moments: fitMoments(found.moments, asset.durationMs),
-              promptVersion: describeFootagePrompt.version,
-              summary: found.summary,
-            },
-            sure: found.sure,
-          }
-        );
-      });
+      return items.map(
+        ({ asset, part, changesMs, audio, framesPerSecond }, index): Result | undefined => {
+          const found = answer?.value.items.find(({ item }) => item === `a${index + 1}`);
+          return (
+            answer &&
+            found && {
+              asset,
+              description: {
+                assetId: asset.id,
+                describedAt,
+                details: found.details,
+                readableText: found.readableText,
+                ...(found.subject && { subject: found.subject }),
+                inputQuality,
+                ...(framesPerSecond && { framesPerSecond }),
+                model: answer.model,
+                moments: part ? [...found.moments, ...(audio ?? [])] : [],
+                promptVersion: describeFootagePrompt.version,
+                summary: found.summary,
+              },
+              sure: found.sure,
+              changesMs: changesMs ?? [],
+            }
+          );
+        },
+      );
     });
 
     const describeBatch = Effect.fnUntraced(function* (
       batch: ReadonlyArray<MediaAsset>,
-      inputQuality: InputQuality,
+      part?: VideoPart,
     ) {
+      const inputQuality =
+        quality === "high" ? "high" : part && quality === "quick" ? "quick" : "preview";
       const items: Array<Item> = [];
       for (const asset of batch) {
-        const frames = yield* load(loadFrames, asset, inputQuality);
-        if (frames.length > 0) {
-          items.push({ asset, frames });
+        const item = yield* load(loadFrames, asset, inputQuality, part);
+        if (item) {
+          items.push(item);
         } else {
           failed.push({ assetId: asset.id, reason: "There were no pictures of it to look at." });
         }
       }
-      if (items.length === 0) {
+      if (!items.length) {
         return [];
       }
       const first = yield* ask(items, inputQuality);
@@ -184,33 +194,61 @@ export const describeFootage = <E, R>(
           failed.push({ assetId: asset.id, reason: "The AI tool gave no usable description." });
         }
       }
-      return [...first, ...second].filter((result) => result !== undefined);
-    });
-
-    const improve = Effect.fnUntraced(function* ({ asset, description, sure }: Result) {
-      if (sure || description.inputQuality === "high") {
-        return description;
+      const results: Array<Result> = [];
+      for (const result of [...first, ...second]) {
+        if (!result) {
+          continue;
+        }
+        if (result.sure || quality !== "automatic") {
+          results.push(result);
+          continue;
+        }
+        const better = yield* load(loadFrames, result.asset, "high", part);
+        const [improved] = better ? yield* ask([better], "high") : [];
+        results.push(improved ?? result);
       }
-      const frames = yield* load(loadFrames, asset, "high");
-      const [better] = frames.length === 0 ? [] : yield* ask([{ asset, frames }], "high");
-      return better?.description ?? description;
+      return results;
+    }, Effect.scoped);
+
+    const describe = Effect.fnUntraced(function* (batch: ReadonlyArray<MediaAsset>) {
+      const [asset] = batch;
+      if (asset?.kind !== "video" || !asset.durationMs) {
+        return (yield* describeBatch(batch)).map((result) => result.description);
+      }
+      const parts = [];
+      for (const part of videoParts(asset.durationMs, quality)) {
+        const [result] = yield* describeBatch(batch, part);
+        if (!result) {
+          return [];
+        }
+        parts.push({ ...part, description: result.description, changesMs: result.changesMs });
+        const end = part.startMs + part.lengthMs;
+        if (end < asset.durationMs) {
+          onProgress?.(asset.id, end / asset.durationMs);
+        }
+      }
+      return [joinParts(parts)];
     });
 
-    const inputQuality = quality === "high" ? "high" : "preview";
-    // Large pictures go one item at a time, or a request becomes too big to send.
-    const size = quality === "high" ? 1 : BATCH_SIZE;
     const waiting = assets.filter(({ id }) => needsDescription(existing.get(id), quality));
-    const batches = Array.from({ length: Math.ceil(waiting.length / size) }, (_, index) =>
-      waiting.slice(index * size, (index + 1) * size),
-    );
-
+    const batches: Array<Array<MediaAsset>> = [];
+    for (const asset of waiting) {
+      const batch = batches.at(-1);
+      if (
+        quality !== "high" &&
+        asset.kind !== "video" &&
+        batch &&
+        batch.length < BATCH_SIZE &&
+        batch[0]?.kind !== "video"
+      ) {
+        batch.push(asset);
+      } else {
+        batches.push([asset]);
+      }
+    }
     return Stream.fromIterable(batches).pipe(
-      Stream.mapEffect((batch) => describeBatch(batch, inputQuality), {
-        concurrency: CONCURRENCY,
-        unordered: true,
-      }),
+      Stream.mapEffect(describe, { concurrency: CONCURRENCY, unordered: true }),
       Stream.flattenIterable,
-      Stream.mapEffect(improve, { concurrency: CONCURRENCY, unordered: true }),
       Stream.concat(
         Stream.suspend(() =>
           failed.length === 0

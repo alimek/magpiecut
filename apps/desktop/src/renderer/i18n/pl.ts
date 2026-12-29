@@ -362,9 +362,10 @@ export const pl: Messages = {
     footerDetails: (alreadyDescribed, cloudOnly) =>
       `Opisane: ${alreadyDescribed}.${cloudOnly ? ` Tylko w iCloud: ${cloudOnly} z wczytanych.` : ""}`,
     qualityLabel: "Jakość do opisu",
+    qualityQuick: "Szybka",
     qualityAuto: "Automatyczna",
     qualityHigh: "Wysoka",
-    qualityHint: "Wysoka wysyła większe klatki ponownie dla opisów z podglądu.",
+    qualityHint: "Szybka pobiera klatki co 5 sekund. Wysoka wysyła większe klatki.",
     useSelected: (count) => `Użyj ${count} wybranych`,
     removeFromFilm: "Usuń z filmu",
     clearSelection: "Wyczyść wybór",
@@ -393,7 +394,10 @@ export const pl: Messages = {
       skipped: "Odrzucone",
     },
     describedProgress: (done, total) => `Opisano ${done} z ${total}`,
-    describingProgress: (done, total) => `Opisywanie ${done} z ${total}…`,
+    describingProgress: (done, total) =>
+      !Number.isInteger(done)
+        ? "Opisywanie " + Math.floor((100 * done) / total) + "%…"
+        : `Opisywanie ${done} z ${total}…`,
     addFootage: "Dodaj materiały",
     describeRemaining: (count, renew) =>
       "Opisz " + count + (renew ? " (" + renew + " ponownie)" : ""),
@@ -414,6 +418,7 @@ export const pl: Messages = {
       `Użyte w ${versions.length === 1 ? "wersji" : "wersjach"} ${joinPl.format(versions.map(String))}. Usunięcie nie zmienia gotowych wersji ani oryginału.`,
     removedToast: "Usunięto z filmu. Oryginał zostaje na miejscu.",
     momentsHeading: "Momenty w ujęciu",
+    momentKind: { scene: "Scena", event: "Wydarzenie", speech: "Mowa", sound: "Dźwięk" },
     momentQuality: {
       strong: "Mocny",
       good: "Dobry",
@@ -472,7 +477,8 @@ export const pl: Messages = {
   },
   history: {
     ...historyDates("pl"),
-    count: (done, total) => done + " z " + total,
+    count: (done, total) =>
+      !Number.isInteger(done) ? Math.floor((100 * done) / total) + "%" : done + " z " + total,
     from: (n) => ", z wersji " + n,
     failureTitle: "Nie udało się wprowadzić poprawki",
     unchangedFilm: "Film pozostaje bez zmian.",
