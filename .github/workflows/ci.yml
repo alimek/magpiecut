@@ -32,8 +32,32 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  changes:
+    name: Changed parts
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      macos: ${{ steps.files.outputs.macos }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[] | .filename, .previous_filename // empty')"
+          macos='^(native/|apps/desktop/(build/|electron-builder|package\.json|vite\.config)|pnpm-(lock|workspace)\.yaml|\.node-version|\.swift-format|\.github/workflows/ci\.yml)'
+          if grep -qE "$macos" <<<"$files"; then macos=true; else macos=false; fi
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+
+  # The slowest job, so a pull request runs it only when it changes what the job checks. A skipped
+  # job satisfies the required check, and main always runs it.
   swift:
     name: Swift
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.macos != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -41,14 +65,33 @@ jobs:
         with:
           persist-credentials: false
       - run: swift format lint --strict --recursive native
-      - run: swift build --package-path native/photos-helper
-      - run: swift build --package-path native/audio-helper
+      - id: helpers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: helpers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          path: |
+            native/*/.build/release
+            native/*/.build/arm64-apple-macosx/release/magpie-*
+      - name: Build the helpers
+        if: steps.helpers.outputs.cache-hit != 'true'
+        run: |
+          swift build --package-path native/photos-helper -c release & photos=$!
+          swift build --package-path native/audio-helper -c release & audio=$!
+          wait "$photos"
+          wait "$audio"
+      # Restoring and saving 300 MB of packages here takes longer than downloading them.
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
-          cache: true
+          cache: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
-      - run: pnpm --filter @magpiecut/desktop package
+      - run: pnpm --filter @magpiecut/desktop build
+      # Compressing the DMG and the ZIP takes a minute, so only main does it.
+      - name: Package
+        working-directory: apps/desktop
+        env:
+          MAGPIECUT_DISTRIBUTION: "false"
+        run: pnpm exec electron-builder --config electron-builder.mjs --mac --arm64 --publish never ${{ github.event_name != 'push' && '--dir' || '' }}
 
   repository:
     name: Workflows, spelling, secrets
