@@ -9,111 +9,73 @@ The design lives in [Figma](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d)
 | [Foundations](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-876) | Colours, type, spacing, sizes, radii and shadows from `packages/ui/src/theme.css`   |
 | [Components](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=15-734)  | Every component with its variants. The description of each has the path of its code |
 | [Screens](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-877)     | The screens and their states, made only of components                               |
-| [Archive](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=0-1)        | The first prototype and screens the app no longer has. Don't copy from it           |
 
 The files of the logo and the app icon are in [docs/brand](../brand/README.md). The gallery in [`packages/ui/gallery`](../../packages/ui/gallery) shows the components as the code draws them.
 
 ## Screens
 
-| Screen                       | Figma                                                                             | Picture                                      | Feature                                     |
-| ---------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
-| New film                     | [36:420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-420)     | [1-new-film](1-new-film.png)                 | [Planning](../features/planning.md)         |
-| Picking from Photos          | [36:728](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-728)     | [2-pick-from-photos](2-pick-from-photos.png) | [Footage](../features/footage.md)           |
-| Footage and its descriptions | [36:3160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-3160)   | [3-footage](3-footage.png)                   | [Descriptions](../features/descriptions.md) |
-| Editing, first version       | [40:3798](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-3798)   | [4-edit-first-cut](4-edit-first-cut.png)     | [Planning](../features/planning.md)         |
-| Editing, after a correction  | [40:4851](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-4851)   | [5-edit-revised-cut](5-edit-revised-cut.png) | [Corrections](../features/corrections.md)   |
-| Export                       | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126) | [6-export](6-export.png)                     | [Export](../features/export.md)             |
-| Exported                     | [40:6516](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6516)   | [7-exported](7-exported.png)                 | [Export](../features/export.md)             |
+The owner accepted this design on 2026-12-29. The library, the new film and the film screens are not in the app yet: [issue #102](https://github.com/alimek/magpiecut/issues/102) builds them.
+
+| Screen                                | Figma                                                                               | Picture                                                | Feature                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| Library, choosing what the AI may use | [111:736](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=111-736)     | [01-library-sources](01-library-sources.png)           | [Footage](../features/footage.md)           |
+| Picking an album from Photos          | [36:728](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-728)       | [02-pick-from-photos](02-pick-from-photos.png)         | [Footage](../features/footage.md)           |
+| Library, being described              | [111:919](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=111-919)     | [03-library-describing](03-library-describing.png)     | [Descriptions](../features/descriptions.md) |
+| Library, what happens and when        | [112:443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-443)     | [04-library-moments](04-library-moments.png)           | [Descriptions](../features/descriptions.md) |
+| Models                                | [112:1242](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-1242)   | [05-models](05-models.png)                             | [Tools](../features/tools.md)               |
+| New film, the first message           | [112:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-1016)   | [06-new-film](06-new-film.png)                         | [Planning](../features/planning.md)         |
+| Film, the AI works and asks           | [113:2191](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=113-2191)   | [07-film-ai-asks](07-film-ai-asks.png)                 | [Planning](../features/planning.md)         |
+| Film, a change with effects           | [113:3295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=113-3295)   | [08-film-changed](08-film-changed.png)                 | [Corrections](../features/corrections.md)   |
+| Film, a shot selected                 | [116:36335](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-36335) | [09-film-shot-details](09-film-shot-details.png)       | [Corrections](../features/corrections.md)   |
+| Film, voice-over and music            | [116:36746](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-36746) | [10-film-voice-and-music](10-film-voice-and-music.png) | [Sound](../features/sound.md)               |
+| Export                                | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126)   | [11-export](11-export.png)                             | [Export](../features/export.md)             |
+| Exported                              | [40:6516](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6516)     | [12-exported](12-exported.png)                         | [Export](../features/export.md)             |
+
+What was decided:
+
+- **The chat leads.** It has the tall left column. The film and its timeline are beside it and always visible.
+- **The library is shared by all films.** The user chooses albums, the whole Photos library, folders or files. The AI describes them once, with times. A film starts with one message and the AI picks from the library.
+- **Details open when needed.** Selecting a shot, a voice line or the music opens its details beside the preview. Escape closes them.
+- **Models are one part of Settings**, next to the language. One row per job, and the user's own server.
+- **Rejected:** the chat as a narrow panel beside the old layout, because the chat didn't lead. The film inside the chat with the timeline on demand, because the user couldn't see what the AI was changing.
 
 These states have no picture here:
 
 | State                                                | Figma                                                                             |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| First start, no films                                | [40:6675](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6675)   |
-| Access to Photos not given                           | [39:5633](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5633)   |
-| Access to Photos limited                             | [39:5683](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5683)   |
-| No AI tool found                                     | [39:5733](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5733)   |
 | Settings                                             | [39:5833](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5833)   |
-| Describing footage, with cancel                      | [39:5883](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5883)   |
-| An error                                             | [39:5926](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5926)   |
-| Footage only in iCloud, before describing            | [42:7672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7672)   |
-| Footage only in iCloud, while editing                | [40:8231](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8231)   |
-| A file can’t be found, while editing                 | [76:22956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=76-22956) |
-| A file can’t be found, in Footage                    | [76:22963](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=76-22963) |
 | Export in progress                                   | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)   |
-| Voice-over and music                                 | [42:7715](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7715)   |
 | Voice-over and music, the whole panel                | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
-| A voice line past the end of the film                | [42:7718](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7718)   |
-| An update is downloading                             | [57:9985](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-9985)   |
-| An update is ready, while editing                    | [57:10040](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10040) |
 | Updates, every notice                                | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887) |
-| First start, no AI tool                              | [57:10054](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10054) |
-| First start, an AI tool found                        | [57:10063](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10063) |
-| Settings, no AI tool                                 | [57:10130](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10130) |
 | Settings, when a tool can’t do its job               | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462) |
-| Framing, the whole picture shown                     | [57:10072](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10072) |
-| Framing, the frame filled by the user                | [57:10086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10086) |
-| Recording your own voice                             | [57:10100](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10100) |
-| No access to the microphone                          | [57:10115](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10115) |
 | Your own voice, every state of a line                | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
-| The first recording, before macOS asks               | [63:13117](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13117) |
-| More for a line                                      | [63:13132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13132) |
 | Choosing a voice                                     | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147) |
 | Choosing a paid voice                                | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162) |
 | Export, a film for private use                       | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177) |
 | Export, a film with a credit                         | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194) |
-| The lines that keep a film private                   | [63:13211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13211) |
 | Exported, a film for private use                     | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226) |
 | Exported, a film with a credit                       | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243) |
-| Settings, choosing a tool                            | [67:21389](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21389) |
-| Describing is paused                                 | [67:21457](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21457) |
-| Describing is paused, choosing what comes next       | [67:21502](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21502) |
-| A correction is paused                               | [67:21547](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21547) |
-| The film is ready, a picture was skipped             | [67:21624](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21624) |
 | Export, a voice and a picture limit the film         | [67:21701](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21701) |
 | Export, a picture keeps the film private             | [67:21722](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21722) |
-| What limits the film, on the timeline                | [67:21742](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21742) |
-| Editing, the opening title                           | [67:21818](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21818) |
 | Words in the film, on bright, busy and dark pictures | [67:26612](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26612) |
 | Editing, every notice above the film                 | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847) |
 | Tools, notices and reasons in Polish                 | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023) |
 | Opened outside the app                               | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012) |
-| New film, after the first cut                        | [73:20945](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-20945) |
-| Editing a 9:16 film                                  | [73:21001](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21001) |
-| Editing a 9:16 film, the opening title               | [73:21015](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21015) |
-| Editing a 9:16 film, with a notice                   | [73:21058](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21058) |
-| Editing a 1:1 film                                   | [73:21044](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21044) |
-| Editing in a large window                            | [73:21065](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21065) |
-| Editing a 9:16 film in a large window                | [73:21079](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21079) |
 | Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
 | What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
-Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). The version list, corrections, job status, film list and export are in the app. Other rows note which parts are already available.
+Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37):
 
-| State                                  | Figma                                                                             | What it settles                                                                                                                      |
-| -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Versions of the film                   | [84:24274](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24274) | A button with the current version opens the list. It replaces one button per version                                                 |
-| 24 versions in the smallest window     | [84:24295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24295) | The list scrolls and ends above the correction field, which always stays visible                                                     |
-| A correction in progress               | [84:24316](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24316) | The user’s words, the time so far and Cancel                                                                                         |
-| A correction that failed               | [84:24337](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24337) | The words stay, with the reason, Try again and Edit                                                                                  |
-| Dragging a shot                        | [84:24358](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24358) | A line shows where the shot lands and its neighbours make room. The app has this. The look of the dragged shot is a design for later |
-| A very short film                      | [84:24379](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24379) | The film fills the width of the timeline. The app has this already                                                                   |
-| A job running, seen from Edit          | [84:24400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24400) | The top bar shows a job on every screen except the one that already shows it                                                         |
-| A job running, seen from Footage       | [84:24421](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24421) | The same, for a correction                                                                                                           |
-| Your films, with when each was changed | [84:24471](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24471) | Opening a film that has a cut goes to Edit                                                                                           |
-| Chosen files, open                     | [84:24527](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24527) | The user can take out one file or all. Originals stay where they are. The app has this already                                       |
-| A file taken out                       | [84:24583](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24583) | Undo is in the list. The app has this already                                                                                        |
-| Nothing selected in Photos             | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | The picker can still apply, which removes the source from the film. The app has this already                                         |
-| No tool can describe the footage       | [84:24766](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24766) | The line beside the button says so and has a button that fixes it. The app has this already                                          |
-| Before building the film               | [84:24822](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24822) | One line says which tool gets what and who pays. The app has this already                                                            |
-| Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this                                                                              |
-| Picking from Photos, limited access    | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already                                                 |
-| Export, more options and a project     | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time                                     |
-| Export, in Polish                      | [95:30314](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=95-30314) | The Polish texts of the dialog                                                                                                       |
-| Exported, only the film                | [84:25160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25160) | The finished window lists only what was made. The app has this already                                                               |
-| Exported, only a project               | [84:25177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25177) | The same, for Final Cut Pro. The app has this already                                                                                |
-| Exported, the film and a project       | [84:25194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25194) | The same, for both. The app has this already                                                                                         |
-| Voice-over with changed words          | [84:25211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25211) | Apply and Discard are on the changed line. The app has this already                                                                  |
+| State                               | Figma                                                                             | What it settles                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Nothing selected in Photos          | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | The picker can still apply, which removes the source from the film. The app has this already     |
+| Picking from Photos, no access      | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this                                          |
+| Picking from Photos, limited access | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already             |
+| Export, more options and a project  | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time |
+| Export, in Polish                   | [95:30314](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=95-30314) | The Polish texts of the dialog                                                                   |
+| Exported, only the film             | [84:25160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25160) | The finished window lists only what was made. The app has this already                           |
+| Exported, only a project            | [84:25177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25177) | The same, for Final Cut Pro. The app has this already                                            |
+| Exported, the film and a project    | [84:25194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25194) | The same, for both. The app has this already                                                     |
 
 ## Keeping Figma and code in step
 
@@ -127,6 +89,7 @@ Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). 
 1. Before writing code, change the component in Figma, or draw the new one, and build the screen from its instances. Say "not in code yet" in the description until the code has it. Get the owner's yes for a new screen or a new look. Small fixes don't need one.
 2. Export the frame at 1x over its picture here, in the pull request that changes the code.
 3. A new screen or component gets a row on this page.
+4. Draw options on the WIP page. When one is accepted, move it to Screens and Components, and delete the other options and the screens it replaces. The version history of the file keeps them.
 
 An agent with the Figma tools can read and edit a frame by its node ID.
 
@@ -135,6 +98,26 @@ An agent with the Figma tools can read and edit a frame by its node ID.
 The menu bar, context menus, open and save panels, confirming a transfer to an AI tool, a paid voice or a destructive action, notifications, progress on the Dock icon and the About window come from macOS. They are listed in [one frame](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395). Don't draw or build them again.
 
 ## Components
+
+Drawn and accepted, not in the code yet. One [picture](new-components.png) shows them all. The description of each in Figma has the path its code should get. When the code has it, move its row to the list above it belongs to.
+
+| Component          | Figma                                                                               | Belongs to        |
+| ------------------ | ----------------------------------------------------------------------------------- | ----------------- |
+| ChatStep           | [116:2846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2846)   | the design system |
+| ChatShot           | [116:2871](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2871)   | the design system |
+| ChatAnswer         | [116:2896](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2896)   | the design system |
+| MessageField       | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930)   | the design system |
+| TimelineEffect     | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965)   | the design system |
+| TimelineTransition | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988)   | the design system |
+| LibrarySourceRow   | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | the app           |
+| LibraryProgress    | [116:3060](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3060)   | the app           |
+| TimedMoment        | [116:3105](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3105)   | the app           |
+| MomentStrip        | [116:3132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3132)   | the app           |
+| ModelJobRow        | [116:3157](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3157)   | the app           |
+| OwnModelCard       | [116:3198](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3198)   | the app           |
+| FilmWorkspace      | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app           |
+
+The code still has some components of the screens this design replaces, such as `EditWorkspace` or `ChoiceGroup`. They are gone from Figma and go from the code with issue #102.
 
 From the design system:
 
@@ -146,7 +129,6 @@ From the design system:
 | Button                 | [18:461](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-461)     | [`button.tsx`](../../packages/ui/src/components/button.tsx)                             |
 | IconButton             | [18:828](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=18-828)     | [`button.tsx`](../../packages/ui/src/components/button.tsx)                             |
 | Checkbox               | [20:245](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-245)     | [`checkbox.tsx`](../../packages/ui/src/components/checkbox.tsx)                         |
-| Conversation           | [28:602](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-602)     | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)                 |
 | ConversationMessage    | [28:283](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-283)     | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)                 |
 | ConversationChange     | [28:241](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-241)     | [`conversation.tsx`](../../packages/ui/src/components/conversation.tsx)                 |
 | Dialog                 | [23:738](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-738)     | [`dialog.tsx`](../../packages/ui/src/components/dialog.tsx)                             |
@@ -215,23 +197,10 @@ From the app's screens:
 | FilmSidebar     | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | EmptyState      | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)     | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | PageHeading     | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| BriefField      | [32:1037](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1037)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceCard      | [32:1136](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1136)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceRow       | [32:1086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1086)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceFiles     | [84:2860](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2860)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceFileRow   | [84:2790](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2790)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ChoiceGroup     | [32:1152](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1152)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| StepFooter      | [32:1227](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1227)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | SectionLabel    | [35:2388](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2388)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | AlbumHeading    | [33:1492](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1492)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | PickerFooter    | [35:2446](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2446)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | FootageCard     | [32:1256](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1256)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| FootageDetails  | [32:1420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1420)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| MomentRow       | [32:1275](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1275)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| FactRow         | [32:1291](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1291)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| JobProgress     | [32:1344](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1344)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| EditWorkspace   | [34:3893](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=34-3893)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| EditSidebar     | [33:1034](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1034)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
 | FilmTitle       | [67:17252](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-17252) | [`TitleOverlay.tsx`](../../packages/render/src/composition/TitleOverlay.tsx)               |
 | VideoPreview    | [56:2545](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2545)   | [`preview-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/preview-panel.tsx)      |
 | PlayerBar       | [33:1278](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1278)   | [`preview-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/preview-panel.tsx)      |
