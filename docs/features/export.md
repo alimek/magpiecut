@@ -8,6 +8,7 @@
 - If an export fails, the reason is in the error log on this Mac. Help > Show Error Log in Finder opens it.
 - Each export gets its own folder, named after the film and its version. Exporting a version again makes another folder. The app builds everything in a private folder on the destination disk, removes it on failure or cancellation and publishes the finished folder in one rename.
 - Originals of the clips used are copied into the film's folder first. The dialog counts originals in iCloud. Only those specific items may download for this version. If another original leaves the Mac, reopen the dialog for a new count.
+- The copies stay only beside a timeline, which plays them. An export of the MP4 alone leaves just the film.
 - The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.
 - In Resolve, use the Text clips to edit the words. Resolve ignored the title markers in our test.
 - Before and after export, the app reports the strictest terms and combined credits for narration and generated pictures. A graphic without terms or a line in a macOS voice makes the film private. Check reference and third-party rights separately. See [Sound](sound.md).

@@ -29,41 +29,48 @@ export function ExportedDialog({
 }: ExportedDialogProps) {
   const rows: Array<{ readonly left: string; readonly right: string }> = [];
 
+  const editors: Array<"davinci" | "finalcut"> = [];
   for (const file of files) {
     const lower = file.toLowerCase();
     if (lower.endsWith(".mp4")) {
       rows.push({ left: file, right: t.exportedDialog.readyFilm(durationLabel) });
-    } else if (lower.includes("final cut") || lower.includes("finalcut")) {
+    } else if (lower.endsWith("(final cut).fcpxml")) {
       rows.push({ left: file, right: t.exportedDialog.finalcutTimeline });
+      editors.push("finalcut");
     } else {
       rows.push({ left: file, right: t.exportedDialog.davinciTimeline });
+      editors.push("davinci");
     }
   }
 
-  rows.push({
-    left: t.exportedDialog.footageRow,
-    right: t.exportedDialog.footageDetail(usedShotsCount),
-  });
-  if (cutContents.hasVoice || cutContents.hasMusic) {
+  if (editors.length > 0) {
     rows.push({
-      left: t.exportedDialog.audioRow,
-      right: t.exportedDialog.audioDetail(cutContents),
+      left: t.exportedDialog.footageRow,
+      right: t.exportedDialog.footageDetail(usedShotsCount),
     });
-  }
-  if (cutContents.hasGraphics || cutContents.hasTitles) {
-    rows.push({
-      left: t.exportedDialog.graphicsRow,
-      right: t.exportedDialog.graphicsDetail(cutContents),
-    });
+    if (cutContents.hasVoice || cutContents.hasMusic) {
+      rows.push({
+        left: t.exportedDialog.audioRow,
+        right: t.exportedDialog.audioDetail(cutContents),
+      });
+    }
+    if (cutContents.hasGraphics) {
+      rows.push({ left: t.exportedDialog.graphicsRow, right: t.exportedDialog.graphicsDetail });
+    }
   }
 
-  const hasTimelineExport = files.some((file) => file.toLowerCase().endsWith(".fcpxml"));
+  const title =
+    editors.length === 0
+      ? t.exportedDialog.filmReady
+      : editors.length === files.length
+        ? t.exportedDialog.projectReady
+        : t.exportedDialog.filmAndProjectReady;
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t.exportedDialog.title}
+      title={title}
       description={t.exportedDialog.savedTo(folderPath)}
       closeLabel={t.common.close}
       size="md"
@@ -90,14 +97,14 @@ export function ExportedDialog({
         ))}
       </div>
 
-      {hasTimelineExport ? (
-        <div className="flex flex-col gap-1 pt-1">
+      {editors.map((editor) => (
+        <div key={editor} className="flex flex-col gap-1 pt-1">
           <h4 className="m-0 text-xs font-semibold text-ink">
-            {t.exportedDialog.howToOpenHeading}
+            {t.exportedDialog.howToOpen[editor].heading}
           </h4>
-          <p className="m-0 text-xs text-secondary">{t.exportedDialog.howToOpenBody}</p>
+          <p className="m-0 text-xs text-secondary">{t.exportedDialog.howToOpen[editor].body}</p>
         </div>
-      ) : null}
+      ))}
     </Dialog>
   );
 }

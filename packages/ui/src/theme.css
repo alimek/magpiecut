@@ -195,9 +195,13 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Never on html: every size here is in rem, so it would shrink the whole interface. */
+  body {
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
-    -webkit-font-smoothing: antialiased;
   }
 
   [data-slot="scroll-area-viewport"] {

@@ -61,8 +61,8 @@ export const pl: Messages = {
       `${count} ${pluralPl(count, "plik jest", "pliki są", "plików jest")} tylko w iCloud`,
     description: (count, localCount) =>
       `${count} ${pluralPl(count, "wybrany plik wymaga", "wybrane pliki wymagają", "wybranych plików wymaga")} pobrania z iCloud przed opisaniem.${localCount > 0 ? ` ${localCount} ${pluralPl(localCount, "plik jest", "pliki są", "plików jest")} już na tym Macu.` : ""} Nic nie pobieramy bez Twojej decyzji.`,
-    downloadAndDescribe: (count) => `Pobierz i opisz (${count} w iCloud)`,
-    skipCloud: (localCount) => `Pomiń iCloud, opisz ${localCount} z tego Maca`,
+    downloadAndDescribe: "Pobierz i opisz wszystkie",
+    skipCloud: "Tylko pliki z tego Maca",
   },
   tools: {
     names: {
@@ -370,7 +370,7 @@ export const pl: Messages = {
     finalcutDescription: "Ta sama oś czasu w wariancie dla Final Cut.",
     resolutionLabel: "Rozdzielczość",
     codecLabel: "Kodek",
-    includedHeading: "Znajdziesz w DaVinci",
+    includedHeading: "Znajdziesz w projekcie",
     includedItems: (contents) => {
       const items: Array<string> = ["Ujęcia w pełnej jakości"];
       if (contents.hasVoice && contents.hasMusic) {
@@ -390,12 +390,14 @@ export const pl: Messages = {
       return items;
     },
     finishHeading: "Dokończysz tam ręcznie",
-    finishItems: ["Korekcja kolorów", "Efekty i przejścia DaVinci", "Końcowy render"],
+    finishItems: ["Korekcja kolorów", "Efekty i przejścia", "Końcowy render"],
     exportButton: "Eksportuj",
     destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
   },
   exportedDialog: {
-    title: "Film i projekt są gotowe",
+    filmReady: "Film jest gotowy",
+    projectReady: "Projekt jest gotowy",
+    filmAndProjectReady: "Film i projekt są gotowe",
     savedTo: (folder) => `Zapisane w ${folder}`,
     readyFilm: (duration) => `Gotowy film, ${duration}`,
     davinciTimeline: "Oś czasu do DaVinci Resolve",
@@ -411,15 +413,17 @@ export const pl: Messages = {
           ? "Lektor jako osobny plik"
           : "Muzyka jako osobny plik",
     graphicsRow: "Grafiki",
-    graphicsDetail: (contents) =>
-      contents.hasGraphics && contents.hasTitles
-        ? "Grafiki i napisy z przezroczystym tłem"
-        : contents.hasGraphics
-          ? "Grafiki z przezroczystym tłem"
-          : "Napisy z przezroczystym tłem",
-    howToOpenHeading: "Jak otworzyć w DaVinci",
-    howToOpenBody:
-      "Wybierz File → Import → Timeline i wskaż plik .fcpxml. Nie usuwaj folderu Media, bo projekt z niego korzysta. Oryginały w Photos zostają bez zmian.",
+    graphicsDetail: "Obrazy jako osobne pliki",
+    howToOpen: {
+      davinci: {
+        heading: "Jak otworzyć w DaVinci Resolve",
+        body: "Wybierz File → Import → Timeline i wskaż plik .fcpxml. Zachowaj cały folder, bo projekt korzysta z plików w środku.",
+      },
+      finalcut: {
+        heading: "Jak otworzyć w Final Cut Pro",
+        body: "Wybierz File → Import → XML i wskaż plik .fcpxml. Zachowaj cały folder, bo projekt korzysta z plików w środku.",
+      },
+    },
     showInFinder: "Pokaż w Finderze",
     backToEdit: "Wróć do montażu",
   },

@@ -33,7 +33,7 @@ test("an exported film is where the app says it is", async ({ madeUp, screen }) 
   await screen.getByRole("radio", "1080p").click();
   await screen.getByRole("radio", "H.264").click();
   await screen.getByRole("button", en.exportDialog.exportButton).click();
-  const exported = screen.getByRole("dialog", en.exportedDialog.title);
+  const exported = screen.getByRole("dialog", en.exportedDialog.filmAndProjectReady);
   // An error message disappears after a while, so don't wait past it.
   const problem = screen.getByRole("region", en.common.notifications).getByRole("listitem");
   await expect(exported.or(problem)).toBeVisible({ timeout: 60_000 });

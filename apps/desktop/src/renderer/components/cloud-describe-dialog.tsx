@@ -35,11 +35,11 @@ export function CloudDescribeDialog({
           </Button>
           {localCount > 0 ? (
             <Button variant="secondary" onClick={onSkipCloud}>
-              {t.cloudDescribe.skipCloud(localCount)}
+              {t.cloudDescribe.skipCloud}
             </Button>
           ) : null}
           <Button variant="primary" onClick={onDownloadAll}>
-            {t.cloudDescribe.downloadAndDescribe(cloudCount)}
+            {t.cloudDescribe.downloadAndDescribe}
           </Button>
         </>
       }
