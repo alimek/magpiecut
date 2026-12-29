@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { plainNotes, updateFailure } from "../src/main/update-policy";
+import { canInstallReadyUpdate, shouldShowUpdateNotice } from "../src/renderer/rules/update-rules";
 
 describe("reporting update failures", () => {
   it("distinguishes an empty GitHub feed from a failed connection", () => {
@@ -16,10 +17,63 @@ describe("reporting update failures", () => {
     expect(updateFailure(new Error("The update has an invalid signature"))).toBe("DamagedDownload");
   });
 });
+
 it("keeps the words, paragraphs and symbols in GitHub release notes", () => {
   expect(
     plainNotes(
       "<p>Video &amp; audio</p><ul><li>Fix <a href='https://example.org'>export</a></li><li>&#x2713; Faster</li></ul>",
     ),
   ).toBe("Video & audio\nFix export\n✓ Faster");
+});
+
+describe("update notice visibility and install guard", () => {
+  it("hides silent states and shows downloading and installing notices", () => {
+    expect(shouldShowUpdateNotice({ _tag: "Idle", installedVersion: "1.0.0" }, null, null)).toBe(
+      false,
+    );
+    expect(
+      shouldShowUpdateNotice({ _tag: "Checking", installedVersion: "1.0.0" }, null, null),
+    ).toBe(false);
+    expect(
+      shouldShowUpdateNotice({ _tag: "Deferred", installedVersion: "1.0.0" }, null, null),
+    ).toBe(false);
+    expect(shouldShowUpdateNotice({ _tag: "Current", installedVersion: "1.0.0" }, null, null)).toBe(
+      false,
+    );
+    expect(
+      shouldShowUpdateNotice(
+        { _tag: "Downloading", installedVersion: "1.0.0", version: "1.1.0", percent: 45 },
+        "1.1.0",
+        null,
+      ),
+    ).toBe(true);
+    expect(
+      shouldShowUpdateNotice({ _tag: "Installing", installedVersion: "1.0.0" }, "1.1.0", null),
+    ).toBe(true);
+  });
+
+  it("hides a postponed version until a newer version arrives or the app restarts", () => {
+    const v11 = { _tag: "Ready", installedVersion: "1.0.0", version: "1.1.0", notes: "" } as const;
+    const v12 = { _tag: "Ready", installedVersion: "1.0.0", version: "1.2.0", notes: "" } as const;
+    expect(shouldShowUpdateNotice(v11, null, null)).toBe(true);
+    expect(shouldShowUpdateNotice(v11, "1.1.0", null)).toBe(false);
+    expect(shouldShowUpdateNotice(v12, "1.1.0", null)).toBe(true);
+  });
+
+  it("never allows installing while a job or export is running", () => {
+    const ready = {
+      _tag: "Ready",
+      installedVersion: "1.0.0",
+      version: "1.1.0",
+      notes: "Notes",
+    } as const;
+    expect(canInstallReadyUpdate(ready, false)).toBe(true);
+    expect(canInstallReadyUpdate(ready, true)).toBe(false);
+    expect(
+      canInstallReadyUpdate(
+        { _tag: "Downloading", installedVersion: "1.0.0", version: "1.1.0", percent: 90 },
+        false,
+      ),
+    ).toBe(false);
+  });
 });

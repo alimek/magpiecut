@@ -9,6 +9,7 @@ import {
   Cloud,
   Copy,
   Download,
+  ExternalLink,
   Film,
   FolderOpen,
   Globe,
@@ -85,6 +86,7 @@ export const ChevronRightIcon = wrapIcon(ChevronRight, "ChevronRightIcon");
 export const CloudIcon = wrapIcon(Cloud, "CloudIcon");
 export const CopyIcon = wrapIcon(Copy, "CopyIcon");
 export const DownloadIcon = wrapIcon(Download, "DownloadIcon");
+export const ExternalLinkIcon = wrapIcon(ExternalLink, "ExternalLinkIcon");
 export const FilmIcon = wrapIcon(Film, "FilmIcon");
 export const FolderOpenIcon = wrapIcon(FolderOpen, "FolderOpenIcon");
 export const GlobeIcon = wrapIcon(Globe, "GlobeIcon");

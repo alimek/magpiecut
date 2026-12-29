@@ -1,5 +1,6 @@
-import type { DesktopError, ExportFormat, JobEvent, Tool } from "@magpiecut/core";
+import type { DesktopError, ExportFormat, JobEvent, Tool, UpdateFailure } from "@magpiecut/core";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
+import type { SettingsJobRole } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -63,8 +64,21 @@ export interface Messages {
     readonly downloadAndDescribe: string;
     readonly skipCloud: string;
   };
+  readonly updates: {
+    readonly downloadingTitle: (version: string) => string;
+    readonly readyTitle: (version: string) => string;
+    readonly whatsNew: string;
+    readonly restartAndInstall: string;
+    readonly later: string;
+    readonly installingTitle: string;
+    readonly failedTitle: string;
+    readonly busyNote: string;
+    readonly reasons: Record<UpdateFailure, string>;
+  };
   readonly tools: {
     readonly names: Record<Tool, string>;
+    readonly fullNames: Record<Tool, string>;
+    readonly guideDescriptions: Record<Tool, string>;
     readonly roles: {
       readonly scriptAndEdit: string;
       readonly describe: string;
@@ -77,7 +91,13 @@ export interface Messages {
     readonly checking: string;
     readonly noneInstalledTitle: string;
     readonly noneInstalledDescription: string;
-    readonly oneToolNote: (toolName: string) => string;
+    readonly guideFooterNote: string;
+    readonly installGuide: string;
+    readonly oneToolReadyTitle: (toolName: string) => string;
+    readonly oneToolReadyWithPictures: string;
+    readonly oneToolReadyNoPictures: string;
+    readonly needsAttentionTitle: string;
+    readonly needsAttentionDescription: string;
   };
   readonly settings: {
     readonly title: string;
@@ -89,7 +109,35 @@ export interface Messages {
     readonly describeRole: string;
     readonly planRole: string;
     readonly picturesRole: string;
-    readonly noToolsInstalled: string;
+    readonly speechRole: string;
+    readonly automaticOption: string;
+    readonly offOption: string;
+    readonly chosenAutomatic: (toolName: string) => string;
+    readonly chosenOff: string;
+    readonly chosenUnavailable: string;
+    readonly optionDisabledReason: {
+      readonly missing: string;
+      readonly incompatible: string;
+      readonly signedOut: string;
+      readonly limitReached: string;
+      readonly perUse: string;
+      readonly checkAccount: string;
+      readonly noVoices: string;
+      readonly failed: string;
+    };
+    readonly jobProblems: {
+      readonly missingAll: (role: SettingsJobRole) => string;
+      readonly missingChoice: (toolName: string, hasAlternative: boolean) => string;
+      readonly incompatible: (toolName: string, hasAlternative: boolean) => string;
+      readonly signedOut: (toolName: string, command: string, hasAlternative: boolean) => string;
+      readonly limitReached: (toolName: string, hasAlternative: boolean) => string;
+      readonly perUse: (toolName: string, hasAlternative: boolean) => string;
+      readonly checkAccount: (toolName: string, command: string, hasAlternative: boolean) => string;
+      readonly noVoices: string;
+      readonly failed: (toolName: string, hasAlternative: boolean) => string;
+    };
+    readonly installGuideAction: string;
+    readonly voiceGuideAction: string;
   };
   readonly closeUnsaved: {
     readonly title: string;

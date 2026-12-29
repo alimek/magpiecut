@@ -1,0 +1,218 @@
+import type { ToolBlock, ToolChoice, ToolId, ToolOption, Tools } from "@magpiecut/core";
+
+export const SETTINGS_JOB_ROLES = ["describe", "plan", "pictures", "speech"] as const;
+export type SettingsJobRole = (typeof SETTINGS_JOB_ROLES)[number];
+
+export type ToolJob = NonNullable<Tools["jobs"]>[number];
+
+type ToolProblemKind =
+  | "missingAll"
+  | "missingChoice"
+  | "incompatible"
+  | "signedOut"
+  | "limitReached"
+  | "perUse"
+  | "checkAccount"
+  | "noVoices"
+  | "failed";
+
+export interface ToolJobProblem {
+  readonly kind: ToolProblemKind;
+  readonly tool?: ToolOption;
+  readonly hasReadyAlternative: boolean;
+  readonly guideToolId?: ToolId;
+}
+
+export interface ToolJobRowModel {
+  readonly role: SettingsJobRole;
+  readonly selectValue: string;
+  readonly isOff: boolean;
+  readonly verifiedOptions: ReadonlyArray<ToolOption>;
+  readonly selectedOption: ToolOption | null;
+  readonly problem: ToolJobProblem | null;
+}
+
+/**
+ * Matches `selectTool` in `@magpiecut/core`: only verified, unblocked tools with either a
+ * signed-in subscription or a free local provider can be chosen.
+ */
+export function isToolOptionSelectable(option: ToolOption): boolean {
+  return (
+    option.verified &&
+    !option.blocked &&
+    ((option.account === "signedIn" && option.cost._tag === "Subscription") ||
+      (option.account === "local" && option.cost._tag === "Free"))
+  );
+}
+
+function problemFromReason(
+  reason: ToolBlock,
+  tool: ToolOption | undefined,
+  hasReadyAlternative: boolean,
+): ToolJobProblem {
+  const guideToolId =
+    reason === "missing" || reason === "incompatible" || reason === "noVoices"
+      ? tool?.id
+      : undefined;
+  switch (reason) {
+    case "missing":
+      return {
+        kind: "missingChoice",
+        ...(tool && { tool }),
+        hasReadyAlternative,
+        ...(guideToolId && { guideToolId }),
+      };
+    case "incompatible":
+      return {
+        kind: "incompatible",
+        ...(tool && { tool }),
+        hasReadyAlternative,
+        ...(guideToolId && { guideToolId }),
+      };
+    case "signedOut":
+      return { kind: "signedOut", ...(tool && { tool }), hasReadyAlternative };
+    case "limitReached":
+      return { kind: "limitReached", ...(tool && { tool }), hasReadyAlternative };
+    case "checkAccount":
+      return {
+        kind: tool?.cost._tag === "PerUse" ? "perUse" : "checkAccount",
+        ...(tool && { tool }),
+        hasReadyAlternative,
+      };
+    case "noVoices":
+      return {
+        kind: "noVoices",
+        ...(tool && { tool }),
+        hasReadyAlternative,
+        ...(guideToolId && { guideToolId }),
+      };
+    case "failed":
+    case "unverified":
+      return { kind: "failed", ...(tool && { tool }), hasReadyAlternative };
+  }
+}
+
+function problemFromOption(option: ToolOption, hasReadyAlternative: boolean): ToolJobProblem {
+  if (option.cost._tag === "PerUse") {
+    return { kind: "perUse", tool: option, hasReadyAlternative };
+  }
+  return problemFromReason(option.blocked ?? "checkAccount", option, hasReadyAlternative);
+}
+
+/**
+ * Computes the Settings row state for one job from what `Tools.jobs` actually reports.
+ * Unverified tools are filtered out and never offered.
+ */
+export function buildToolJobRowModel(role: SettingsJobRole, job: ToolJob): ToolJobRowModel {
+  const verifiedOptions = job.options.filter((option) => option.verified);
+  const isOff = job.preference === null;
+  const selectValue = isOff ? "off" : job.preference;
+  const selectedOption = job.selected
+    ? (verifiedOptions.find((option) => option.id === job.selected) ?? null)
+    : null;
+
+  if (isOff) {
+    return {
+      role,
+      selectValue,
+      isOff,
+      verifiedOptions,
+      selectedOption: null,
+      problem: null,
+    };
+  }
+
+  if (job.lastFailure) {
+    const failedOption = verifiedOptions.find((option) => option.id === job.lastFailure?.tool);
+    const hasReadyAlternative = verifiedOptions.some(
+      (option) => isToolOptionSelectable(option) && option.id !== job.lastFailure?.tool,
+    );
+    return {
+      role,
+      selectValue,
+      isOff,
+      verifiedOptions,
+      selectedOption,
+      problem: problemFromReason(job.lastFailure.reason, failedOption, hasReadyAlternative),
+    };
+  }
+
+  if (selectedOption) {
+    return {
+      role,
+      selectValue,
+      isOff,
+      verifiedOptions,
+      selectedOption,
+      problem: null,
+    };
+  }
+
+  if (job.preference !== "automatic") {
+    const preferredOption = verifiedOptions.find((option) => option.id === job.preference);
+    const hasReadyAlternative = verifiedOptions.some(
+      (option) => isToolOptionSelectable(option) && option.id !== job.preference,
+    );
+    return {
+      role,
+      selectValue,
+      isOff,
+      verifiedOptions,
+      selectedOption: null,
+      problem: preferredOption
+        ? problemFromOption(preferredOption, hasReadyAlternative)
+        : {
+            kind: "missingChoice",
+            hasReadyAlternative,
+          },
+    };
+  }
+
+  // Automatic with nothing selected: prefer reporting an installed-but-blocked verified tool
+  // over saying nothing is installed.
+  const installedBlocked = verifiedOptions.find((option) => option.blocked !== "missing");
+  if (installedBlocked) {
+    return {
+      role,
+      selectValue,
+      isOff,
+      verifiedOptions,
+      selectedOption: null,
+      problem: problemFromOption(installedBlocked, false),
+    };
+  }
+
+  const firstGuideId = role === "speech" ? undefined : verifiedOptions[0]?.id;
+  return {
+    role,
+    selectValue,
+    isOff,
+    verifiedOptions,
+    selectedOption: null,
+    problem: {
+      kind: "missingAll",
+      hasReadyAlternative: false,
+      ...(firstGuideId && { guideToolId: firstGuideId }),
+    },
+  };
+}
+
+/**
+ * Converts a Select option value back into a valid `ToolChoice`, rejecting unverified or
+ * non-selectable options.
+ */
+export function parseToolChoiceValue(
+  value: string,
+  verifiedOptions: ReadonlyArray<ToolOption>,
+): ToolChoice | undefined {
+  if (value === "automatic") {
+    return "automatic";
+  }
+  if (value === "off") {
+    return null;
+  }
+  const match = verifiedOptions.find(
+    (option) => option.id === value && isToolOptionSelectable(option),
+  );
+  return match?.id;
+}

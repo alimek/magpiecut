@@ -58,7 +58,32 @@ export function updates(send: (state: UpdateState) => void) {
     }
   });
   let asking = false;
+  const quitAndInstallNow = (ready: Extract<UpdateState, { _tag: "Ready" }>) =>
+    Effect.gen(function* () {
+      if (stopped || state !== ready) {
+        return state;
+      }
+      if (busy) {
+        return yield* Effect.fail("Busy" as const);
+      }
+      set({ _tag: "Installing", installedVersion });
+      yield* Effect.try({ try: () => autoUpdater.quitAndInstall(), catch: updateFailure }).pipe(
+        Effect.catch((error) => Effect.sync(() => fail(error))),
+      );
+      return state;
+    });
+  /** Called after the user clicks "Restart and Install" in the in-window notice card. */
   const install = Effect.gen(function* () {
+    if (busy || asking) {
+      return yield* Effect.fail("Busy" as const);
+    }
+    if (state._tag !== "Ready") {
+      return yield* Effect.fail("InvalidRequest" as const);
+    }
+    return yield* quitAndInstallNow(state);
+  });
+  /** Called from the native application menu item, which keeps its native confirmation question. */
+  const confirmAndInstall = Effect.gen(function* () {
     if (busy || asking) {
       return yield* Effect.fail("Busy" as const);
     }
@@ -85,14 +110,8 @@ export function updates(send: (state: UpdateState) => void) {
         }),
       ),
     );
-    if (response === 0 && !stopped && state === ready) {
-      if (busy) {
-        return yield* Effect.fail("Busy" as const);
-      }
-      set({ _tag: "Installing", installedVersion });
-      yield* Effect.try({ try: () => autoUpdater.quitAndInstall(), catch: updateFailure }).pipe(
-        Effect.catch((error) => Effect.sync(() => fail(error))),
-      );
+    if (response === 0) {
+      return yield* quitAndInstallNow(ready);
     }
     return state;
   });
@@ -101,7 +120,7 @@ export function updates(send: (state: UpdateState) => void) {
       return;
     }
     if (state._tag === "Ready") {
-      Effect.runFork(install);
+      Effect.runFork(confirmAndInstall);
     } else if (state._tag === "Failed" || state._tag === "Current") {
       void dialog.showMessageBox({
         message: "MagpieCut " + installedVersion,

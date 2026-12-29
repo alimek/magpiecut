@@ -191,6 +191,15 @@ export const toolGuides = knownTools.flatMap(({ id, name, command, installUrl })
   Schema.is(Tool)(id) ? [{ id, name, command, installUrl }] : [],
 );
 
+const allowedGuideUrls = new Map<ToolId, string>(
+  knownTools.flatMap((known) => (known.unverified ? [] : [[known.id, known.installUrl] as const])),
+);
+
+/** Official installation guide URL for a verified tool, from the fixed catalog allow-list. */
+export function toolGuideUrl(id: ToolId): string | undefined {
+  return allowedGuideUrls.get(id);
+}
+
 export function toolOptions(
   role: ToolRole,
   installed: ReadonlyArray<ToolInfo>,
