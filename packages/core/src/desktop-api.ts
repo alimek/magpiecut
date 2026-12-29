@@ -15,6 +15,7 @@ import { Thinking, Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "
 import {
   ModelServerError,
   ModelKeyAction,
+  ApiKey,
   ModelName,
   ModelServer,
   ModelCheck,
@@ -74,6 +75,17 @@ export const UpdateState = S.Union([
 export type UpdateState = typeof UpdateState.Type;
 const ToolGuide = S.Struct({ id: Tool, name: S.String, command: S.String, installUrl: S.String });
 
+export const MusicError = S.Literals([
+  "MusicKeyRefused",
+  "MusicBilling",
+  "MusicQuota",
+  "MusicBlocked",
+  "MusicOffline",
+  "MusicTimeout",
+  "MusicUnreadable",
+]);
+export type MusicError = typeof MusicError.Type;
+
 export const DesktopError = S.Literals([
   "InvalidRequest",
   "InvalidEdit",
@@ -86,6 +98,7 @@ export const DesktopError = S.Literals([
   "VoiceSourceFailed",
   "NoVoiceScript",
   "MusicUnusable",
+  ...MusicError.literals,
   "Busy",
   "StorageFailed",
   "DamagedFile",
@@ -117,7 +130,7 @@ export const DesktopError = S.Literals([
 export type DesktopError = typeof DesktopError.Type;
 const job = {
   jobId: S.String,
-  kind: S.Literals(["chat", "pictures", "export", "prepare", "voice", "music"]),
+  kind: S.Literals(["chat", "pictures", "export", "prepare", "voice", "music", "createMusic"]),
 };
 export type JobId = string;
 export const JobEvent = S.Union([
@@ -325,12 +338,17 @@ export const desktopMethods = {
   /** Never asks. macOS asks when the window starts recording for the first time. */
   microphoneAccess: method([], MicrophoneAccess),
   openMicrophoneSettings: method([], S.Void),
+  hasMusicKey: method([], S.Boolean),
+  /** False means the key was saved but the model list could not confirm it. */
+  saveMusicKey: method([ApiKey], S.Boolean),
+  removeMusicKey: method([], S.Void),
+  createMusic: method([ProjectId, version, S.NonEmptyString], S.String),
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
   removeMusic: method([ProjectId, version], Cut),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),
   getToolGuides: method([], S.Array(ToolGuide)),
   /** Opens a verified tool's official guide from the main process allow-list. */
-  openToolGuide: method([ToolId], S.Void),
+  openToolGuide: method([S.Union([ToolId, S.Literal("lyria")])], S.Void),
   getUpdateState: method([], UpdateState),
   checkForUpdates: method([], UpdateState),
   /** Installs a ready update after the user clicked Restart and Install in the notice card. */

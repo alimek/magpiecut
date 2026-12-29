@@ -20,9 +20,12 @@ import {
 import type { SettingsJobRole, ToolJobProblem } from "../rules/tool-rules.ts";
 import { ModelSelects } from "./model-selects.tsx";
 import type { ModelChoice } from "../rules/model-steps.ts";
+import { MusicKeyCard } from "./music-key-card.tsx";
+import type { MusicKeyProps } from "./music-key-card.tsx";
 import { ModelServerCard } from "./model-server-card.tsx";
 
 export interface SettingsDialogProps {
+  readonly musicKey: MusicKeyProps;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly language: Language;
@@ -322,7 +325,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
       }
     >
       <div className="flex items-start gap-6">
-        <section className="flex w-48 shrink-0 flex-col gap-3">
+        <section className="sticky top-0 flex w-48 shrink-0 flex-col gap-3">
           <h3 className="m-0 text-lg font-semibold">{t.settings.languageLabel}</h3>
           <SegmentedControl
             fill
@@ -353,7 +356,12 @@ export function SettingsDialog(props: SettingsDialogProps) {
               SETTINGS_JOB_ROLES.map((role) => <JobRow key={role} role={role} {...props} />)
             )}
           </div>
-          {open ? <ModelServerCard api={api} reloadTools={reloadTools} t={t} /> : null}
+          {open ? (
+            <>
+              <ModelServerCard api={api} reloadTools={reloadTools} t={t} />
+              <MusicKeyCard {...props.musicKey} api={api} t={t} />
+            </>
+          ) : null}
         </section>
       </div>
     </Dialog>

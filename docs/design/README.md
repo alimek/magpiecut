@@ -127,9 +127,9 @@ From the design system:
 | MessageField           | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930)   | [`message-field.tsx`](../../packages/ui/src/components/message-field.tsx)               |
 | ModelSteps             | [122:12660](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12660) | [`model-selects.tsx`](../../apps/desktop/src/renderer/components/model-selects.tsx)     |
 | ModelPopover           | [122:12672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12672) | [`model.tsx`](../../apps/desktop/src/renderer/screens/film/model.tsx)                   |
-| TextArea               | [124:13164](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13164) | `packages/ui/src/components/text-area.tsx`                                              |
-| MusicMaker             | [124:13250](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13250) | `apps/desktop/src/renderer/screens/film/music-maker.tsx`                                |
-| MusicKeyCard           | [124:13027](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13027) | `apps/desktop/src/renderer/components/music-key-card.tsx`                               |
+| TextArea               | [124:13164](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13164) | [`text-area.tsx`](../../packages/ui/src/components/text-area.tsx)                       |
+| MusicMaker             | [124:13250](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13250) | [`music-maker.tsx`](../../apps/desktop/src/renderer/screens/film/music-maker.tsx)       |
+| MusicKeyCard           | [124:13027](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13027) | [`music-key-card.tsx`](../../apps/desktop/src/renderer/components/music-key-card.tsx)   |
 | TimelineEffect         | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | TimelineTransition     | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | LibrarySourceRow       | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | [`library-source-row.tsx`](../../packages/ui/src/components/library-source-row.tsx)     |

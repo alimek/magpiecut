@@ -19,27 +19,26 @@ export const elevenSpeech = (command: string) =>
     stdin: JSON.stringify({ model_id: "eleven_multilingual_v2", text }),
   }));
 
-/** Separate film rights are required for music. No production caller until verified. */
+/** Effects stay disabled until verified. */
 export const elevenSound =
-  (command: string) =>
-  (kind: "music" | "effects", folder: string, prompt: string, durationMs: number) => {
-    const music = kind === "music";
+  (command: string) => (folder: string, prompt: string, durationMs: number) => {
     if (
       !prompt.trim() ||
       !Number.isInteger(durationMs) ||
-      durationMs < (music ? 3000 : 500) ||
-      durationMs > (music ? 600_000 : 30_000)
+      durationMs < 500 ||
+      durationMs > 30_000
     ) {
       return Effect.fail(
         new VoiceSourceFailed({ source: "elevenlabs", message: "Check the prompt and duration." }),
       );
     }
-    const route = music ? ["music", "compose"] : ["text-to-sound-effects", "convert"];
-    const body = music
-      ? { model_id: "music_v2_5", prompt, music_length_ms: durationMs, force_instrumental: true }
-      : { model_id: "eleven_text_to_sound_v3", text: prompt, duration_seconds: durationMs / 1000 };
+    const body = {
+      model_id: "eleven_text_to_sound_v3",
+      text: prompt,
+      duration_seconds: durationMs / 1000,
+    };
     return generateAudio("elevenlabs", command, folder, (output) => ({
-      args: [...route, "--json", "-", "--output", output],
+      args: ["text-to-sound-effects", "convert", "--json", "-", "--output", output],
       stdin: JSON.stringify(body),
     }));
   };

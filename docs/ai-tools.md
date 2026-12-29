@@ -20,6 +20,15 @@ Checked 29 December 2026 on macOS 27.2. **T** means tried with the existing sign
 
 The last five are documentation checks only. No installation, new login, API key, paid generation or playback. Timings below are single wall-clock measurements including startup. No account was deliberately exhausted. Where a command wasn't tried, actual bytes, duration, latency, extra copies, marks and exact CLI error text are unknown unless specified.
 
+## Google Lyria 4
+
+Checked against the documentation on 29 December 2026. The app uses the [Gemini API](https://aistudio.google.com/docs/music-generation) directly with a [Google AI Studio key](https://aistudio.google.com/apikey). The end-to-end test uses a local substitute and a silent MP3. No paid generation was tried.
+
+- `lyria-4` returns 48 kHz stereo MP3 or WAV, about 45 seconds to five minutes. MagpieCut requests MP3 and asks for a duration and no vocals in the prompt. Google embeds an inaudible SynthID watermark.
+- [Pricing](https://aistudio.google.com/docs/pricing#lyria-4) is $0.10 per request on a paid project. [Safety blocks](https://aistudio.google.com/docs/music-generation#billing) that return no audio are free. Cancellation does not guarantee a refund.
+- The [Interactions API](https://aistudio.google.com/api-reference/interactions-api/create-interaction) receives `store: false` to disable later retrieval. Under [Google’s terms](https://aistudio.google.com/docs/terms), paid content is not used to improve its products. Google claims no ownership of output and permits professional use. The user remains responsible for what they publish.
+- Standard [ElevenLabs music plans](https://elevenlabs.io/music-terms) exclude film. [Suno MCP](https://help.suno.com/en/categories/2817153-suno-mcp-beta) is an assistant beta without a documented file download. ChatGPT Sound has no API route.
+
 ## What a subscription covers
 
 - **Codex.** [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) can make synthetic narration, instrumental music, ambience and effects on paid ChatGPT plans on web and desktop. OpenAI excludes the API. Neither that article nor the [CLI reference](https://developers.openai.com/codex/cli/reference) documents a restricted `codex exec` command for saving those audio files. The app turns off apps and plug-ins. Don't infer a command from a tool in a chat session.

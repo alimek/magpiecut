@@ -1,6 +1,9 @@
+import { existsSync } from "node:fs";
+import { ffprobePath } from "../../packages/render/src/index.ts";
+import { musicServer } from "./music.ts";
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { dirname, delimiter, join, resolve } from "node:path";
 import { test as base } from "@e2e-dev/electron";
 import { expect } from "e2e";
 import { en } from "../../apps/desktop/src/renderer/i18n/en.ts";
@@ -19,6 +22,7 @@ const writeProgram = async (file: string, args: ReadonlyArray<string>) => {
 };
 
 type MadeUp = {
+  readonly music: Awaited<ReturnType<typeof musicServer>>;
   /** Makes the named AI tool answer every request with an error. */
   readonly breakTool: (tool: "claude" | "codex") => Promise<void>;
   /** Asks for a change to the film on screen. */
@@ -77,6 +81,15 @@ export const test = base.extend<{ madeUp: MadeUp }>({
         .map(({ command }) => writeProgram(join(tools, command), ["--eval", ""])),
     ]);
 
+    const music = await musicServer();
+    const audio = join(tools, "magpie-audio");
+    const nativeAudio = existsSync("native/audio-helper/.build/release/magpie-audio");
+    if (!nativeAudio) {
+      await writeProgram(audio, [
+        script("audio-helper.ts"),
+        join(dirname(ffprobePath()), "ffmpeg"),
+      ]);
+    }
     const start: MadeUp["start"] = async (language = "en") => {
       await app.open({
         env: {
@@ -85,6 +98,8 @@ export const test = base.extend<{ madeUp: MadeUp }>({
           HOME: home,
           CODEX_HOME: codex,
           MAGPIECUT_PHOTOS_HELPER: photosHelper,
+          MAGPIECUT_TEST_MUSIC_PORT: music.port,
+          ...(!nativeAudio && { MAGPIECUT_AUDIO_HELPER: audio }),
           PATH: [tools, process.env["PATH"]].join(delimiter),
         },
         launchArguments: [`--lang=${language}`, "--mute-audio"],
@@ -109,25 +124,30 @@ export const test = base.extend<{ madeUp: MadeUp }>({
         timeout: 20_000,
       });
     };
-    await provide({
-      describe,
-      breakTool: (tool) => writeFile(brokenFile(tool), ""),
-      correctFilm: async (instruction) => {
-        await screen.getByRole("textbox", en.edit.promptAriaLabel).fill(instruction);
-        await screen.getByRole("button", en.edit.sendLabel).click();
-      },
-      home,
-      makeFilm: async (name) => {
-        await describe();
-        await screen.getByRole("textbox", en.film.prompt).fill(name);
-        await screen.getByRole("button", en.edit.sendLabel).click();
-        // The first film starts every tool for the first time, which can be slow on a cold machine.
-        await expect(screen.getByRole("button", en.edit.versionLabel(1))).toBeVisible({
-          timeout: 20_000,
-        });
-      },
-      start,
-    });
+    try {
+      await provide({
+        music,
+        describe,
+        breakTool: (tool) => writeFile(brokenFile(tool), ""),
+        correctFilm: async (instruction) => {
+          await screen.getByRole("textbox", en.edit.promptAriaLabel).fill(instruction);
+          await screen.getByRole("button", en.edit.sendLabel).click();
+        },
+        home,
+        makeFilm: async (name) => {
+          await describe();
+          await screen.getByRole("textbox", en.film.prompt).fill(name);
+          await screen.getByRole("button", en.edit.sendLabel).click();
+          // The first film starts every tool for the first time, which can be slow on a cold machine.
+          await expect(screen.getByRole("button", en.edit.versionLabel(1))).toBeVisible({
+            timeout: 20_000,
+          });
+        },
+        start,
+      });
+    } finally {
+      music.close();
+    }
     await app.close();
     await rm(folder, { force: true, recursive: true });
   },

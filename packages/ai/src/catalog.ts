@@ -155,7 +155,7 @@ export const knownTools: ReadonlyArray<KnownTool> = [
     name: "ElevenLabs",
     command: "elevenlabs",
     installUrl: "https://github.com/elevenlabs/cli",
-    roles: ["speech", "music", "effects", "pictures", "video"],
+    roles: ["speech", "effects", "pictures", "video"],
     cost: perUse,
     copies: "provider",
     unverified: true,
@@ -196,7 +196,10 @@ const allowedGuideUrls = new Map<ToolId, string>(
 );
 
 /** Official installation guide URL for a verified tool, from the fixed catalog allow-list. */
-export function toolGuideUrl(id: ToolId): string | undefined {
+export function toolGuideUrl(id: ToolId | "lyria"): string | undefined {
+  if (id === "lyria") {
+    return "https://aistudio.google.com/apikey";
+  }
   return allowedGuideUrls.get(id);
 }
 

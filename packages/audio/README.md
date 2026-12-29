@@ -1,6 +1,6 @@
 # @magpiecut/audio
 
-Gives a planned cut its sound: every line of the script spoken by a voice or by the user, and a music file the user picked. By itself it is free, offline and sends nothing anywhere.
+Gives a planned cut its sound: every line of the script spoken by a voice or by the user, and a music file the user picked or created. By itself it is free, offline and sends nothing anywhere.
 
 ```ts
 import { addMusic, AudioProvider, recordVoiceOver } from "@magpiecut/audio";
@@ -42,7 +42,7 @@ Recordings are WAV files in the project's `voice` folder. Older versions still p
 
 How it is placed is described in [`packages/core`](../core/README.md#voice-over-and-music).
 
-**The user is responsible for the rights to the music.** MagpieCut doesn't check them. Say so where the file is picked.
+**The user is responsible for the rights to imported music.** MagpieCut doesn't check them. Say so where the file is picked.
 
 ## The helper's protocol
 

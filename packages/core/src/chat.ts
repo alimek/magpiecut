@@ -96,7 +96,7 @@ export const chatTools = {
   },
   edit_film: {
     description:
-      "Apply changes atomically in order. Use _tag. film sets title, voiceLanguage or first-version aspectRatio. Zero-based indices update after each change. add appends by default. Shot startMs is in source, durationMs on screen. replace keeps length. Speed preserves source action. Transitions need spare footage on both sides. Null clears effects. titles, voice and music replace tracks, timed from film start.",
+      "Apply changes atomically in order. Use _tag. film sets title, voiceLanguage or first-version aspectRatio. Zero-based indices update after each change. add appends by default. Shot startMs is in source, durationMs on screen. replace keeps length. Speed preserves source action. Transitions need spare footage on both sides. Null clears effects. titles and voice replace tracks, timed from film start. music sets a description.",
     input: S.Struct({ changes: S.Array(FilmChange).check(S.isMinLength(1), S.isMaxLength(300)) }),
   },
   show_moments: {

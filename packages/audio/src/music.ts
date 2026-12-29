@@ -4,7 +4,7 @@ import { copyFile, rename, stat } from "node:fs/promises";
 import { join, parse } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { DEFAULT_MUSIC_GAIN_DB, placeMusic } from "@magpiecut/core";
-import type { Cut, NewVersion } from "@magpiecut/core";
+import type { Cut, NewVersion, UseTerms } from "@magpiecut/core";
 import { Effect } from "effect";
 import { AudioProvider } from "./audio-provider.ts";
 import { MusicUnusable } from "./errors.ts";
@@ -20,6 +20,8 @@ export type MusicOptions = {
   readonly cut: Cut;
   /** Absolute path of the file the user picked. It is only read. */
   readonly file: string;
+  readonly title?: string;
+  readonly use?: UseTerms;
   readonly gainDb?: number;
   readonly newVersion: NewVersion;
   readonly projectFolder: string;
@@ -36,13 +38,14 @@ const safeName = (title: string) =>
 export const addMusic = Effect.fn("addMusic")(function* ({
   cut,
   file,
+  title = parse(file).name,
+  use,
   gainDb = DEFAULT_MUSIC_GAIN_DB,
   newVersion,
   projectFolder,
 }: MusicOptions) {
   const provider = yield* AudioProvider;
-  const { ext, name: title } = parse(file);
-  const extension = ext.toLowerCase();
+  const extension = parse(file).ext.toLowerCase();
   if (!accepted.has(extension)) {
     return yield* new MusicUnusable({
       message: `Music can be ${MUSIC_EXTENSIONS.join(", ")}.`,
@@ -68,7 +71,13 @@ export const addMusic = Effect.fn("addMusic")(function* ({
       yield* writing(() => pipeline(createReadStream(copy), hash));
       const suffix = hash.digest("hex").slice(0, 8);
       const name = `${safeName(title)}-${suffix}${converted ? ".wav" : extension}`;
-      const track = { durationMs, gainDb, path: `${MUSIC_FOLDER}/${name}`, title };
+      const track = {
+        ...(use && { use }),
+        durationMs,
+        gainDb,
+        path: `${MUSIC_FOLDER}/${name}`,
+        title,
+      };
       const placed = yield* Effect.fromResult(placeMusic(cut, track, newVersion)).pipe(
         Effect.mapError(
           () =>

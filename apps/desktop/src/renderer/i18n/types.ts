@@ -145,6 +145,16 @@ export interface Messages {
     readonly chosenAutomatic: (toolName: string) => string;
     readonly noCompatibleModel: string;
     readonly hints: Record<SettingsJobRole, string>;
+    readonly music: {
+      readonly hint: string;
+      readonly key: string;
+      readonly billing: string;
+      readonly saved: string;
+      readonly unchecked: string;
+      readonly get: string;
+      readonly save: string;
+      readonly remove: string;
+    };
     readonly server: {
       readonly title: string;
       readonly hint: string;
@@ -330,6 +340,7 @@ export interface Messages {
     readonly sendLabel: string;
     readonly thinkingLabel: string;
     readonly recordScriptLaneInvite: string;
+    readonly musicLaneInvite: string;
     readonly tracks: {
       readonly captions: string;
       readonly video: string;
@@ -383,7 +394,14 @@ export interface Messages {
       readonly currentMusic: string;
       readonly noMusicSelected: string;
       readonly pickMusicFile: string;
-      readonly suggestedKeywords: string;
+      readonly description: string;
+      readonly placeholder: string;
+      readonly create: string;
+      readonly making: string;
+      readonly cost: string;
+      readonly cancelNote: string;
+      readonly noKey: string;
+      readonly setup: string;
       readonly ownVoiceNotice: string;
       readonly removeMusic: string;
       readonly musicTooShort: string;

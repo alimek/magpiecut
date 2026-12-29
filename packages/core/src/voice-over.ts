@@ -105,9 +105,12 @@ export const FilmUse = Schema.Struct({
 });
 export type FilmUse = typeof FilmUse.Type;
 
-/** As for narration, an older file without terms is safe only for a private draft. */
-export function filmUse(cut: Pick<Cut, "graphics" | "voice" | "voiceScript">): FilmUse {
+/** As for narration, an older graphic without terms is private. Users supply rights for imported music. */
+export function filmUse(
+  cut: Pick<Cut, "graphics" | "voice" | "voiceScript"> & Partial<Pick<Cut, "music">>,
+): FilmUse {
   const narration = narrationUse(cut);
+  const music = cut.music?.[0]?.use;
   const pictures = cut.graphics.map(({ id, use }) => ({
     id,
     allows: use?.allows ?? "private",
@@ -118,11 +121,14 @@ export function filmUse(cut: Pick<Cut, "graphics" | "voice" | "voiceScript">): F
     allows:
       STRICTEST_FIRST.find(
         (level) =>
-          level === narration.allows || pictures.some((picture) => picture.allows === level),
+          level === narration.allows ||
+          level === music?.allows ||
+          pictures.some((picture) => picture.allows === level),
       ) ?? "private",
     credits: [
       ...new Set([
         ...narration.credits,
+        ...(music?.credit ? [music.credit] : []),
         ...pictures.flatMap(({ credit }) => (credit ? [credit] : [])),
       ]),
     ],

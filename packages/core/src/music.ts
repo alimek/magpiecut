@@ -2,11 +2,11 @@ import { Result } from "effect";
 import { filmLengthFrames } from "./cut-rules.ts";
 import type { NewVersion } from "./cut-rules.ts";
 import { ClipId } from "./cut.ts";
-import type { Cut, MusicBrief, MusicClip } from "./cut.ts";
+import type { Cut, MusicClip } from "./cut.ts";
 import type { FrameRate } from "./media.ts";
 
 /** A music file in the project folder. */
-export type MusicTrack = Pick<MusicClip, "gainDb" | "path" | "title"> & {
+export type MusicTrack = Pick<MusicClip, "gainDb" | "path" | "title" | "use"> & {
   readonly durationMs: number;
 };
 
@@ -22,7 +22,7 @@ const SHORTEST_PLAY_MS = 3000;
  * closes the film.
  */
 export const layMusic = (
-  { durationMs, gainDb, path, title }: MusicTrack,
+  { durationMs, gainDb, path, title, use }: MusicTrack,
   filmFrames: number,
   { denominator, numerator }: FrameRate,
 ): ReadonlyArray<MusicClip> => {
@@ -43,6 +43,7 @@ export const layMusic = (
       sourceDurationMs: durationMs,
       startFrame,
       title,
+      ...(use && { use }),
     };
   });
 };
@@ -56,6 +57,7 @@ export const musicOf = ({ music: [clip] }: Pick<Cut, "music">): MusicTrack | und
         gainDb: clip.gainDb,
         path: clip.path,
         title: clip.title,
+        ...(clip.use && { use: clip.use }),
       };
 
 /** Makes the version of a cut that plays this song, in place of any other music. */
@@ -72,21 +74,10 @@ export const placeMusic = (
         music: layMusic(track, filmLengthFrames(cut), frameRate),
       });
 
-/** A brief is written in English or Polish, like the interface. */
-const FILLER_WORDS = new Set(
-  [
-    "an and as at but by for from in into is it like of on or that the to very with without",
-    "ale bez dla do jak lub na nad od oraz po pod przy się to ze",
-  ].flatMap((words) => words.split(" ")),
-);
-const MAX_SEARCH_WORDS = 8;
-
-/** Words to type into a music library, the most telling first, since a brief starts with those. */
-export const musicSearchWords = ({ description, tempoBpm }: MusicBrief): ReadonlyArray<string> => {
-  const words = description.toLowerCase().match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? [];
-  const telling = [...new Set(words)].filter((word) => word.length > 1 && !FILLER_WORDS.has(word));
-  return [
-    ...telling.slice(0, MAX_SEARCH_WORDS),
-    ...(tempoBpm === undefined ? [] : [`${tempoBpm} bpm`]),
-  ];
-};
+/** A track that finishes in the background belongs to the newest edit, even on a branch. */
+export function newestCut<T extends Pick<Cut, "version">>(cuts: ReadonlyArray<T>): T | undefined {
+  return cuts.reduce<T | undefined>(
+    (latest, cut) => (!latest || cut.version > latest.version ? cut : latest),
+    undefined,
+  );
+}

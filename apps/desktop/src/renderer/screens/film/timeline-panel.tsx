@@ -1,6 +1,6 @@
 import { thumbnailUrl } from "@magpiecut/core";
 import type { Cut, Project, VideoClip } from "@magpiecut/core";
-import { MicIcon, ThumbnailImage, Timeline } from "@magpiecut/ui";
+import { MusicIcon, MicIcon, ThumbnailImage, Timeline } from "@magpiecut/ui";
 import type { TimelineClip, TimelineProps, TimelineTrack } from "@magpiecut/ui";
 import { useCallback, useMemo } from "react";
 import { useLiveValue } from "../../hooks/live-value.ts";
@@ -31,6 +31,7 @@ export interface TimelinePanelProps {
   readonly voiceProblemIds: ReadonlySet<string>;
   readonly limitingLineIds: ReadonlyArray<string>;
   readonly selectedClipId: string | null;
+  readonly inviteToCreate: boolean;
   readonly inviteToRecord: boolean;
   readonly onSelectClip: (id: string | null) => void;
   readonly onSeek: (frame: number) => void;
@@ -51,6 +52,7 @@ export function TimelinePanel({
   voiceProblemIds,
   limitingLineIds,
   selectedClipId,
+  inviteToCreate,
   inviteToRecord,
   onSelectClip,
   onSeek,
@@ -252,14 +254,18 @@ export function TimelinePanel({
         }
       }}
     >
-      {inviteToRecord ? (
+      {inviteToRecord || inviteToCreate ? (
         <button
           type="button"
-          onClick={() => onOpen("audio")}
+          onClick={() => onOpen(inviteToRecord ? "audio" : "music")}
           className="flex w-full cursor-pointer items-center justify-center gap-2 border-0 border-b border-border-subtle bg-panel px-4 py-1.5 text-xs font-medium text-ink transition-colors duration-100 hover:bg-control focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
         >
-          <MicIcon size={13} className="text-change" />
-          <span>{t.edit.recordScriptLaneInvite}</span>
+          {inviteToRecord ? (
+            <MicIcon size={13} className="text-change" />
+          ) : (
+            <MusicIcon size={13} className="text-change" />
+          )}
+          <span>{inviteToRecord ? t.edit.recordScriptLaneInvite : t.edit.musicLaneInvite}</span>
         </button>
       ) : null}
       <LiveTimeline

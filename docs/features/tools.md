@@ -1,10 +1,10 @@
 # AI tools
 
-The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures, speech, music, effects and video each have their own choice. Automatic discovery never generates content. Account and model checks can use the network.
+The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures and speech each have their own choice. Music has a separate Google key. Automatic discovery never generates content. Account and model checks can use the network.
 
 ## Rules
 
-- The desktop asks for permission in a native confirmation for each tool and task. Making and changing a film share the library chat permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
+- The desktop asks for permission in a native confirmation for each editing, description or picture tool and task. Making and changing a film share the library chat permission. Descriptions and pictures each have their own. Cancelling leaves the previous choice in place. A declined illustration leaves the cut playable.
 - The desktop checks the actual destination before sending anything. Automatic selection can change after a restart. Missing, damaged or incompatible settings carry no permissions. The old window preference grants none.
 - The app removes each temporary tool folder after use and clears any left by a crash the next time it starts.
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
@@ -45,9 +45,15 @@ Show the job, model when known, tool, version, account, cost, retained copies, t
 
 Before export show `use.allows`, required credits and affected lines and graphics. The same summary comes with `Exported`. The user remains responsible for rights to footage, references and imported music.
 
+## Music
+
+In Settings, **Music** sits below **Your own model**. [Get a key](https://aistudio.google.com/apikey) opens Google AI Studio. Use a project with billing enabled. Saving checks the key against the model list without generating anything. A refused key leaves any previous key in place. Offline, the app saves the key and reports that it could not check it.
+
+The password field clears on submission. Electron safeStorage encrypts the key and the macOS Keychain holds it separately from the model key. The window can check whether a key is saved, replace it or remove it. Only **Create music** in the [sound panel](sound.md#create-music) starts a paid request. The chat can only write the description.
+
 ## Limits
 
-The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Cloud speech, music, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
+The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Google Lyria can create music. Cloud speech, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
 
 ## Film chat
 

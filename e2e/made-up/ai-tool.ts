@@ -149,7 +149,13 @@ async function edit(input: string) {
           durationMs: 3000,
         })),
         ...(request === "You decide"
-          ? [{ _tag: "voice", lines: [{ text: "Orange, green and blue.", startMs: 0 }] }]
+          ? [
+              {
+                _tag: "music",
+                brief: { description: "Warm folk guitar, slowly building", tempoBpm: 72 },
+              },
+              { _tag: "voice", lines: [{ text: "Orange, green and blue.", startMs: 0 }] },
+            ]
           : []),
         { _tag: "colour", index: 0, colour: "sunset" },
         {

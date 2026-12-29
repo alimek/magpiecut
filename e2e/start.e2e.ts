@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { expect } from "e2e";
 import { en } from "../apps/desktop/src/renderer/i18n/en.ts";
@@ -6,7 +7,7 @@ import { test } from "./made-up/app.ts";
 
 const pictures = ".e2e/screens";
 
-test("the app starts and shows its screens", async ({ madeUp, screen }) => {
+test("the app starts and shows its screens", async ({ madeUp, screen, app }) => {
   const shows = (title: string) => expect(screen.getByRole("heading", title)).toBeVisible();
   const says = (text: string) => expect(screen.getByText(text)).toBeVisible();
   const keepPicture = async (name: string) => {
@@ -143,6 +144,24 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         },
       },
       {
+        name: "music-key",
+        open: async () => {
+          await screen.getByRole("button", t.edit.audioPanel.setup).click();
+          await screen.getByLabel(t.settings.music.key).fill(randomUUID());
+          await screen.getByRole("button", t.settings.music.save).click();
+          await says(t.settings.music.saved);
+        },
+      },
+      {
+        name: "create-music",
+        open: async () => {
+          await screen.getByRole("button", t.common.done).click();
+          await expect(screen.getByRole("textbox", t.edit.audioPanel.description)).toHaveValue(
+            "Warm folk guitar, slowly building, 72 BPM",
+          );
+        },
+      },
+      {
         name: "export",
         open: async () => {
           await openTab(t.app.nav.export);
@@ -173,6 +192,37 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
     for (const { name, open } of screens) {
       await open();
       await keepPicture(`${name}-${language}`);
+    }
+
+    if (language === "pl") {
+      await screen.getByRole("button", t.common.done).click();
+      expect(madeUp.music.requests()).toBe(0);
+      await screen.getByRole("button", t.edit.audioPanel.create).click();
+      await expect.poll(madeUp.music.requests).toBe(1);
+      await screen.getByRole("textbox", t.edit.promptAriaLabel).fill("Make it shorter");
+      await screen.getByRole("button", t.edit.sendLabel).click();
+      await expect(
+        screen.getByRole("button", t.edit.versionLabel(2), { exact: true }),
+      ).toBeVisible();
+      madeUp.music.finish();
+      await expect(
+        screen.getByRole("button", t.edit.versionLabel(3), { exact: true }),
+      ).toBeVisible();
+      await expect(
+        screen.getByText("Warm folk guitar, slowly building, 72 BPM").first(),
+      ).toBeVisible();
+      expect(madeUp.music.requests()).toBe(1);
+      await screen.getByRole("button", t.edit.tracks.music, { exact: true }).click();
+      await app.evaluate(({ Menu }) => {
+        const undo = Menu.getApplicationMenu()
+          ?.items.flatMap((item) => item.submenu?.items ?? [])
+          .find((item) => item.accelerator === "CmdOrCtrl+Z");
+        undo?.click();
+      });
+      await expect(
+        screen.getByRole("button", t.edit.versionLabel(2), { exact: true }),
+      ).toBeVisible();
+      await says(t.edit.audioPanel.noMusicSelected);
     }
   }
 });

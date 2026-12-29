@@ -26,6 +26,7 @@ import {
   findFilmLimit,
   firstClearFrame,
 } from "../../rules/edit-rules.ts";
+import type { MusicControls } from "./music-maker.tsx";
 import { AudioPanel } from "./audio-panel.tsx";
 import type { Narration } from "./audio-panel.tsx";
 import { ShotEffects } from "./shot-effects.tsx";
@@ -46,6 +47,7 @@ export interface StageProps {
   readonly onError: (error: DesktopError) => void;
   readonly details: Details;
   readonly onOpen: (tab: Details) => void;
+  readonly music: MusicControls;
   readonly narration: Narration;
   /** The first line that limited the film when the user asked to see them. Null shows none. */
   readonly limitsShownFrom: ClipId | null;
@@ -84,6 +86,7 @@ export function Stage({
   onError,
   details,
   onOpen,
+  music,
   narration,
   limitsShownFrom,
   voices,
@@ -352,7 +355,7 @@ export function Stage({
               ) : (
                 <AudioPanel
                   cut={cut}
-                  brief={project.brief}
+                  music={music}
                   fps={fps}
                   voices={voices}
                   onlyBasicVoices={onlyBasicVoices}
@@ -391,6 +394,14 @@ export function Stage({
         voiceProblemIds={voiceProblemIds}
         limitingLineIds={limitingLineIds}
         selectedClipId={selectedClipId}
+        inviteToCreate={
+          music.saved &&
+          !music.making &&
+          !!cut.musicBrief &&
+          !cut.music.length &&
+          details !== "audio" &&
+          details !== "music"
+        }
         inviteToRecord={
           Boolean(cutContents?.hasUnrecordedScript) && details !== "audio" && details !== "music"
         }

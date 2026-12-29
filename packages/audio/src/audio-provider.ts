@@ -28,7 +28,7 @@ export type ProviderError =
   | VoiceSourceFailed
   | WriteFailed;
 
-/** Where speech comes from, and what can read a music file. Music itself is never generated. */
+/** Where speech comes from, and what can read a music file. Generation belongs to the music provider in packages/ai. */
 export class AudioProvider extends Context.Service<
   AudioProvider,
   {
