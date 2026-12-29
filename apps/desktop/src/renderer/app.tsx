@@ -713,7 +713,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             ? {
                 primaryAction: {
                   label: t.common.retry,
-                  onClick: () => void updates.retryCheck(),
+                  onClick: () => void updates.checkForUpdates(),
                 },
               }
             : null)}
@@ -1104,6 +1104,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         tools={tools}
         toolsLoaded={toolsLoaded}
         appVersion={appVersion}
+        updates={updates}
         api={api}
         onToolsChange={changeTools}
         reloadTools={reloadTools}

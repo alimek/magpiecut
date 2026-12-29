@@ -15,7 +15,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [dismissedFailure, setDismissedFailure] = useState<UpdateFailure | null>(null);
 
-  /** The user pressed "Try again", so they want to know how it ended. */
+  /** Keep failures visible for a manual check, including a retry from the sidebar. */
   const [retried, setRetried] = useState(false);
 
   useEffect(() => {
@@ -23,6 +23,9 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
     const stop = api.onUpdateState((next) => {
       if (!active) {
         return;
+      }
+      if (next._tag === "Current" || next._tag === "Ready") {
+        setRetried(false);
       }
       setState(next);
     });
@@ -52,7 +55,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
     }
   }, [api, canInstall, onError]);
 
-  const retryCheck = useCallback(async () => {
+  const checkForUpdates = useCallback(async () => {
     setDismissedFailure(null);
     setRetried(true);
     const reply = await api.checkForUpdates();
@@ -77,7 +80,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
     visible,
     canInstall,
     installNow,
-    retryCheck,
+    checkForUpdates,
     dismiss,
   };
 }

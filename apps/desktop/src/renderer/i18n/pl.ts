@@ -74,6 +74,10 @@ export const pl: Messages = {
     skipCloud: "Tylko pliki z tego Maca",
   },
   updates: {
+    check: "Sprawdź uaktualnienia",
+    checking: "Sprawdzam dostępność uaktualnień…",
+    deferred: "Sprawdzę uaktualnienia po zakończeniu bieżącego zadania.",
+    current: "Masz najnowszą wersję.",
     downloadingTitle: (version) => `Pobieranie MagpieCut ${version}`,
     readyTitle: (version) => `MagpieCut ${version} jest gotowy`,
     whatsNew: "Co nowego",

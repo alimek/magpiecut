@@ -73,6 +73,10 @@ export const en: Messages = {
     skipCloud: "Only files on this Mac",
   },
   updates: {
+    check: "Check for Updates",
+    checking: "Checking for updates…",
+    deferred: "Updates will be checked when the current task finishes.",
+    current: "You’re up to date.",
     downloadingTitle: (version) => `Downloading MagpieCut ${version}`,
     readyTitle: (version) => `MagpieCut ${version} is ready`,
     whatsNew: "What's new",
