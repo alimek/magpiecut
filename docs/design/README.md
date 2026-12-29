@@ -31,6 +31,8 @@ The owner accepted this design on 2026-12-29. The app has had it since 0.2.0, an
 | Export                                | [84:25126](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25126)   | [11-export](11-export.png)                             | [Export](../features/export.md)             |
 | Exported                              | [40:6516](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6516)     | [12-exported](12-exported.png)                         | [Export](../features/export.md)             |
 | Choosing the model in the chat        | [122:12826](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12826) | [13-choosing-a-model](13-choosing-a-model.png)         | [Tools](../features/tools.md)               |
+| Settings, the key for music           | [124:13295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13295) | [14-music-key](14-music-key.png)                       | [Sound](../features/sound.md)               |
+| Creating music, every state           | [124:13250](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13250) | [15-creating-music](15-creating-music.png)             | [Sound](../features/sound.md)               |
 
 What was decided:
 
@@ -39,6 +41,7 @@ What was decided:
 - **Details open when needed.** Selecting a shot, a voice line or the music opens its details beside the preview. Escape closes them.
 - **Models are one part of Settings**, next to the language. One row per job, and the user's own server.
 - **A model is chosen in three steps:** the tool, the model, and how hard it thinks. Each list shows only what fits the one before it, and Thinking is left out when the model has no levels. The lists stand side by side in Library and Settings. In the message field one button shows the whole choice and opens them.
+- **Music is made from a description** in the sound panel. The price and what goes to Google stand under the button. Nothing is sent before the click, also when the chat wrote the description.
 - **Rejected:** the chat as a narrow panel beside the old layout, because the chat didn't lead. The film inside the chat with the timeline on demand, because the user couldn't see what the AI was changing.
 
 These states have no picture here:
@@ -124,6 +127,9 @@ From the design system:
 | MessageField           | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930)   | [`message-field.tsx`](../../packages/ui/src/components/message-field.tsx)               |
 | ModelSteps             | [122:12660](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12660) | [`model-selects.tsx`](../../apps/desktop/src/renderer/components/model-selects.tsx)     |
 | ModelPopover           | [122:12672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12672) | [`model.tsx`](../../apps/desktop/src/renderer/screens/film/model.tsx)                   |
+| TextArea               | [124:13164](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13164) | `packages/ui/src/components/text-area.tsx`                                              |
+| MusicMaker             | [124:13250](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13250) | `apps/desktop/src/renderer/screens/film/music-maker.tsx`                                |
+| MusicKeyCard           | [124:13027](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=124-13027) | `apps/desktop/src/renderer/components/music-key-card.tsx`                               |
 | TimelineEffect         | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | TimelineTransition     | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | LibrarySourceRow       | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | [`library-source-row.tsx`](../../packages/ui/src/components/library-source-row.tsx)     |
