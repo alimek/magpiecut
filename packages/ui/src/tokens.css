@@ -1,0 +1,153 @@
+/*
+ * MagpieCut Design System Tokens
+ *
+ * Dark, quiet, footage-first palette with a single orange accent for
+ * "this changed" and the playhead. Structured around semantic custom
+ * properties so a light theme can be layered via [data-theme="light"].
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --mc-surface-canvas: #0c0d0f;
+  --mc-surface-sidebar: #111215;
+  --mc-surface-panel: #15171b;
+  --mc-surface-card: #1b1d22;
+  --mc-surface-elevated: #21242a;
+  --mc-surface-control: #23262d;
+  --mc-surface-control-hover: #2c3038;
+  --mc-surface-control-pressed: #343944;
+  --mc-surface-input: #14161a;
+  --mc-surface-overlay: rgba(12, 13, 15, 0.78);
+  --mc-surface-scrim: rgba(0, 0, 0, 0.68);
+  --mc-surface-skeleton: #22252c;
+  --mc-surface-skeleton-shine: #2c303a;
+
+  /* Text / Ink (WCAG AA verified on canvas, panel, card, and control surfaces) */
+  --mc-ink-primary: #f4f5f7;
+  --mc-ink-secondary: #adb2bd;
+  --mc-ink-muted: #8b919e;
+  --mc-ink-inverse: #111215;
+  --mc-ink-on-overlay: #f4f5f7;
+
+  /* Borders */
+  --mc-border-subtle: rgba(255, 255, 255, 0.08);
+  --mc-border-default: rgba(255, 255, 255, 0.13);
+  --mc-border-strong: rgba(255, 255, 255, 0.22);
+  --mc-border-focus: #f4f5f7;
+
+  /* Primary Action (crisp light pill on dark canvas) */
+  --mc-accent-primary: #f5f5f7;
+  --mc-accent-primary-hover: #e5e7eb;
+  --mc-accent-primary-pressed: #d5d8de;
+  --mc-accent-primary-ink: #111215;
+
+  /* Single Signature Accent: Orange ("this changed" & playhead) */
+  --mc-accent-change: #eb6534;
+  --mc-accent-change-text: #f38157;
+  --mc-accent-change-soft: rgba(235, 101, 52, 0.16);
+  --mc-accent-change-ring: rgba(235, 101, 52, 0.48);
+
+  /* Semantic Status */
+  --mc-status-positive: #4cc380;
+  --mc-status-positive-bg: rgba(45, 122, 79, 0.28);
+  --mc-status-positive-ink: #d4f7e2;
+  --mc-status-warning: #e5a93c;
+  --mc-status-warning-bg: rgba(229, 169, 60, 0.18);
+  --mc-status-warning-ink: #fce4b4;
+  --mc-status-danger: #f06c6c;
+  --mc-status-danger-bg: rgba(240, 108, 108, 0.16);
+  --mc-status-danger-ink: #ffd4d4;
+
+  /* Timeline Track Tints */
+  --mc-track-captions-bg: #8a6d3b;
+  --mc-track-captions-ink: #fdf6e7;
+  --mc-track-video-bg: #264258;
+  --mc-track-video-ink: #eaf4fc;
+  --mc-track-graphics-bg: #7c3c55;
+  --mc-track-graphics-ink: #fcebf2;
+  --mc-track-voiceover-bg: #365c42;
+  --mc-track-voiceover-wave: #83c497;
+  --mc-track-voiceover-ink: #e8f7ed;
+  --mc-track-music-bg: #4b4570;
+  --mc-track-music-wave: #a49bd6;
+  --mc-track-music-ink: #efedfc;
+  --mc-track-lane-bg: #121418;
+  --mc-track-lane-alt: #15171c;
+
+  /* Focus Ring */
+  --mc-focus-ring-width: 2px;
+  --mc-focus-ring-offset: 2px;
+  --mc-focus-ring-color: #f4f5f7;
+
+  /* Typography */
+  --mc-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mc-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --mc-text-xs: 0.6875rem; /* 11px */
+  --mc-text-sm: 0.75rem; /* 12px */
+  --mc-text-md: 0.8125rem; /* 13px */
+  --mc-text-base: 0.875rem; /* 14px */
+  --mc-text-lg: 1.0625rem; /* 17px */
+  --mc-text-xl: 1.375rem; /* 22px */
+  --mc-text-2xl: 1.75rem; /* 28px */
+
+  --mc-leading-tight: 1.25;
+  --mc-leading-normal: 1.45;
+  --mc-leading-relaxed: 1.6;
+
+  --mc-weight-regular: 400;
+  --mc-weight-medium: 500;
+  --mc-weight-semibold: 600;
+
+  /* Spacing */
+  --mc-space-0: 0px;
+  --mc-space-1: 0.25rem; /* 4px */
+  --mc-space-2: 0.5rem; /* 8px */
+  --mc-space-3: 0.75rem; /* 12px */
+  --mc-space-4: 1rem; /* 16px */
+  --mc-space-5: 1.25rem; /* 20px */
+  --mc-space-6: 1.5rem; /* 24px */
+  --mc-space-8: 2rem; /* 32px */
+  --mc-space-10: 2.5rem; /* 40px */
+
+  /* Radii */
+  --mc-radius-xs: 4px;
+  --mc-radius-sm: 6px;
+  --mc-radius-md: 8px;
+  --mc-radius-lg: 12px;
+  --mc-radius-xl: 16px;
+  --mc-radius-full: 9999px;
+
+  /* Elevation */
+  --mc-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --mc-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
+  --mc-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.68);
+
+  /* Motion */
+  --mc-duration-fast: 100ms;
+  --mc-duration-normal: 180ms;
+  --mc-duration-slow: 280ms;
+  --mc-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --mc-ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* Z-index layers */
+  --mc-z-base: 1;
+  --mc-z-sticky: 10;
+  --mc-z-playhead: 20;
+  --mc-z-popup: 50;
+  --mc-z-dialog: 60;
+  --mc-z-toast: 70;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme="dark"] {
+    --mc-duration-fast: 0ms;
+    --mc-duration-normal: 0ms;
+    --mc-duration-slow: 0ms;
+  }
+}

@@ -6,14 +6,17 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
   },
   "scripts": {
+    "gallery": "vp dev",
     "test": "vp test --run --passWithNoTests"
   },
   "dependencies": {
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
+    "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

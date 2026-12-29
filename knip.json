@@ -19,7 +19,7 @@
       "ignoreDependencies": [".+"]
     },
     "packages/ui": {
-      "ignoreDependencies": [".+"]
+      "entry": ["gallery/main.tsx"]
     }
   },
   "ignoreBinaries": ["swift"]
