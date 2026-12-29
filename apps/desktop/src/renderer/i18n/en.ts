@@ -112,7 +112,7 @@ export const en: Messages = {
     noneInstalledTitle: "No AI tool found on this Mac",
     noneInstalledDescription:
       "Install and sign in to one of these tools so MagpieCut can describe footage and plan cuts.",
-    guideFooterNote: "Switch back to MagpieCut after installing — it checks again automatically.",
+    guideFooterNote: "Switch back to MagpieCut after installing. It checks again by itself.",
     installGuide: "Install guide",
     oneToolReadyTitle: (toolName) => `${toolName} is ready`,
     oneToolReadyWithPictures: "Handles footage descriptions, cuts and generated pictures.",

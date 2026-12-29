@@ -264,7 +264,7 @@ export function NewFilmScreen({
                 </Button>
               }
             />
-          ) : toolsLoaded && onlyTool ? (
+          ) : toolsLoaded && onlyTool && projects.length === 0 ? (
             <Banner
               tone="positive"
               title={t.tools.oneToolReadyTitle(t.tools.fullNames[onlyTool.id])}

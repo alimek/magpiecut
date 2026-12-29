@@ -113,7 +113,7 @@ export const pl: Messages = {
     noneInstalledTitle: "Nie znaleziono narzędzia AI na tym Macu",
     noneInstalledDescription:
       "Zainstaluj jedno z tych narzędzi i zaloguj się, aby MagpieCut mógł opisywać materiały i układać montaż.",
-    guideFooterNote: "Po instalacji wróć do okna MagpieCut — narzędzia wykryją się automatycznie.",
+    guideFooterNote: "Po instalacji wróć do okna MagpieCut. Narzędzia wykryją się same.",
     installGuide: "Instrukcja instalacji",
     oneToolReadyTitle: (toolName) => `${toolName} jest gotowy`,
     oneToolReadyWithPictures: "Obsługuje opisy materiałów, montaż i generowanie obrazów.",

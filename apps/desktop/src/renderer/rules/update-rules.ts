@@ -3,11 +3,13 @@ import type { UpdateFailure, UpdateState } from "@magpiecut/core";
 /**
  * Decides whether the sidebar update card should be shown for the current update state.
  * "Later" hides a ready update only for that version (until the next app start or a newer version).
+ * A check in the background that fails for a passing reason stays quiet: the next one tries again.
  */
 export function shouldShowUpdateNotice(
   state: UpdateState,
   dismissedVersion: string | null,
   dismissedFailure: UpdateFailure | null,
+  retried = false,
 ): boolean {
   switch (state._tag) {
     case "Idle":
@@ -21,7 +23,10 @@ export function shouldShowUpdateNotice(
     case "Ready":
       return dismissedVersion !== state.version;
     case "Failed":
-      return dismissedFailure !== state.reason;
+      return (
+        dismissedFailure !== state.reason &&
+        (retried || state.reason === "ReadOnly" || state.reason === "DamagedDownload")
+      );
   }
 }
 

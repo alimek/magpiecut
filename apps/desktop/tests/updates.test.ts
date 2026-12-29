@@ -26,6 +26,9 @@ it("keeps the words, paragraphs and symbols in GitHub release notes", () => {
   ).toBe("Video & audio\nFix export\n✓ Faster");
 });
 
+const failed = (reason: "Offline" | "ReadOnly") =>
+  ({ _tag: "Failed", installedVersion: "1.0.0", reason }) as const;
+
 describe("update notice visibility and install guard", () => {
   it("hides silent states and shows downloading and installing notices", () => {
     expect(shouldShowUpdateNotice({ _tag: "Idle", installedVersion: "1.0.0" }, null, null)).toBe(
@@ -58,6 +61,13 @@ describe("update notice visibility and install guard", () => {
     expect(shouldShowUpdateNotice(v11, null, null)).toBe(true);
     expect(shouldShowUpdateNotice(v11, "1.1.0", null)).toBe(false);
     expect(shouldShowUpdateNotice(v12, "1.1.0", null)).toBe(true);
+  });
+
+  it("stays quiet about a failed check in the background unless the user has to act", () => {
+    expect(shouldShowUpdateNotice(failed("Offline"), null, null)).toBe(false);
+    expect(shouldShowUpdateNotice(failed("Offline"), null, null, true)).toBe(true);
+    expect(shouldShowUpdateNotice(failed("ReadOnly"), null, null)).toBe(true);
+    expect(shouldShowUpdateNotice(failed("ReadOnly"), null, "ReadOnly")).toBe(false);
   });
 
   it("never allows installing while a job or export is running", () => {

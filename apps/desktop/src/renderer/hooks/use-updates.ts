@@ -15,6 +15,9 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [dismissedFailure, setDismissedFailure] = useState<UpdateFailure | null>(null);
 
+  /** The user pressed "Try again", so they want to know how it ended. */
+  const [retried, setRetried] = useState(false);
+
   useEffect(() => {
     let active = true;
     const stop = api.onUpdateState((next) => {
@@ -22,9 +25,6 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
         return;
       }
       setState(next);
-      if (next._tag !== "Failed") {
-        setDismissedFailure(null);
-      }
     });
     void api.getUpdateState().then((reply) => {
       if (active && reply._tag === "Ok") {
@@ -37,7 +37,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
     };
   }, [api]);
 
-  const visible = shouldShowUpdateNotice(state, dismissedVersion, dismissedFailure);
+  const visible = shouldShowUpdateNotice(state, dismissedVersion, dismissedFailure, retried);
   const canInstall = canInstallReadyUpdate(state, busy);
 
   const installNow = useCallback(async () => {
@@ -54,6 +54,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
 
   const retryCheck = useCallback(async () => {
     setDismissedFailure(null);
+    setRetried(true);
     const reply = await api.checkForUpdates();
     if (reply._tag === "Ok") {
       setState(reply.value);
@@ -67,6 +68,7 @@ export function useUpdates({ api, busy, onError }: UseUpdatesOptions) {
       setDismissedVersion(state.version);
     } else if (state._tag === "Failed") {
       setDismissedFailure(state.reason);
+      setRetried(false);
     }
   }, [state]);
 
