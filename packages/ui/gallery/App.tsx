@@ -63,6 +63,8 @@ import {
 } from "../src/index.ts";
 import type { ConversationMessage, MenuEntry, TimelineClip, TimelineTrack } from "../src/index.ts";
 import { SceneArt, generateWaveform } from "./artwork.tsx";
+import { ChatGallery } from "./chat.tsx";
+import { LibraryGallery } from "./library.tsx";
 
 const TOKEN_SWATCHES = [
   { name: "Canvas", token: "bg-canvas", cls: "bg-canvas" },
@@ -353,6 +355,10 @@ function CountedThumb({
 export function App() {
   const [toaster] = useState(() => createToastController());
 
+  const notify = (text: string) => {
+    toaster.show(text, { tone: "neutral" });
+  };
+
   // Core control state
   const [pressedToggle, setPressedToggle] = useState(true);
   const [searchValue, setSearchValue] = useState("harbor dusk");
@@ -377,7 +383,22 @@ export function App() {
 
   // Main 90s timeline state
   const [timelineMode, setTimelineMode] = useState<DemoViewMode>("ready");
-  const [clips, setClips] = useState<Array<TimelineClip>>(INITIAL_CLIPS);
+  const marker = (label: string) => ({ label, onClick: () => notify(label) });
+  const [clips, setClips] = useState<Array<TimelineClip>>(makeClips);
+  function makeClips() {
+    return INITIAL_CLIPS.map((clip) => {
+      if (clip.id === "vid-3") {
+        return { ...clip, effect: marker("50% speed") };
+      }
+      if (clip.id === "vid-4") {
+        return { ...clip, effect: marker("Warm") };
+      }
+      if (clip.id === "vid-5") {
+        return { ...clip, effect: marker("Warm"), transition: marker("Fade, 1 second") };
+      }
+      return clip;
+    });
+  }
   const [playheadFrame, setPlayheadFrame] = useState(812);
   const [selectedClipId, setSelectedClipId] = useState<string | null>("vid-1");
 
@@ -419,7 +440,7 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-border-subtle bg-canvas/90 px-6 py-3 backdrop-blur-md">
+      <header className="top-0 z-30 flex items-center justify-between gap-4 border-b border-border-subtle bg-canvas/90 px-6 py-3 backdrop-blur-md lg:sticky">
         <div className="flex items-center gap-3">
           <span className="size-2.5 rounded-full bg-change" aria-hidden="true" />
           <div>
@@ -436,6 +457,8 @@ export function App() {
             ["#overlays", "Overlays"],
             ["#media", "Media thumbnails"],
             ["#conversation", "Conversation"],
+            ["#chat", "Chat"],
+            ["#library", "Library"],
             ["#timeline", "Timeline"],
             ["#icons", "Icons"],
           ].map(([href, label]) => (
@@ -1067,9 +1090,12 @@ export function App() {
           </div>
         </section>
 
+        <ChatGallery notify={notify} />
+        <LibraryGallery notify={notify} />
+
         {/* 6. Timeline (90 s & Short 10 s film) */}
         <section id="timeline" className="flex scroll-mt-16 flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
+          <div className="flex flex-col items-baseline justify-between gap-2 border-b border-border-subtle pb-2 sm:flex-row sm:gap-4">
             <h2 className="m-0 text-lg font-semibold">Timeline (UI SDK createSpans)</h2>
             <p className="m-0 text-sm text-secondary">
               Drag clips to move, pull left/right edges to trim in whole frames, click/drag the
@@ -1101,7 +1127,7 @@ export function App() {
                   { value: "error", label: "Error" },
                 ]}
               />
-              <Button size="sm" variant="ghost" onClick={() => setClips(INITIAL_CLIPS)}>
+              <Button size="sm" variant="ghost" onClick={() => setClips(makeClips())}>
                 Reset clips
               </Button>
             </div>

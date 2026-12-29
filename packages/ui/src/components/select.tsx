@@ -18,8 +18,8 @@ export type SelectEntry = SelectOption | SelectOptionGroup;
 export type SelectSize = "sm" | "md";
 
 const SELECT_SIZES: Record<SelectSize, string> = {
-  sm: "h-control-sm pl-2.5 pr-8 text-sm",
-  md: "h-control-md pl-3 pr-8 text-md",
+  sm: "h-control-sm pl-2.5 pr-8",
+  md: "h-control-md pl-3 pr-8",
 };
 
 function isGroup(entry: SelectEntry): entry is SelectOptionGroup {
@@ -48,6 +48,8 @@ export interface SelectProps {
   readonly description?: string;
   readonly error?: string;
   readonly size?: SelectSize;
+  /** Match the surface and type of a select inside a message field. */
+  readonly embedded?: boolean;
   readonly disabled?: boolean;
   readonly name?: string;
   readonly className?: string;
@@ -65,6 +67,7 @@ export function Select({
   description,
   error,
   size = "md",
+  embedded = false,
   disabled = false,
   name,
   className,
@@ -87,9 +90,11 @@ export function Select({
         aria-describedby={hasHelper ? helperId : undefined}
         onChange={(event) => onValueChange(event.target.value)}
         className={cx(
-          "w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border bg-control font-sans font-medium text-ink transition-colors duration-100 outline-none select-none hover:not-disabled:border-border-strong hover:not-disabled:bg-control-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:not-disabled:bg-control-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
+          "w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border font-sans font-medium text-ink transition-colors duration-100 outline-none select-none hover:not-disabled:border-border-strong hover:not-disabled:bg-control-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:not-disabled:bg-control-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
           error ? "border-danger" : "border-border",
           SELECT_SIZES[size],
+          embedded ? "bg-input" : "bg-control",
+          embedded || size === "sm" ? "text-sm" : "text-md",
         )}
       >
         {options.map((entry) =>
