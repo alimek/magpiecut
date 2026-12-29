@@ -390,3 +390,16 @@ it("keeps a look when reframing and allows it to be removed independently", () =
   );
   expect(clear.video[0]).toEqual({ ...shot, framing: "fill" });
 });
+
+it("changes the whole music bed without moving clips or changing the old mix", () => {
+  const song = [
+    ...cut.music,
+    ...cut.music.map((clip) => ({ ...clip, id: ClipId.make("repeat"), startFrame: 45 })),
+  ];
+  const level = { _tag: "SetMusicLevel", gainDb: -18 } as const;
+  const next = Result.getOrThrow(editCut({ ...cut, music: song }, level, context));
+  expect(next.music).toEqual(song.map((clip) => ({ ...clip, gainDb: -18 })));
+  expect(song[0]?.gainDb).not.toBe(-18);
+  expect(Result.isFailure(editCut({ ...cut, music: [] }, level, context))).toBe(true);
+  expect(Result.isFailure(editCut(cut, { ...level, gainDb: 1 }, context))).toBe(true);
+});
