@@ -241,6 +241,8 @@ export interface Messages {
     readonly pause: string;
     readonly mute: string;
     readonly unmute: string;
+    readonly lostTitle: (count: number) => string;
+    readonly lostDescription: (names: string) => string;
     readonly cloudMissingTitle: (count: number) => string;
     readonly cloudMissingDescription: string;
     readonly downloadOriginals: string;

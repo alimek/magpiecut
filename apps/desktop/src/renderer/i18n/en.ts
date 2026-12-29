@@ -263,6 +263,9 @@ export const en: Messages = {
     pause: "Pause",
     mute: "Mute preview",
     unmute: "Unmute preview",
+    lostTitle: (count) => `${count} ${pluralEn(count, "file", "files")} can't be found`,
+    lostDescription: (names) =>
+      `${names} Shots from moved, deleted or changed files are empty. Put the files back, or ask for a change and AI will use other footage.`,
     cloudMissingTitle: (count) =>
       `${count} ${pluralEn(count, "shot is", "shots are")} still in iCloud`,
     cloudMissingDescription:

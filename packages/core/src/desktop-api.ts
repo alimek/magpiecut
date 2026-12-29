@@ -172,8 +172,14 @@ export const FootageItem = S.Struct({
 export type FootageItem = typeof FootageItem.Type;
 const urls = S.Record(S.String, S.String);
 /** Player input. Paths are opaque keys, and Live Photo parts get separate playback IDs. */
+/** Footage of a film that was moved, deleted or changed. */
+const LostFootage = S.Struct({ assetId: AssetId, filename: S.optionalKey(S.String) });
+export type LostFootage = typeof LostFootage.Type;
 export const Preview = S.Struct({
+  /** Only in iCloud. */
   missingAssetIds: S.Array(AssetId),
+  /** Their shots show an empty picture. */
+  lost: S.Array(LostFootage),
   aspectRatio: Brief.fields.aspectRatio,
   cut: Cut,
   frameRate: FrameRate,

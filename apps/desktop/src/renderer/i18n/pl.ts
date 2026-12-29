@@ -264,6 +264,10 @@ export const pl: Messages = {
     pause: "Wstrzymaj",
     mute: "Wycisz podgląd",
     unmute: "Włącz dźwięk podglądu",
+    lostTitle: (count) =>
+      `Nie można znaleźć ${count} ${pluralPl(count, "pliku", "plików", "plików")}`,
+    lostDescription: (names) =>
+      `${names} Ujęcia z przeniesionych, usuniętych lub zmienionych plików są puste. Przywróć pliki albo napisz, co zmienić, a AI użyje innych materiałów.`,
     cloudMissingTitle: (count) =>
       `${count} ${pluralPl(count, "ujęcie jest", "ujęcia są", "ujęć jest")} jeszcze w iCloud`,
     cloudMissingDescription:

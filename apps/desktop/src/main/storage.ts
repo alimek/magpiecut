@@ -171,6 +171,8 @@ export function storage(root: string) {
   };
   const checkFiles = (ids: ReadonlyArray<AssetId>) =>
     Effect.forEach(ids.filter(isDisk), checkFile, { concurrency: 16, discard: true });
+  const intact = (ids: ReadonlyArray<AssetId>) =>
+    Effect.filter(ids, (id) => checkFile(id).pipe(Effect.isSuccess), { concurrency: 16 });
   const original = (id: AssetId) =>
     Effect.fromNullishOr(sources.get(id)).pipe(Effect.mapError(() => "MediaGone" as const));
   const directory = (id: ProjectId) => join(root, "projects", opaque(id));
@@ -262,8 +264,8 @@ export function storage(root: string) {
       });
       wanted = wanted.filter((id) => names.has(opaque(id) + ".json"));
     }
-    yield* checkFiles(wanted);
-    const found = yield* Effect.forEach(wanted, description, { concurrency: 16 });
+    // A description of a file that is gone or has changed says nothing about what is there now.
+    const found = yield* Effect.forEach(yield* intact(wanted), description, { concurrency: 16 });
     return new Map(found.flat());
   });
   return {
@@ -283,6 +285,7 @@ export function storage(root: string) {
     isDisk,
     checkFiles,
     checkFile,
+    intact,
     remember,
     listProjects,
     write,

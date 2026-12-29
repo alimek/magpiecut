@@ -28,7 +28,7 @@ import { randomUUID } from "node:crypto";
 import { closing } from "./closing";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Cut, AssetId, ClipId, DesktopApi, Project } from "@magpiecut/core";
+import type { Cut, AssetId, ClipId, DesktopApi, LostFootage, Project } from "@magpiecut/core";
 import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
@@ -152,6 +152,19 @@ export async function desktop(
     }
     return found;
   });
+  /** A film stays usable without some of its footage, so it can be watched and corrected. */
+  const usable = Effect.fnUntraced(function* (ids: ReadonlyArray<AssetId>) {
+    const found = yield* source.metadata(yield* store.intact([...new Set(ids)]));
+    const known = new Set(found.map((asset) => asset.id));
+    const lost = [...new Set(ids)].flatMap((assetId): ReadonlyArray<LostFootage> => {
+      if (known.has(assetId)) {
+        return [];
+      }
+      const filename = store.assets.get(assetId)?.filename;
+      return [{ assetId, ...(filename !== undefined && { filename }) }];
+    });
+    return { assets: found, lost };
+  });
   const versionOf = Effect.fnUntraced(function* (id: ProjectId, version: number) {
     const project = yield* store.get(id);
     const cut = project.cuts.find((item) => item.version === version);
@@ -182,7 +195,10 @@ export async function desktop(
       Effect.gen(function* () {
         const project = yield* store.get(id);
         const from = project.cuts.find((cut) => cut.version === revision?.version);
-        const items = yield* assets([...project.assetIds, ...(from ? usedIds(from) : [])]);
+        // A correction can replace the shots of a lost file. A new film needs what was picked.
+        const items = from
+          ? (yield* usable([...project.assetIds, ...usedIds(from)])).assets
+          : yield* assets(project.assetIds);
         yield* ai.plan(project, items, report, publish, revision);
       }).pipe(Semaphore.withPermit(lock)),
     );
@@ -423,7 +439,12 @@ export async function desktop(
       ),
     planCut: (id) => plan(id),
     reviseCut: (id, version, instruction) => plan(id, { version, instruction }),
-    getPreview: (id, version) => select(id, version).pipe(Effect.flatMap(film.preview)),
+    getPreview: (id, version) =>
+      Effect.gen(function* () {
+        const base = yield* versionOf(id, version);
+        const { assets: items, lost } = yield* usable(usedIds(base.cut));
+        return yield* film.preview({ ...base, assets: items }, lost);
+      }),
     getExportInfo: (id, version) =>
       select(id, version, true).pipe(
         Effect.map(({ assets: items, cut, project }) => {
