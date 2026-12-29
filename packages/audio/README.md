@@ -32,7 +32,7 @@ Every voice says what it may be used for, and each recording keeps that. macOS v
 
 ### Voices from elsewhere
 
-Pass `sources` to `AudioProvider.macOS` to add voices of a tool or a service. A `VoiceSource` from `packages/core` lists its voices with their terms and cost, and speaks a text into a file in any format macOS reads. The provider then trims it and sets its loudness like the user's own. Its voice IDs begin with its own ID and a colon. A voice that charges for each use is never first in the list. A source that can't list its voices is left out.
+Pass `sources` to `AudioProvider.macOS` to add voices of a tool or a service. A `VoiceSource` from `packages/core` lists its voices with their terms and cost, and speaks a text into a file in any format macOS reads. The provider then trims it and sets its loudness like the user's own. Its voice IDs begin with its own ID and a colon. A voice that charges for each use comes after all the others, so it is first only when there is no other. Ask before using it. A source that can't list its voices is left out.
 
 Recordings are WAV files in the project's `voice` folder. Older versions still play theirs, so nothing is overwritten or deleted.
 
