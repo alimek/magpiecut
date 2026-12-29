@@ -92,7 +92,7 @@ export function Button({
       ) : (
         leadingIcon
       )}
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
       {!loading ? trailingIcon : null}
     </SdkButton>
   );

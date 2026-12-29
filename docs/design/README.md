@@ -14,7 +14,7 @@ The files of the logo and the app icon are in [docs/brand](../brand/README.md). 
 
 ## Screens
 
-The owner accepted this design on 2026-12-29. The Library, New film and Film screens are in the app as part of [issue #102](https://github.com/alimek/magpiecut/issues/102).
+The owner accepted this design on 2026-12-29. The app has had it since 0.2.0, and the screens in Figma show it as it was built.
 
 | Screen                                | Figma                                                                               | Picture                                                | Feature                                     |
 | ------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
@@ -22,7 +22,7 @@ The owner accepted this design on 2026-12-29. The Library, New film and Film scr
 | Picking an album from Photos          | [36:728](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=36-728)       | [02-pick-from-photos](02-pick-from-photos.png)         | [Footage](../features/footage.md)           |
 | Library, being described              | [111:919](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=111-919)     | [03-library-describing](03-library-describing.png)     | [Descriptions](../features/descriptions.md) |
 | Library, what happens and when        | [112:443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-443)     | [04-library-moments](04-library-moments.png)           | [Descriptions](../features/descriptions.md) |
-| Models                                | [112:1242](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-1242)   | [05-models](05-models.png)                             | [Tools](../features/tools.md)               |
+| Settings, models and language         | [112:1242](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-1242)   | [05-settings](05-settings.png)                         | [Tools](../features/tools.md)               |
 | New film, the first message           | [112:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=112-1016)   | [06-new-film](06-new-film.png)                         | [Planning](../features/planning.md)         |
 | Film, the AI works and asks           | [113:2191](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=113-2191)   | [07-film-ai-asks](07-film-ai-asks.png)                 | [Planning](../features/planning.md)         |
 | Film, a change with effects           | [113:3295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=113-3295)   | [08-film-changed](08-film-changed.png)                 | [Corrections](../features/corrections.md)   |
@@ -41,34 +41,33 @@ What was decided:
 
 These states have no picture here:
 
-| State                                                | Figma                                                                             |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Settings                                             | [39:5833](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5833)   |
-| Export in progress                                   | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)   |
-| Voice-over and music, the whole panel                | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
-| Updates, every notice                                | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887) |
-| Settings, when a tool can’t do its job               | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462) |
-| Your own voice, every state of a line                | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
-| Choosing a voice                                     | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147) |
-| Choosing a paid voice                                | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162) |
-| Export, a film for private use                       | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177) |
-| Export, a film with a credit                         | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194) |
-| Exported, a film for private use                     | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226) |
-| Exported, a film with a credit                       | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243) |
-| Export, a voice and a picture limit the film         | [67:21701](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21701) |
-| Export, a picture keeps the film private             | [67:21722](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21722) |
-| Words in the film, on bright, busy and dark pictures | [67:26612](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26612) |
-| Editing, every notice above the film                 | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847) |
-| Tools, notices and reasons in Polish                 | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023) |
-| Opened outside the app                               | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012) |
-| Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
-| What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
+| State                                                 | Figma                                                                               |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Export in progress                                    | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)     |
+| Voice-over and music, the whole panel                 | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113)   |
+| Film, the menu, a whole shot panel and a ready script | [118:13652](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=118-13652) |
+| Updates, every notice                                 | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887)   |
+| Settings, when a tool can’t do its job                | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462)   |
+| Your own voice, every state of a line                 | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070)   |
+| Choosing a voice                                      | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147)   |
+| Choosing a paid voice                                 | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162)   |
+| Export, a film for private use                        | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177)   |
+| Export, a film with a credit                          | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194)   |
+| Exported, a film for private use                      | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226)   |
+| Exported, a film with a credit                        | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243)   |
+| Export, a voice and a picture limit the film          | [67:21701](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21701)   |
+| Export, a picture keeps the film private              | [67:21722](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21722)   |
+| Words in the film, on bright, busy and dark pictures  | [67:26612](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26612)   |
+| Editing, every notice above the film                  | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847)   |
+| Tools, notices and reasons in Polish                  | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023)   |
+| Opened outside the app                                | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012)   |
+| Words in 9:16 and 1:1 films                           | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329)   |
+| What stays native in macOS                            | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395)   |
 
 Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37):
 
 | State                               | Figma                                                                             | What it settles                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Nothing selected in Photos          | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | Retired with the per-file picker. Remove an album from Library to stop using it.                 |
 | Picking from Photos, no access      | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this                                          |
 | Picking from Photos, limited access | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already             |
 | Export, more options and a project  | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time |
@@ -99,7 +98,7 @@ The menu bar, context menus, open and save panels, confirming a transfer to an A
 
 ## Components
 
-The [component sheet](new-components.png) shows the accepted chat, timeline and library components. FilmWorkspace combines the [conversation](../../apps/desktop/src/renderer/screens/film/chat.tsx) with the [preview and timeline](../../apps/desktop/src/renderer/screens/film/stage.tsx).
+FilmWorkspace combines the [conversation](../../apps/desktop/src/renderer/screens/film/chat.tsx) with the [preview and timeline](../../apps/desktop/src/renderer/screens/film/stage.tsx).
 
 | Component     | Figma                                                                               | Belongs to |
 | ------------- | ----------------------------------------------------------------------------------- | ---------- |
@@ -190,8 +189,6 @@ From the app's screens:
 | FolderRow       | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
 | ToolLine        | [84:2765](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2765)   | [`tool-line.tsx`](../../apps/desktop/src/renderer/components/tool-line.tsx)                |
 | FilmSidebar     | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film.tsx`](../../apps/desktop/src/renderer/screens/film/new-film.tsx)                |
-| EmptyState      | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)     | [`new-film.tsx`](../../apps/desktop/src/renderer/screens/film/new-film.tsx)                |
-| PageHeading     | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381)   | [`new-film.tsx`](../../apps/desktop/src/renderer/screens/film/new-film.tsx)                |
 | SectionLabel    | [35:2388](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2388)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | AlbumHeading    | [33:1492](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1492)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | PickerFooter    | [35:2446](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2446)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
@@ -219,11 +216,8 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 ## Where Figma and the app differ
 
-- **Film.** The film name opens a menu to change, create, rename or delete films. Before version one, the app explains when the preview will appear. Track labels open the controls for empty tracks, including artwork and footage search.
-
-- **Settings.** The app puts Language beside Models and adds context size next to the key. It keeps the version, guide buttons, and the automatic and off choices.
-
+- **Film.** Track labels open the controls for empty tracks, including artwork and footage search. Figma shows them as plain labels.
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. TimelineClip has a look for being dragged. The app doesn't do these yet.
+- **Ahead of the code.** Figma has a paid voice with its price, and a level meter for the microphone. TimelineClip has a look for being dragged. The app doesn't do these yet.
 - **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.
