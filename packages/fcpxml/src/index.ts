@@ -13,7 +13,7 @@ import type {
   VideoClip,
   VoiceClip,
 } from "@magpiecut/core";
-import { frameTime, sourceTime } from "./time.ts";
+import { frameTime, resolveConformDuration, sourceTime } from "./time.ts";
 import { escapeXml, tag } from "./xml.ts";
 
 type Options = {
@@ -88,6 +88,14 @@ export function exportFcpxml(
   }
   const film = project.frameRate;
   const time = (frames: number) => frameTime(frames, film);
+  const davinci = target === "davinci";
+  // A missing duration makes Resolve wrap each WAV in a one-frame compound.
+  // Voice files can be trimmed and reused. Cover the longest use of each file.
+  const audioFrames = new Map<string, number>();
+  for (const clip of [...cut.voice, ...cut.music]) {
+    const path = resolve(projectFolder, clip.path);
+    audioFrames.set(path, Math.max(audioFrames.get(path) ?? 0, clip.durationFrames));
+  }
   const sources = new Map(media.map((source) => [source.assetId, source]));
   const resources = [
     tag("format", {
@@ -134,7 +142,7 @@ export function exportFcpxml(
           name: basename(path),
           format,
           start: "0s",
-          duration: still ? "0s" : duration,
+          duration: audio && davinci ? time(audioFrames.get(path) ?? 0) : still ? "0s" : duration,
           hasVideo: audio ? undefined : 1,
           videoSources: audio ? undefined : 1,
           hasAudio: audio || source?.hasAudio ? 1 : 0,
@@ -165,9 +173,23 @@ export function exportFcpxml(
     const rate = movieRate(source);
     const local = (frame: number) =>
       rate
-        ? sourceTime(clip.sourceInMs, rate, frame - clip.startFrame, film)
+        ? sourceTime(clip.sourceInMs, davinci ? film : rate, frame - clip.startFrame, film)
         : time(frame - clip.startFrame);
     const children: Array<string> = [];
+    if (davinci) {
+      const conform = rate && resolveConformDuration(clip.durationFrames, rate, film);
+      if (conform) {
+        children.push(
+          tag(
+            "timeMap",
+            {},
+            tag("timept", { time: "0s", value: "0s", interp: "linear" }) +
+              tag("timept", { time: time(clip.durationFrames), value: conform, interp: "linear" }),
+          ),
+        );
+      }
+      children.push(tag("adjust-conform", { type: "fill" }));
+    }
     const markers: Array<string> = [];
     while (cursor < pending.length) {
       const connection = pending[cursor];
@@ -249,7 +271,8 @@ export function exportFcpxml(
   const root = tag(
     "fcpxml",
     { version: "1.10" },
-    tag("resources", {}, resources.join("\n")) + timeline,
+    tag("resources", {}, resources.join("\n")) +
+      (davinci ? tag("library", {}, tag("event", { name: project.name }, timeline)) : timeline),
   );
   return Result.succeed(`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n${root}\n`);
 }

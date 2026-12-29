@@ -24,3 +24,15 @@ export function sourceTime(ms: number, source: FrameRate, offset = 0, film = sou
     ticks * clock,
   );
 }
+
+// Resolve plays 23.976 footage frame-for-frame in a 25 fps sequence.
+// Counter that automatic conform with a linear map on the sequence clock.
+export function resolveConformDuration(frames: number, source: FrameRate, film: FrameRate) {
+  if (
+    source.numerator * 1001 !== 24_000 * source.denominator ||
+    film.numerator !== 25 * film.denominator
+  ) {
+    return undefined;
+  }
+  return seconds(BigInt(frames) * 24_000n, 25n * 25n * 1001n);
+}
