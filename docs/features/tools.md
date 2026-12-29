@@ -17,6 +17,8 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 Settings lists one row each for describing footage, planning and revising cuts, generating pictures, and voice-over. Each row shows the chosen tool, a native-menu selector (`Automatic`, verified tools, `Off`), and one line explaining what stops the job and what to do (with an **Install guide** or **Voice guide** button where one helps). Unverified tools are not offered.
 
+Still to be built from the [drawings](../design/README.md#screens): a paused job with a choice of what comes next, and the notice about a skipped picture. Choosing another tool in a paused job starts it only when the button says so, such as “Continue with Codex”.
+
 Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 
 Show the job, model when known, tool, version, account, cost, retained copies, terms and what leaves the Mac before starting. Show reference and transparency support for pictures, language and voice for speech. A credit allowance can run out. Explain possible metered charges before any future opt-in. Keep unverified options disabled even after installation.

@@ -27,43 +27,56 @@ The files of the logo and the app icon are in [docs/brand](../brand/README.md). 
 
 These states have no picture here:
 
-| State                                     | Figma                                                                             |
-| ----------------------------------------- | --------------------------------------------------------------------------------- |
-| First start, no films                     | [40:6675](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6675)   |
-| Access to Photos not given                | [39:5633](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5633)   |
-| Access to Photos limited                  | [39:5683](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5683)   |
-| No AI tool found                          | [39:5733](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5733)   |
-| Settings                                  | [39:5833](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5833)   |
-| Describing footage, with cancel           | [39:5883](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5883)   |
-| An error                                  | [39:5926](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5926)   |
-| Footage only in iCloud, before describing | [42:7672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7672)   |
-| Footage only in iCloud, while editing     | [40:8231](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8231)   |
-| Export in progress                        | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)   |
-| Voice-over and music                      | [42:7715](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7715)   |
-| Voice-over and music, the whole panel     | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
-| A voice line past the end of the film     | [42:7718](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7718)   |
-| An update is downloading                  | [57:9985](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-9985)   |
-| An update is ready, while editing         | [57:10040](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10040) |
-| Updates, every notice                     | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887) |
-| First start, no AI tool                   | [57:10054](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10054) |
-| First start, an AI tool found             | [57:10063](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10063) |
-| Settings, no AI tool                      | [57:10130](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10130) |
-| Settings, when a tool can’t do its job    | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462) |
-| Framing, the whole picture shown          | [57:10072](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10072) |
-| Framing, the frame filled by the user     | [57:10086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10086) |
-| Recording your own voice                  | [57:10100](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10100) |
-| No access to the microphone               | [57:10115](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10115) |
-| Your own voice, every state of a line     | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
-| The first recording, before macOS asks    | [63:13117](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13117) |
-| More for a line                           | [63:13132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13132) |
-| Choosing a voice                          | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147) |
-| Choosing a paid voice                     | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162) |
-| Export, a film for private use            | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177) |
-| Export, a film with a credit              | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194) |
-| The lines that keep a film private        | [63:13211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13211) |
-| Exported, a film for private use          | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226) |
-| Exported, a film with a credit            | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243) |
-| What stays native in macOS                | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
+| State                                                | Figma                                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| First start, no films                                | [40:6675](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-6675)   |
+| Access to Photos not given                           | [39:5633](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5633)   |
+| Access to Photos limited                             | [39:5683](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5683)   |
+| No AI tool found                                     | [39:5733](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5733)   |
+| Settings                                             | [39:5833](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5833)   |
+| Describing footage, with cancel                      | [39:5883](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5883)   |
+| An error                                             | [39:5926](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5926)   |
+| Footage only in iCloud, before describing            | [42:7672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7672)   |
+| Footage only in iCloud, while editing                | [40:8231](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8231)   |
+| Export in progress                                   | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)   |
+| Voice-over and music                                 | [42:7715](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7715)   |
+| Voice-over and music, the whole panel                | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
+| A voice line past the end of the film                | [42:7718](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7718)   |
+| An update is downloading                             | [57:9985](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-9985)   |
+| An update is ready, while editing                    | [57:10040](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10040) |
+| Updates, every notice                                | [58:10887](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-10887) |
+| First start, no AI tool                              | [57:10054](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10054) |
+| First start, an AI tool found                        | [57:10063](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10063) |
+| Settings, no AI tool                                 | [57:10130](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10130) |
+| Settings, when a tool can’t do its job               | [58:11462](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11462) |
+| Framing, the whole picture shown                     | [57:10072](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10072) |
+| Framing, the frame filled by the user                | [57:10086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10086) |
+| Recording your own voice                             | [57:10100](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10100) |
+| No access to the microphone                          | [57:10115](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10115) |
+| Your own voice, every state of a line                | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
+| The first recording, before macOS asks               | [63:13117](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13117) |
+| More for a line                                      | [63:13132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13132) |
+| Choosing a voice                                     | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147) |
+| Choosing a paid voice                                | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162) |
+| Export, a film for private use                       | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177) |
+| Export, a film with a credit                         | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194) |
+| The lines that keep a film private                   | [63:13211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13211) |
+| Exported, a film for private use                     | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226) |
+| Exported, a film with a credit                       | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243) |
+| Settings, choosing a tool                            | [67:21389](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21389) |
+| Describing is paused                                 | [67:21457](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21457) |
+| Describing is paused, choosing what comes next       | [67:21502](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21502) |
+| A correction is paused                               | [67:21547](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21547) |
+| The film is ready, a picture was skipped             | [67:21624](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21624) |
+| Export, a voice and a picture limit the film         | [67:21701](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21701) |
+| Export, a picture keeps the film private             | [67:21722](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21722) |
+| What limits the film, on the timeline                | [67:21742](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21742) |
+| Editing, the opening title                           | [67:21818](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-21818) |
+| Words in the film, on bright, busy and dark pictures | [67:26612](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26612) |
+| Editing, every notice above the film                 | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847) |
+| Tools, notices and reasons in Polish                 | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023) |
+| Opened outside the app                               | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012) |
+| What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
 ## Keeping Figma and code in step
 
@@ -183,15 +196,17 @@ From the app's screens:
 
 Drawn first, not in the code yet:
 
-| Component       | Figma                                                                           | For                                                          | Data or place in code                                      |
-| --------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------- |
-| ShotInspector   | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535) | “Fill” or “Show the whole picture” for the selected shot     | [`framing.ts`](../../packages/core/src/framing.ts)         |
-| FramedPicture   | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480) | How a picture of another shape sits in the frame             | [`framing.ts`](../../packages/core/src/framing.ts)         |
-| VoiceLineSource | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588) | Who speaks a line, and recording it yourself                 | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
-| VoiceOption     | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023) | One voice to choose: what it allows and its price            | [`voice.ts`](../../packages/core/src/voice.ts)             |
-| LevelMeter      | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user                       | `packages/ui`, to add                                      |
-| PanelNotice     | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494) | A short note in a narrow panel. Styled text in the app today | `packages/ui`, to add                                      |
-| StopIcon        | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211) | Stops a recording                                            | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add     |
+| Component       | Figma                                                                             | For                                                                     | Data or place in code                                                                   |
+| --------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ShotInspector   | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535)   | “Fill” or “Show the whole picture” for the selected shot                | [`framing.ts`](../../packages/core/src/framing.ts)                                      |
+| FramedPicture   | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480)   | How a picture of another shape sits in the frame                        | [`framing.ts`](../../packages/core/src/framing.ts)                                      |
+| VoiceLineSource | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588)   | Who speaks a line, and recording it yourself                            | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts)                              |
+| VoiceOption     | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023)   | One voice to choose: what it allows and its price                       | [`voice.ts`](../../packages/core/src/voice.ts)                                          |
+| LevelMeter      | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569)   | How loud the microphone hears the user                                  | `packages/ui`, to add                                                                   |
+| ToolOption      | [67:16835](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-16835) | One tool in the list for a job: who pays, and why it can’t be used      | [`tools.ts`](../../packages/core/src/tools.ts)                                          |
+| FilmTitle       | [67:17252](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-17252) | Opening and closing titles and captions in the film, without a dark box | [`TitleOverlay.tsx`](../../packages/render/src/composition/TitleOverlay.tsx), to change |
+| PanelNotice     | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494)   | A short note in a narrow panel. Styled text in the app today            | `packages/ui`, to add                                                                   |
+| StopIcon        | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211)   | Stops a recording                                                       | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add                                  |
 
 Four components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, and SheetHeading titles the explaining frames.
 
@@ -199,4 +214,4 @@ Four components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. It also has a paused job with a choice of what comes next, a notice about a skipped picture, and film titles without a dark box. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
