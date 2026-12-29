@@ -5,6 +5,7 @@ import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
 import { useLiveValue } from "../hooks/live-value.ts";
 import type { LiveValue } from "../hooks/live-value.ts";
 import { formatElapsedSeconds } from "../rules/edit-rules.ts";
+import { jobLabel } from "../rules/job-label.ts";
 
 interface Props {
   readonly job: ActiveJob;
@@ -21,11 +22,6 @@ export function LiveJobStatus({ job, progress, onCancel, t }: Props) {
       : value && value.total > 0 && (value.total > 1 || value.done > 0)
         ? Math.round((100 * value.done) / value.total) + "%"
         : formatElapsedSeconds(elapsed);
-  const label =
-    job.kind === "revise"
-      ? t.history.revising
-      : job.kind === "pictures"
-        ? t.history.pictures
-        : t.jobStages[value?.stage ?? job.stage];
+  const label = jobLabel(job.kind, value?.stage ?? job.stage, t);
   return <JobStatus label={label} detail={detail} cancel={t.common.cancel} onCancel={onCancel} />;
 }
