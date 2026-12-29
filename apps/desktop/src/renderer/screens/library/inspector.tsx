@@ -169,9 +169,12 @@ export function Inspector({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            {(failed || (!canPlay && item.kind !== "photo")) && (
-              <p role="status" className="text-sm text-warning-ink">
-                {l.unplayable}
+            {item.kind === "video" && (failed || !canPlay) && (
+              <p
+                role="status"
+                className={canPlay ? "text-sm text-warning-ink" : "text-sm text-secondary"}
+              >
+                {canPlay ? l.unplayable : l.inCloud}
               </p>
             )}
           </div>
