@@ -63,7 +63,16 @@ export const Moment = Schema.Struct({
 });
 export type Moment = typeof Moment.Type;
 
+const coordinate = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
+export const Subject = Schema.Struct({ x: coordinate, y: coordinate });
+export const Framing = Schema.Literals(["fit", "fill"]);
+export const pictureFields = {
+  subject: Schema.optionalKey(Subject),
+  readableText: Schema.optionalKey(Schema.Boolean),
+};
+
 export const AssetDescription = Schema.Struct({
+  ...pictureFields,
   assetId: AssetId,
   describedAt: Schema.String,
   details: Schema.String,

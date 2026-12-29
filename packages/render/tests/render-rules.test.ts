@@ -1,13 +1,11 @@
-import { AssetId, ClipId } from "@magpiecut/core";
+import { AssetId, ClipId, titlePlacement } from "@magpiecut/core";
 import type { FrameRate, MusicClip, ResolvedMedia, VideoClip, VoiceClip } from "@magpiecut/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveGeneratedMediaPath } from "../src/render/paths.ts";
 import {
   DEFAULT_DUCKING_CONFIG,
-  computeCropLayout,
   computeCutDurationFrames,
-  computeKenBurnsTransform,
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
   dbToLinearGain,
@@ -246,52 +244,10 @@ describe("detecting stills that need conversion for Chromium", () => {
   });
 });
 
-describe("considered crop for 16:9, 9:16 and 1:1", () => {
-  it("keeps matching aspect ratios centered with no crop", () => {
-    expect(computeCropLayout(1920, 1080, 1280, 720)).toEqual({
-      cropAxis: "none",
-      objectPositionX: 0.5,
-      objectPositionY: 0.5,
-      visibleFraction: 1,
-    });
-  });
-
-  it("biases vertical framing toward the upper third when cropping portrait into 16:9 or 1:1", () => {
-    const portraitInLandscape = computeCropLayout(1080, 1920, 1920, 1080);
-    expect(portraitInLandscape.cropAxis).toBe("vertical");
-    expect(portraitInLandscape.objectPositionX).toBe(0.5);
-    expect(portraitInLandscape.objectPositionY).toBeCloseTo(0.35, 2);
-
-    const portraitInSquare = computeCropLayout(1080, 1920, 1080, 1080);
-    expect(portraitInSquare.cropAxis).toBe("vertical");
-    expect(portraitInSquare.objectPositionY).toBeLessThan(0.42);
-  });
-
-  it("centers horizontal crop when placing landscape footage into 9:16 or 1:1", () => {
-    const landscapeInPortrait = computeCropLayout(1920, 1080, 1080, 1920);
-    expect(landscapeInPortrait.cropAxis).toBe("horizontal");
-    expect(landscapeInPortrait.objectPositionX).toBe(0.5);
-    expect(landscapeInPortrait.objectPositionY).toBe(0.5);
-    expect(landscapeInPortrait.visibleFraction).toBeCloseTo(9 / 16 / (16 / 9), 4);
-  });
-});
-
-describe("Ken Burns still photo motion", () => {
-  it("stays deterministic and keeps pan strictly inside safe overscan bounds", () => {
-    const duration = 75;
-    const first = computeKenBurnsTransform("still-1", 0, duration);
-    const mid = computeKenBurnsTransform("still-1", 37, duration);
-    const last = computeKenBurnsTransform("still-1", 74, duration);
-
-    expect(computeKenBurnsTransform("still-1", 37, duration)).toEqual(mid);
-    expect(first.scale).not.toBe(last.scale);
-
-    for (const sample of [first, mid, last]) {
-      const maxSafePercent = ((sample.scale - 1) / 2) * 100;
-      expect(Math.abs(sample.translateXPercent)).toBeLessThan(maxSafePercent);
-      expect(Math.abs(sample.translateYPercent)).toBeLessThan(maxSafePercent);
-    }
-  });
+it("places titles in the spare margin or away from a low subject", () => {
+  expect(titlePlacement({ width: 1, height: 0.6, focusY: 0.9 })).toBe("bottom");
+  expect(titlePlacement({ width: 0.4, height: 1, focusY: 0.5 })).toBe("side");
+  expect(titlePlacement({ width: 1, height: 1, focusY: 0.8 })).toBe("top");
 });
 
 describe("resolving generated media paths safely inside a project folder", () => {

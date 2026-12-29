@@ -1,8 +1,6 @@
 export {
   DEFAULT_DUCKING_CONFIG,
-  computeCropLayout,
   computeCutDurationFrames,
-  computeKenBurnsTransform,
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
   dbToLinearGain,
@@ -11,7 +9,7 @@ export {
   needsStillConversion,
   resolveVideoMomentAtFrame,
 } from "./rules.ts";
-export type { ActiveVideoMoment, CropLayout, DuckingConfig, KenBurnsTransform } from "./rules.ts";
+export type { ActiveVideoMoment, DuckingConfig } from "./rules.ts";
 export {
   InvalidCutError,
   MissingMediaError,

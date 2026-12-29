@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { AssetId, FrameRate } from "./media.ts";
 import { UseTerms } from "./voice.ts";
+import { AssetId, FrameRate, Framing, pictureFields } from "./media.ts";
 
 export const ClipId = Schema.String.pipe(Schema.brand("ClipId"));
 export type ClipId = typeof ClipId.Type;
@@ -20,6 +20,8 @@ const placement = {
 
 export const VideoClip = Schema.Struct({
   ...placement,
+  ...pictureFields,
+  framing: Schema.optionalKey(Framing),
   assetId: AssetId,
   /** Required for Live Photo shots. Ordinary media only has one part. */
   livePart: Schema.optionalKey(Schema.Literals(["photo", "video"])),
