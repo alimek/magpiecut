@@ -36,8 +36,11 @@ export type RenderProgress = {
 
 export type HardwareAccelerationMode = "if-possible" | "disable" | "required";
 
+export type VideoCodec = "h264" | "h265";
+
 export type RenderCutRequest = {
   readonly aspectRatio: AspectRatio;
+  readonly codec?: VideoCodec;
   readonly cut: Cut;
   readonly frameRate: FrameRate;
   readonly hardwareAcceleration?: HardwareAccelerationMode;
@@ -69,6 +72,13 @@ export class UnsafeMediaPathError extends Data.TaggedError("UnsafeMediaPathError
   readonly path: string;
 }> {}
 
+export class StillConversionError extends Data.TaggedError("StillConversionError")<{
+  readonly assetId: string;
+  readonly cause?: unknown;
+  readonly message: string;
+  readonly path: string;
+}> {}
+
 export class RenderFailedError extends Data.TaggedError("RenderFailedError")<{
   readonly cause?: unknown;
   readonly message: string;
@@ -77,6 +87,7 @@ export class RenderFailedError extends Data.TaggedError("RenderFailedError")<{
 export type RenderError =
   | InvalidCutError
   | MissingMediaError
+  | StillConversionError
   | UnsafeMediaPathError
   | RenderFailedError;
 

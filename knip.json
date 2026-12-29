@@ -19,5 +19,5 @@
       "ignoreDependencies": [".+"]
     }
   },
-  "ignoreBinaries": ["swift"]
+  "ignoreBinaries": ["sips", "swift"]
 }

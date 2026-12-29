@@ -49,19 +49,51 @@ export type KenBurnsTransform = {
 export const frameRateToFps = ({ denominator, numerator }: FrameRate): number =>
   numerator / denominator;
 
+const CONVERTIBLE_STILL_EXTENSIONS = new Set([
+  ".arw",
+  ".cr2",
+  ".cr3",
+  ".dng",
+  ".heic",
+  ".heif",
+  ".hif",
+  ".nef",
+  ".orf",
+  ".pef",
+  ".raf",
+  ".raw",
+  ".rw2",
+  ".sr2",
+  ".srw",
+  ".tif",
+  ".tiff",
+]);
+
+/**
+ * Returns true when a still image path uses a format Chromium cannot decode directly
+ * (HEIC/HEIF, TIFF, camera RAW) and must be converted before preview or render.
+ */
+export const needsStillConversion = (filePath: string): boolean => {
+  const dot = filePath.lastIndexOf(".");
+  if (dot < 0) {
+    return false;
+  }
+  return CONVERTIBLE_STILL_EXTENSIONS.has(filePath.slice(dot).toLowerCase());
+};
+
 export const isStillMedia = (media: Pick<ResolvedMedia, "durationMs">): boolean =>
   media.durationMs === undefined;
 
-export const computeCutDurationFrames = (
-  cut: Pick<Cut, "video" | "titles" | "graphics" | "voice" | "music">,
-): number => {
+/**
+ * The film ends with its last video clip, matching timeline export (`packages/fcpxml`).
+ * Non-video tracks running past this frame are trimmed to the film end.
+ */
+export const computeCutDurationFrames = (cut: Pick<Cut, "video">): number => {
   let maxEnd = 0;
-  for (const track of [cut.video, cut.titles, cut.graphics, cut.voice, cut.music]) {
-    for (const clip of track) {
-      const end = clip.startFrame + clip.durationFrames;
-      if (end > maxEnd) {
-        maxEnd = end;
-      }
+  for (const clip of cut.video) {
+    const end = clip.startFrame + clip.durationFrames;
+    if (end > maxEnd) {
+      maxEnd = end;
     }
   }
   return maxEnd;
@@ -182,6 +214,7 @@ export const computeMusicDuckingFactor = (
 /**
  * Computes the final linear volume for a `MusicClip` at `timelineFrame`,
  * combining the clip's `gainDb`, smooth voice ducking, and subtle clip-edge fades.
+ * When `filmDurationFrames` is provided, music is clamped to the film end and fades out there.
  */
 export const computeMusicVolumeAtFrame = (
   clip: Pick<MusicClip, "startFrame" | "durationFrames" | "gainDb">,
@@ -189,9 +222,15 @@ export const computeMusicVolumeAtFrame = (
   voiceClips: ReadonlyArray<Pick<VoiceClip, "startFrame" | "durationFrames">>,
   frameRate: FrameRate,
   config: DuckingConfig = DEFAULT_DUCKING_CONFIG,
+  filmDurationFrames?: number,
 ): number => {
+  const effectiveEnd =
+    filmDurationFrames === undefined
+      ? clip.startFrame + clip.durationFrames
+      : Math.min(clip.startFrame + clip.durationFrames, filmDurationFrames);
+  const effectiveDuration = effectiveEnd - clip.startFrame;
   const clipFrame = timelineFrame - clip.startFrame;
-  if (clipFrame < 0 || clipFrame >= clip.durationFrames) {
+  if (effectiveDuration <= 0 || clipFrame < 0 || clipFrame >= effectiveDuration) {
     return 0;
   }
 
@@ -200,14 +239,14 @@ export const computeMusicVolumeAtFrame = (
 
   const fps = frameRateToFps(frameRate);
   const maxFadeFrames = Math.max(1, Math.round(0.35 * fps));
-  const fadeFrames = Math.min(maxFadeFrames, Math.floor(clip.durationFrames / 4));
+  const fadeFrames = Math.min(maxFadeFrames, Math.floor(effectiveDuration / 4));
 
   let edgeFactor = 1;
   if (fadeFrames > 0) {
     if (clipFrame < fadeFrames) {
       edgeFactor = smoothCosine((clipFrame + 1) / (fadeFrames + 1));
-    } else if (clipFrame >= clip.durationFrames - fadeFrames) {
-      const remaining = clip.durationFrames - clipFrame;
+    } else if (clipFrame >= effectiveDuration - fadeFrames) {
+      const remaining = effectiveDuration - clipFrame;
       edgeFactor = smoothCosine(remaining / (fadeFrames + 1));
     }
   }

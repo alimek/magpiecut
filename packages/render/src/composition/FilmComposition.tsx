@@ -13,7 +13,9 @@ import {
   useVideoConfig,
 } from "remotion";
 import {
+  DEFAULT_DUCKING_CONFIG,
   computeCropLayout,
+  computeCutDurationFrames,
   computeKenBurnsTransform,
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
@@ -115,6 +117,10 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
     () => new Map<string, ResolvedMedia>(media.map((item) => [item.assetId, item])),
     [media],
   );
+  const filmDurationFrames = useMemo(() => computeCutDurationFrames(cut), [cut]);
+
+  const clampDuration = (startFrame: number, durationFrames: number): number =>
+    Math.min(durationFrames, filmDurationFrames - startFrame);
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#0B0C0E", overflow: "hidden" }}>
@@ -171,44 +177,47 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
 
       {cut.graphics.map((clip) => {
         const src = mediaUrls.generated[clip.path];
-        if (!src) {
+        const duration = clampDuration(clip.startFrame, clip.durationFrames);
+        if (!src || duration <= 0) {
           return null;
         }
         return (
           <Sequence
-            durationInFrames={clip.durationFrames}
+            durationInFrames={duration}
             from={clip.startFrame}
             key={clip.id}
             name={clip.label}
           >
-            <GraphicLayer clip={clip} src={src} />
+            <GraphicLayer clip={{ ...clip, durationFrames: duration }} src={src} />
           </Sequence>
         );
       })}
 
-      {cut.titles.map((clip) => (
-        <Sequence
-          durationInFrames={clip.durationFrames}
-          from={clip.startFrame}
-          key={clip.id}
-          name={`title:${clip.style}`}
-        >
-          <TitleOverlay aspectRatio={aspectRatio} clip={clip} />
-        </Sequence>
-      ))}
-
-      {cut.voice.map((clip) => {
-        const src = mediaUrls.generated[clip.path];
-        if (!src) {
+      {cut.titles.map((clip) => {
+        const duration = clampDuration(clip.startFrame, clip.durationFrames);
+        if (duration <= 0) {
           return null;
         }
         return (
           <Sequence
-            durationInFrames={clip.durationFrames}
+            durationInFrames={duration}
             from={clip.startFrame}
             key={clip.id}
-            name="voice"
+            name={`title:${clip.style}`}
           >
+            <TitleOverlay aspectRatio={aspectRatio} clip={{ ...clip, durationFrames: duration }} />
+          </Sequence>
+        );
+      })}
+
+      {cut.voice.map((clip) => {
+        const src = mediaUrls.generated[clip.path];
+        const duration = clampDuration(clip.startFrame, clip.durationFrames);
+        if (!src || duration <= 0) {
+          return null;
+        }
+        return (
+          <Sequence durationInFrames={duration} from={clip.startFrame} key={clip.id} name="voice">
             <Audio src={src} volume={1} />
           </Sequence>
         );
@@ -216,12 +225,13 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
 
       {cut.music.map((clip) => {
         const src = mediaUrls.generated[clip.path];
-        if (!src) {
+        const duration = clampDuration(clip.startFrame, clip.durationFrames);
+        if (!src || duration <= 0) {
           return null;
         }
         return (
           <Sequence
-            durationInFrames={clip.durationFrames}
+            durationInFrames={duration}
             from={clip.startFrame}
             key={clip.id}
             name={clip.title}
@@ -229,7 +239,14 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
             <Audio
               src={src}
               volume={(localFrame) =>
-                computeMusicVolumeAtFrame(clip, clip.startFrame + localFrame, cut.voice, frameRate)
+                computeMusicVolumeAtFrame(
+                  clip,
+                  clip.startFrame + localFrame,
+                  cut.voice,
+                  frameRate,
+                  DEFAULT_DUCKING_CONFIG,
+                  filmDurationFrames,
+                )
               }
             />
           </Sequence>

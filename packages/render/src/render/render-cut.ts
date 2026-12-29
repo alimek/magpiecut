@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { makeCancelSignal, renderMedia, selectComposition } from "@remotion/renderer";
 import { Context, Effect, Layer } from "effect";
 import { FILM_COMPOSITION_ID } from "../composition/constants.ts";
-import { computeCutDurationFrames } from "../rules.ts";
+import { computeCutDurationFrames, isStillMedia, needsStillConversion } from "../rules.ts";
 import { InvalidCutError, MissingMediaError, RenderFailedError } from "../types.ts";
 import type {
   FilmCompositionInput,
@@ -17,6 +18,7 @@ import type {
 import { getCompositionServeUrl } from "./bundle.ts";
 import { acquireMediaServer } from "./media-server.ts";
 import { resolveGeneratedMediaPath } from "./paths.ts";
+import { convertStillForWeb } from "./stills.ts";
 
 export type FilmRendererOptions = {
   /** Optional pre-built Remotion bundle URL/path (e.g. inside a packaged Electron app). */
@@ -42,7 +44,7 @@ const verifyFileExists = (key: string, filePath: string): Effect.Effect<void, Mi
     },
   });
 
-const prepareMediaMap = (request: RenderCutRequest) =>
+const prepareMediaMap = (request: RenderCutRequest, stillTempDir: string) =>
   Effect.gen(function* () {
     const mediaById = new Map(request.media.map((item) => [item.assetId, item]));
     const filesByToken = new Map<string, string>();
@@ -65,7 +67,11 @@ const prepareMediaMap = (request: RenderCutRequest) =>
         return yield* new MissingMediaError({ key: clip.assetId, path: "" });
       }
       yield* verifyFileExists(clip.assetId, resolved.path);
-      assetTokens.set(clip.assetId, registerFile(resolved.path));
+      const servePath =
+        isStillMedia(resolved) && needsStillConversion(resolved.path)
+          ? yield* convertStillForWeb(resolved.path, stillTempDir, clip.assetId)
+          : resolved.path;
+      assetTokens.set(clip.assetId, registerFile(servePath));
     }
 
     const generatedPaths = new Set<string>([
@@ -108,7 +114,7 @@ const validateRequest = (request: RenderCutRequest): Effect.Effect<number, Inval
     }
     if (request.width % 2 !== 0 || request.height % 2 !== 0) {
       return Effect.fail(
-        new InvalidCutError({ reason: "H.264 output dimensions must be even numbers." }),
+        new InvalidCutError({ reason: "Video output dimensions must be even numbers." }),
       );
     }
     if (request.frameRate.numerator <= 0 || request.frameRate.denominator <= 0) {
@@ -128,7 +134,26 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
     Effect.scoped(
       Effect.gen(function* () {
         const durationFrames = yield* validateRequest(request);
-        const { assetTokens, filesByToken, generatedTokens } = yield* prepareMediaMap(request);
+
+        const stillTempDir = yield* Effect.acquireRelease(
+          Effect.tryPromise({
+            catch: (cause) =>
+              new RenderFailedError({
+                cause,
+                message: `Failed to create temporary directory for still conversion: ${cause instanceof Error ? cause.message : String(cause)}`,
+              }),
+            try: () => fsp.mkdtemp(path.join(os.tmpdir(), "magpiecut-render-")),
+          }),
+          (dir) =>
+            Effect.promise(() =>
+              fsp.rm(dir, { force: true, recursive: true }).catch(() => undefined),
+            ),
+        );
+
+        const { assetTokens, filesByToken, generatedTokens } = yield* prepareMediaMap(
+          request,
+          stillTempDir,
+        );
 
         request.onProgress?.({
           encodedFrames: 0,
@@ -193,12 +218,26 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
           const { cancel, cancelSignal } = makeCancelSignal();
           let settled = false;
 
+          const codec = request.codec ?? "h264";
           const renderPromise = renderMedia({
             audioCodec: "aac",
             cancelSignal,
-            codec: "h264",
+            codec,
             colorSpace: "bt709",
             composition,
+            ...(codec === "h265"
+              ? {
+                  ffmpegOverride: ({ args }) => {
+                    if (args.includes("-tag:v") || args.length === 0) {
+                      return args;
+                    }
+                    const outputArg = args.at(-1);
+                    return outputArg === undefined
+                      ? args
+                      : [...args.slice(0, -1), "-tag:v", "hvc1", outputArg];
+                  },
+                }
+              : null),
             hardwareAcceleration: request.hardwareAcceleration ?? "if-possible",
             inputProps,
             onProgress: (p) => {

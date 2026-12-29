@@ -11,6 +11,7 @@ import {
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
   dbToLinearGain,
+  needsStillConversion,
   resolveVideoMomentAtFrame,
 } from "../src/rules.ts";
 
@@ -104,24 +105,9 @@ describe("resolving which source moment is on screen at a frame", () => {
     expect(resolveVideoMomentAtFrame({ video }, mediaMap, pal, 90)).toBeUndefined();
   });
 
-  it("computes total cut duration across all tracks", () => {
-    const duration = computeCutDurationFrames({
-      graphics: [],
-      music: [
-        {
-          durationFrames: 120,
-          gainDb: -6,
-          id: ClipId.make("m1"),
-          path: "music/bed.mp3",
-          startFrame: 0,
-          title: "Bed",
-        },
-      ],
-      titles: [],
-      video,
-      voice: [],
-    });
-    expect(duration).toBe(120);
+  it("ends the film at the last video clip even when music runs longer", () => {
+    const duration = computeCutDurationFrames({ video });
+    expect(duration).toBe(90);
   });
 });
 
@@ -198,6 +184,64 @@ describe("ducking music under voice", () => {
     // Gap is only 8 frames (70..77), shorter than release + attack.
     for (let f = 70; f < 78; f += 1) {
       expect(computeMusicDuckingFactor(f, twoLines, pal)).toBeLessThan(0.9);
+    }
+  });
+
+  it("fades music out smoothly at the film end when music runs past the last video clip", () => {
+    const filmEnd = 100;
+    const mid = computeMusicVolumeAtFrame(musicClip, 50, [], pal, DEFAULT_DUCKING_CONFIG, filmEnd);
+    const fading = computeMusicVolumeAtFrame(
+      musicClip,
+      96,
+      [],
+      pal,
+      DEFAULT_DUCKING_CONFIG,
+      filmEnd,
+    );
+    const lastFrame = computeMusicVolumeAtFrame(
+      musicClip,
+      99,
+      [],
+      pal,
+      DEFAULT_DUCKING_CONFIG,
+      filmEnd,
+    );
+    const pastEnd = computeMusicVolumeAtFrame(
+      musicClip,
+      100,
+      [],
+      pal,
+      DEFAULT_DUCKING_CONFIG,
+      filmEnd,
+    );
+
+    expect(mid).toBeCloseTo(dbToLinearGain(-6), 6);
+    expect(fading).toBeLessThan(mid);
+    expect(fading).toBeGreaterThan(lastFrame);
+    expect(lastFrame).toBeGreaterThan(0);
+    expect(pastEnd).toBe(0);
+  });
+});
+
+describe("detecting stills that need conversion for Chromium", () => {
+  it("flags HEIC/HEIF, TIFF, and camera RAW files regardless of case", () => {
+    for (const file of [
+      "IMG_0001.HEIC",
+      "photo.heif",
+      "scan.tiff",
+      "scan.TIF",
+      "raw.DNG",
+      "camera.cr3",
+      "sony.ARW",
+      "nikon.nef",
+    ]) {
+      expect(needsStillConversion(file)).toBe(true);
+    }
+  });
+
+  it("leaves Chromium-native images and videos unconverted", () => {
+    for (const file of ["photo.jpg", "photo.JPEG", "graphic.png", "still.webp", "clip.mov"]) {
+      expect(needsStillConversion(file)).toBe(false);
     }
   });
 });
