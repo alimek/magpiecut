@@ -6,6 +6,7 @@ catalogMode: strict
 
 catalog:
   "@cloudflare/oxlint-config": ^0.3.0
+  "@effect/platform-node": 4.2.2
   "@effect/vitest": 4.2.2
   "@remotion/bundler": 4.0.552
   "@remotion/player": 4.0.552
