@@ -311,12 +311,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     api,
     onDescribed: proj.mergeDescription,
     onCutReady: useCallback(
-      (cut, kind, source) => {
+      (cut, kind, source, frameRate) => {
         if (source) {
           if (source.version === cut.version) {
             return;
           }
-          appendCutToProject(source.projectId, cut);
+          appendCutToProject(source.projectId, cut, frameRate);
         } else {
           void proj.reloadProjects(false);
         }
@@ -334,10 +334,14 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         }
         edit.setActiveCutVersion(cut.version);
         if (kind === "plan") {
+          const title = cut.titles.find(({ style }) => style === "opening")?.text;
+          if (title && ["", t.newFilm.newFilmButton].includes(proj.filmName.trim())) {
+            proj.updateFilmName(title.replaceAll(/\s+/g, " ").trim());
+          }
           switchTab("edit", false);
         }
       },
-      [proj, edit, switchTab, appendCutToProject],
+      [proj, edit, switchTab, appendCutToProject, t],
     ),
     onPrepareCompleted: useCallback((jobProjectId) => {
       if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {

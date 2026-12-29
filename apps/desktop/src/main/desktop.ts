@@ -17,6 +17,7 @@ import {
   placeMusic,
   placeVoice,
   musicOf,
+  filmFrameRate,
   filmLengthFrames,
   CutId,
   findVoiceProblems,
@@ -455,7 +456,8 @@ export async function desktop(
         brief,
         assetIds: [...new Set(ids)],
         cuts: [],
-        frameRate: { numerator: 25, denominator: 1 },
+        // The first cut sets it from the footage.
+        frameRate: filmFrameRate([]),
         width: brief.aspectRatio === "16:9" ? 1920 : 1080,
         height: brief.aspectRatio === "9:16" ? 1920 : 1080,
       };

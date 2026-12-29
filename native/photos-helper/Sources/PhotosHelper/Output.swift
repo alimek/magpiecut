@@ -88,6 +88,8 @@ struct ImageMessage: Encodable {
   let width: Int
   let height: Int
   var atMs: Int?
+  /// Of the video a frame comes from.
+  var framesPerSecond: Double?
 }
 
 struct PictureMessage: Encodable {

@@ -68,6 +68,7 @@ const ProgressMessage = Schema.Struct({
 
 const ImageMessage = Schema.Struct({
   atMs: Schema.optionalKey(Schema.Int),
+  framesPerSecond: Schema.optionalKey(Schema.Finite),
   height: Schema.Int,
   path: Schema.String,
   type: Schema.Literal("image"),
