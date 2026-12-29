@@ -106,11 +106,6 @@ export interface Messages {
     readonly noneInstalledDescription: string;
     readonly guideFooterNote: string;
     readonly installGuide: string;
-    readonly oneToolReadyTitle: (toolName: string) => string;
-    readonly oneToolReadyWithPictures: string;
-    readonly oneToolReadyNoPictures: string;
-    readonly needsAttentionTitle: string;
-    readonly needsAttentionDescription: string;
     readonly blockReasons: Record<
       JobBlockReasonKind,
       (role: "describe" | "plan", toolName?: string) => string

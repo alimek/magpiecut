@@ -24,6 +24,7 @@ On first start, **Library** asks what the AI may use in films. A saved film stil
 - A source can be an album, all of Photos, a folder including subfolders, or a single file. The native file picker chooses disk paths. The library checks for changes on launch, on focus and after a notification from Photos or the file system.
 - A folder scan skips hidden files, packages, symbolic links and iCloud Drive placeholders. Download a placeholder in Finder to include it. A changed disk file gets a new identity using the same rules as saved films.
 - An item in two sources counts once. When its last source goes away, the item leaves search and the background queue. The original, existing films and saved descriptions stay intact. Choosing the item again brings its notes back. Removing an item’s last source stops a run that includes it. Other unfinished items return to the queue.
+- A new source shows **Loading…** until its files are listed. Listing reads only what Photos already knows, including which files are only in iCloud.
 - A source that cannot be read is marked unavailable. Its items return on a successful scan. Photos access is never requested by a scan.
 
 The [Library screen](../../apps/desktop/src/renderer/screens/library/library-screen.tsx) reads counts and pages from SQLite. It draws the rows near the window and refreshes the visible page at most four times a second as the queue changes.

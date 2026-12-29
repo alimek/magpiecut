@@ -16,6 +16,8 @@ import {
   SegmentedControl,
   Select,
   ThumbnailImage,
+  ToolGuideCard,
+  ToolGuideRow,
 } from "@magpiecut/ui";
 import { useEffect, useState } from "react";
 import { isEditingTool, isToolOptionSelectable } from "../../rules/tool-rules.ts";
@@ -164,9 +166,15 @@ export function Sources(props: Props) {
     const fromDisk = s.kind === "Folder" || s.kind === "File";
     const detail = s.unavailable
       ? l.unavailable + " · " + (fromDisk ? l.missingDisk : l.missingPhotos)
-      : [l.files(s.count), s.cloud ? l.cloud(s.cloud) : "", s.kind === "Folder" ? l.automatic : ""]
-          .filter(Boolean)
-          .join(" · ");
+      : s.reading
+        ? l.reading
+        : [
+            l.files(s.count),
+            s.cloud ? l.cloud(s.cloud) : "",
+            s.kind === "Folder" ? l.automatic : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
     return (
       <LibrarySourceRow
         key={s.id}
@@ -235,13 +243,40 @@ export function Sources(props: Props) {
             <p className="mt-2 text-md text-secondary">{adding ? l.adding : l.intro}</p>
           </div>
           {props.updateNotice}
+          {props.toolsLoaded && !tools.installed.length && !tools.describe && (
+            <ToolGuideCard
+              title={t.tools.noneInstalledTitle}
+              description={t.tools.noneInstalledDescription}
+              footerNote={t.tools.guideFooterNote}
+            >
+              {(["claude", "codex", "antigravity"] as const).map((id) => (
+                <ToolGuideRow
+                  key={id}
+                  name={t.tools.fullNames[id]}
+                  description={t.tools.guideDescriptions[id]}
+                  actionLabel={t.tools.installGuide}
+                  onAction={() => props.onOpenToolGuide(id)}
+                />
+              ))}
+              <ToolGuideRow
+                name={t.tools.fullNames.own}
+                description={t.settings.server.hint}
+                actionLabel={t.common.openSettings}
+                inApp
+                onAction={props.onOpenSettings}
+              />
+            </ToolGuideCard>
+          )}
           <section className="divide-y divide-border-subtle rounded-lg border border-border bg-card">
             <LibrarySourceRow
               title={l.photos}
               detail={
                 whole
                   ? l.wholeHint
-                  : l.albumsCount(albums.length) + ", " + l.files(state.fromPhotos)
+                  : l.albumsCount(albums.length) +
+                    (albums.some((source) => source.reading)
+                      ? " · " + l.reading
+                      : ", " + l.files(state.fromPhotos))
               }
               action={
                 <SegmentedControl

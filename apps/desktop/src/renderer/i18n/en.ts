@@ -114,13 +114,6 @@ export const en: Messages = {
       "Install and sign in to one of these tools so MagpieCut can describe footage and plan cuts.",
     guideFooterNote: "Switch back to MagpieCut after installing. It checks again by itself.",
     installGuide: "Install guide",
-    oneToolReadyTitle: (toolName) => `${toolName} is ready`,
-    oneToolReadyWithPictures: "Handles footage descriptions, cuts and generated pictures.",
-    oneToolReadyNoPictures:
-      "Handles footage descriptions and cuts. Install Codex or Antigravity to generate pictures too.",
-    needsAttentionTitle: "AI tool needs attention",
-    needsAttentionDescription:
-      "An installed AI tool can't run right now. Open Settings to see what's wrong.",
     blockReasons: {
       turnedOff: (role) =>
         role === "describe"

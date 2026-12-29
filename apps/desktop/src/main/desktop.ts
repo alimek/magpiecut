@@ -272,7 +272,7 @@ export async function desktop(
     checkModel: (model) => servers.check(model).pipe(Semaphore.withPermit(lock)),
     chooseModel: (role, tool, model) =>
       ai.chooseTool(role, tool, model).pipe(Semaphore.withPermit(lock)),
-    listSources: () => database(() => db.sources().map(({ info }) => info)),
+    listSources: () => shared.sources,
     addPhotosSource: (source) => shared.add([source]),
     pickDiskSources: () =>
       Effect.gen(function* () {

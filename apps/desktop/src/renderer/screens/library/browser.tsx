@@ -297,7 +297,11 @@ export function Browser(props: Props) {
                   key={s.id}
                   selected={s === source}
                   title={s.kind === "Photos" ? l.photos : s.name}
-                  subtitle={s.unavailable ? l.unavailable : origin + ", " + s.count}
+                  subtitle={
+                    s.unavailable
+                      ? l.unavailable
+                      : origin + ", " + (s.reading ? l.reading : s.count)
+                  }
                   thumbnail={
                     cover && !s.unavailable ? <ThumbnailImage src={thumbnailUrl(cover)} /> : null
                   }
