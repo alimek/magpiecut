@@ -1,6 +1,8 @@
 import { pluralPl } from "../rules/edit-rules.ts";
 import type { Messages } from "./types.ts";
 
+const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short" });
+
 export const pl: Messages = {
   app: {
     name: "MagpieCut",
@@ -19,6 +21,7 @@ export const pl: Messages = {
       "Uruchom MagpieCut jako aplikację desktopową, aby czytać materiały, uruchamiać narzędzia AI i eksportować.",
   },
   common: {
+    dateTime: (iso) => dateTime.format(new Date(iso)),
     cancel: "Anuluj",
     close: "Zamknij",
     retry: "Spróbuj ponownie",
@@ -146,6 +149,7 @@ export const pl: Messages = {
     addFromDisk: "Dodaj z dysku",
     lengthLabel: "Długość",
     lengthOptions: {
+      auto: "Auto",
       s30: "30 s",
       s60: "60 s",
       s90: "90 s",

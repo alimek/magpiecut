@@ -118,7 +118,8 @@ export type Cut = typeof Cut.Type;
 
 export const Brief = Schema.Struct({
   aspectRatio: Schema.Literals(["16:9", "9:16", "1:1"]),
-  lengthSeconds: Schema.Int.check(Schema.isGreaterThan(0)),
+  /** Left out when the film should be as long as the request and the footage need. */
+  lengthSeconds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   pace: Schema.Literals(["calm", "dynamic", "onBeat"]),
   prompt: Schema.String,
   /** BCP 47 language tag, or `none` for a film without a voice-over. */

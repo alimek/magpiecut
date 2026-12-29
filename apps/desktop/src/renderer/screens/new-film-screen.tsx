@@ -99,7 +99,7 @@ export function NewFilmScreen({
         ? t.newFilm.describeSummary(toDescribeCount, alreadyDescribedCount)
         : t.newFilm.allDescribedSummary(selectedAssets.length);
 
-  const lengthValue = String(brief.lengthSeconds);
+  const lengthValue = String(brief.lengthSeconds ?? "auto");
   const voiceValue =
     brief.voiceLanguage === "pl" ? "pl" : brief.voiceLanguage === "none" ? "none" : "en";
 
@@ -353,8 +353,14 @@ export function NewFilmScreen({
                 ariaLabel={t.newFilm.lengthLabel}
                 value={lengthValue}
                 className="self-start"
-                onValueChange={(value) => onBriefChange({ ...brief, lengthSeconds: Number(value) })}
+                onValueChange={(value) => {
+                  const { lengthSeconds: _, ...rest } = brief;
+                  onBriefChange(
+                    value === "auto" ? rest : { ...rest, lengthSeconds: Number(value) },
+                  );
+                }}
                 options={[
+                  { value: "auto", label: t.newFilm.lengthOptions.auto },
                   { value: "30", label: t.newFilm.lengthOptions.s30 },
                   { value: "60", label: t.newFilm.lengthOptions.s60 },
                   { value: "90", label: t.newFilm.lengthOptions.s90 },

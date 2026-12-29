@@ -257,7 +257,7 @@ export const planCut = Effect.fnUntraced(function* (tool: AiTool, options: PlanO
     answer: Draft,
     footage,
     instruction: brief.prompt,
-    lengthSeconds: brief.lengthSeconds,
+    ...(brief.lengthSeconds === undefined ? null : { lengthSeconds: brief.lengthSeconds }),
     prompt: `${planCutPrompt.text}\n\nData:\n${JSON.stringify({ brief, footage: footageNotes(footage, options) })}`,
   });
   return yield* illustrate(cut, draft, options);
