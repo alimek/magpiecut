@@ -112,7 +112,11 @@ jobs:
             swift build --package-path native/audio-helper -c release & local audio=$!
             wait "$photos" && wait "$audio"
           }
-          { if check; then echo 0; else echo 1; fi > "$RUNNER_TEMP/helpers.exit"; } > "$RUNNER_TEMP/helpers.log" 2>&1 &
+          # "check" stands in an "if" because a failure would end this shell before it is written down.
+          {
+            if check; then result=0; else result=1; fi
+            echo "$result" > "$RUNNER_TEMP/helpers.exit"
+          } > "$RUNNER_TEMP/helpers.log" 2>&1 &
         env:
           CACHED: ${{ steps.helpers.outputs.cache-hit }}
       # Restoring and saving 300 MB of packages here takes longer than downloading them.

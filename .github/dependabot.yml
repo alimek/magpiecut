@@ -14,6 +14,9 @@ updates:
       # Electron's embedded Node sets the upper bound until Electron upgrades.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Still before 1.0 and offered as nightly builds that only work in matching pairs.
+      - dependency-name: "e2e"
+      - dependency-name: "@e2e-dev/*"
 
   - package-ecosystem: github-actions
     directory: /
