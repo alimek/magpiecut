@@ -255,3 +255,83 @@ export function formatFramesShort(frames: number, fps: number): string {
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
+
+/** Format elapsed seconds as M:SS. */
+export function formatElapsedSeconds(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${minutes}:${String(secs).padStart(2, "0")}`;
+}
+
+export interface RevisionSuggestionTemplates {
+  readonly shortenScene: (name: string) => string;
+  readonly shorterOverall: string;
+  readonly fasterPace: string;
+  readonly slowerPace: string;
+}
+
+/**
+ * Build revision suggestions grounded in this cut's actual scenes and duration.
+ */
+export function buildRevisionSuggestions(
+  cut: Cut,
+  fps: number,
+  templates: RevisionSuggestionTemplates,
+): ReadonlyArray<string> {
+  const out: Array<string> = [];
+  const totalSeconds = cutDurationFrames(cut) / Math.max(1, fps);
+  const firstScene = cut.scenes[0];
+
+  if (firstScene && firstScene.durationFrames / Math.max(1, fps) >= 8) {
+    out.push(templates.shortenScene(firstScene.name));
+  }
+  if (totalSeconds >= 40) {
+    out.push(templates.shorterOverall);
+  }
+  if (out.length < 2 && cut.video.length >= 3) {
+    out.push(templates.fasterPace);
+  }
+  if (out.length < 2) {
+    out.push(templates.slowerPace);
+  }
+  return out.slice(0, 2);
+}
+
+const VOICE_QUALITY_RANK: Record<string, number> = {
+  premium: 0,
+  enhanced: 1,
+  standard: 2,
+};
+
+/** Sort voices so highest quality (premium -> enhanced -> standard) appear first. */
+export function sortVoicesByQuality<T extends { readonly name: string; readonly quality: string }>(
+  voices: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  return voices.toSorted((a, b) => {
+    const rankA = VOICE_QUALITY_RANK[a.quality] ?? 9;
+    const rankB = VOICE_QUALITY_RANK[b.quality] ?? 9;
+    if (rankA !== rankB) {
+      return rankA - rankB;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export interface CutContents {
+  readonly hasVoice: boolean;
+  readonly hasMusic: boolean;
+  readonly hasTitles: boolean;
+  readonly hasGraphics: boolean;
+  readonly hasUnrecordedScript: boolean;
+}
+
+/** Describe what tracks a cut actually contains so Export & Edit never promise absent tracks. */
+export function describeCutContents(cut: Cut): CutContents {
+  const hasVoice = cut.voice.length > 0;
+  const hasMusic = cut.music.length > 0;
+  const hasTitles = cut.titles.length > 0;
+  const hasGraphics = cut.graphics.length > 0;
+  const hasUnrecordedScript = Boolean(cut.voiceScript && cut.voiceScript.length > 0 && !hasVoice);
+  return { hasVoice, hasMusic, hasTitles, hasGraphics, hasUnrecordedScript };
+}

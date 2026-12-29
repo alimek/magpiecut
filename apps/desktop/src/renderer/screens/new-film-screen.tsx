@@ -26,10 +26,12 @@ export interface NewFilmScreenProps {
   readonly projects: ReadonlyArray<Project>;
   readonly activeProjectId: ProjectId | null;
   readonly damagedCount: number;
+  readonly saveFailed: boolean;
   readonly filmName: string;
   readonly brief: Brief;
   readonly onFilmNameChange: (name: string) => void;
   readonly onBriefChange: (brief: Brief) => void;
+  readonly onFlushBrief: () => void;
   readonly onSelectProject: (projectId: ProjectId) => void;
   readonly onFilmContextMenu: (projectId: ProjectId) => void;
   readonly onStartNewFilm: () => void;
@@ -40,9 +42,11 @@ export interface NewFilmScreenProps {
   readonly onOpenPickPhotos: () => void;
   readonly onAddFromDisk: () => void;
   readonly tools: Tools;
+  readonly toolsLoaded: boolean;
   readonly onOpenSettings: () => void;
   readonly onPrimaryAction: () => void;
   readonly primaryBusy: boolean;
+  readonly busyReason: string | null;
   readonly t: Messages;
 }
 
@@ -50,10 +54,12 @@ export function NewFilmScreen({
   projects,
   activeProjectId,
   damagedCount,
+  saveFailed,
   filmName,
   brief,
   onFilmNameChange,
   onBriefChange,
+  onFlushBrief,
   onSelectProject,
   onFilmContextMenu,
   onStartNewFilm,
@@ -64,9 +70,11 @@ export function NewFilmScreen({
   onOpenPickPhotos,
   onAddFromDisk,
   tools,
+  toolsLoaded,
   onOpenSettings,
   onPrimaryAction,
   primaryBusy,
+  busyReason,
   t,
 }: NewFilmScreenProps) {
   const photosAssets = selectedAssets.filter((item) => item.source === "Photos");
@@ -166,6 +174,19 @@ export function NewFilmScreen({
       {/* Main content */}
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-8 py-8">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+          {saveFailed ? (
+            <Banner
+              tone="danger"
+              title={t.newFilm.saveFailedTitle}
+              description={t.newFilm.saveFailedDescription}
+              action={
+                <Button size="sm" variant="secondary" onClick={onFlushBrief}>
+                  {t.common.retry}
+                </Button>
+              }
+            />
+          ) : null}
+
           {damagedCount > 0 ? (
             <Banner
               tone="warning"
@@ -174,7 +195,7 @@ export function NewFilmScreen({
             />
           ) : null}
 
-          {tools.installed.length === 0 ? (
+          {toolsLoaded && tools.installed.length === 0 ? (
             <Banner
               tone="danger"
               title={t.tools.noneInstalledTitle}
@@ -185,7 +206,7 @@ export function NewFilmScreen({
                 </Button>
               }
             />
-          ) : onlyTool ? (
+          ) : toolsLoaded && onlyTool ? (
             <Banner
               tone="neutral"
               title={t.tools.oneToolNote(t.tools.names[onlyTool.id])}
@@ -235,6 +256,7 @@ export function NewFilmScreen({
               type="text"
               value={filmName}
               onChange={(event) => onFilmNameChange(event.target.value)}
+              onBlur={onFlushBrief}
               placeholder={t.newFilm.titlePlaceholder}
               aria-label={t.newFilm.titleLabel}
               className="w-52 rounded-md border border-border-subtle bg-input px-2.5 py-1 text-sm text-ink outline-none placeholder:text-muted focus:border-focus"
@@ -247,6 +269,7 @@ export function NewFilmScreen({
               rows={3}
               value={brief.prompt}
               onChange={(event) => onBriefChange({ ...brief, prompt: event.target.value })}
+              onBlur={onFlushBrief}
               placeholder={t.newFilm.promptPlaceholder}
               aria-label={t.newFilm.promptAriaLabel}
               className="w-full resize-none border-0 bg-transparent font-sans text-base text-ink outline-none placeholder:text-muted"
@@ -402,13 +425,21 @@ export function NewFilmScreen({
             <div>
               <div className="text-xs text-muted">{t.tools.roles.scriptAndEdit}</div>
               <div className="mt-0.5 text-sm font-semibold text-ink">
-                {tools.plan ? t.tools.names[tools.plan.tool] : t.common.off}
+                {!toolsLoaded
+                  ? t.tools.checking
+                  : tools.plan
+                    ? t.tools.names[tools.plan.tool]
+                    : t.common.off}
               </div>
             </div>
             <div>
               <div className="text-xs text-muted">{t.tools.roles.pictures}</div>
               <div className="mt-0.5 text-sm font-semibold text-ink">
-                {tools.pictures ? t.tools.names[tools.pictures] : t.common.off}
+                {!toolsLoaded
+                  ? t.tools.checking
+                  : tools.pictures
+                    ? t.tools.names[tools.pictures]
+                    : t.common.off}
               </div>
             </div>
             <div>
@@ -425,11 +456,18 @@ export function NewFilmScreen({
 
           {/* Footer CTA */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
-            <p className="m-0 max-w-md text-xs text-secondary">{summaryText}</p>
+            <p className="m-0 max-w-md text-xs text-secondary">
+              {busyReason && !primaryBusy ? busyReason : summaryText}
+            </p>
             <Button
               variant="primary"
               loading={primaryBusy}
-              disabled={selectedAssets.length === 0 || (toDescribeCount > 0 && !canDescribe)}
+              disabled={
+                Boolean(busyReason) ||
+                selectedAssets.length === 0 ||
+                (toDescribeCount > 0 && !canDescribe)
+              }
+              {...(busyReason ? { title: busyReason } : null)}
               onClick={onPrimaryAction}
             >
               {primaryLabel}

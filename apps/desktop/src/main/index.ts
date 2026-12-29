@@ -19,7 +19,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let current: BrowserWindow | undefined;
-const openWindow = async () => {
+const openWindow = async (guard: (window: BrowserWindow) => void) => {
   const window = new BrowserWindow({
     backgroundColor: "#0f0f0f",
     height: 900,
@@ -40,6 +40,7 @@ const openWindow = async () => {
   window.on("closed", () => {
     current = undefined;
   });
+  guard(window);
   // The window only ever shows our own page. Links open in the browser.
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -58,12 +59,6 @@ app.on("window-all-closed", () => {
     app.quit();
   }
 });
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    void openWindow();
-  }
-});
-
 // Electron needs module evaluation to finish before it can emit ready.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -75,7 +70,7 @@ if (!app.requestSingleInstanceLock()) {
       : join(resources, "../../native/photos-helper/.build/release/magpie-photos");
     const page = pathToFileURL(fromDist("renderer/index.html")).href;
     allowOnlyMicrophone(page, () => current?.webContents);
-    const { stop, start } = await desktop(resources, helper, page, () => current);
+    const { stop, start, close } = await desktop(resources, helper, page, () => current);
     let stopped = false;
     let stopping = false;
     app.on("before-quit", (event) => {
@@ -83,7 +78,7 @@ if (!app.requestSingleInstanceLock()) {
         return;
       }
       event.preventDefault();
-      if (stopping) {
+      if (stopping || close.closeFirst()) {
         return;
       }
       stopping = true;
@@ -94,7 +89,12 @@ if (!app.requestSingleInstanceLock()) {
           app.quit();
         });
     });
-    await openWindow();
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        void openWindow(close.guard);
+      }
+    });
+    await openWindow(close.guard);
     start();
   });
 }

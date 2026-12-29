@@ -1,25 +1,51 @@
-import type { DesktopApi, ExportFormat, ExportOptions } from "@magpiecut/core";
+import type {
+  DesktopApi,
+  DesktopError,
+  ExportFormat,
+  ExportOptions,
+  ProjectId,
+} from "@magpiecut/core";
 import { Banner, Button, Checkbox, Dialog, Progress, SegmentedControl } from "@magpiecut/ui";
 import { useState } from "react";
 import type { Messages } from "../i18n/index.ts";
 import type { JobStage } from "../i18n/types.ts";
+import type { CutContents } from "../rules/edit-rules.ts";
 
-export type ExportInfo = Extract<
+type ExportInfo = Extract<
   Awaited<ReturnType<DesktopApi["getExportInfo"]>>,
   { _tag: "Ok" }
 >["value"];
 
+export type ExportInfoState =
+  | { readonly _tag: "loading"; readonly projectId: ProjectId; readonly version: number }
+  | {
+      readonly _tag: "ready";
+      readonly projectId: ProjectId;
+      readonly version: number;
+      readonly info: ExportInfo;
+    }
+  | {
+      readonly _tag: "error";
+      readonly projectId: ProjectId;
+      readonly version: number;
+      readonly error: DesktopError;
+    };
+
 export interface ExportDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly projectId: ProjectId;
   readonly filmName: string;
   readonly version: number;
-  readonly exportInfo: ExportInfo | null;
+  readonly cutContents: CutContents;
+  readonly exportInfoState: ExportInfoState | null;
+  readonly onRetryExportInfo: () => void;
   readonly exportingJob: {
     readonly stage: JobStage;
     readonly done: number;
     readonly total: number;
   } | null;
+  readonly busyReason: string | null;
   readonly onExport: (options: ExportOptions) => void;
   readonly onCancelJob: () => void;
   readonly t: Messages;
@@ -28,10 +54,14 @@ export interface ExportDialogProps {
 export function ExportDialog({
   open,
   onOpenChange,
+  projectId,
   filmName,
   version,
-  exportInfo,
+  cutContents,
+  exportInfoState,
+  onRetryExportInfo,
   exportingJob,
+  busyReason,
   onExport,
   onCancelJob,
   t,
@@ -53,12 +83,24 @@ export function ExportDialog({
     selectedFormats.push("finalcut");
   }
 
-  const cloudItems = exportInfo?.cloudItems ?? 0;
-  const usedItems = exportInfo?.usedItems ?? 0;
-  const hasTruncatedVoice = (exportInfo?.truncatedVoiceIds.length ?? 0) > 0;
+  const matchesCurrentVersion =
+    exportInfoState !== null &&
+    exportInfoState.projectId === projectId &&
+    exportInfoState.version === version;
+  const readyInfo =
+    matchesCurrentVersion && exportInfoState._tag === "ready" ? exportInfoState.info : null;
+  const lookupError =
+    matchesCurrentVersion && exportInfoState._tag === "error" ? exportInfoState.error : null;
 
-  const description =
-    cloudItems > 0 ? t.exportDialog.cloudNotice(cloudItems) : t.exportDialog.localNotice(usedItems);
+  const hasTruncatedVoice = (readyInfo?.truncatedVoiceIds.length ?? 0) > 0;
+
+  const description = readyInfo
+    ? readyInfo.cloudItems > 0
+      ? t.exportDialog.cloudNotice(readyInfo.cloudItems)
+      : t.exportDialog.localNotice(readyInfo.usedItems)
+    : lookupError
+      ? t.exportDialog.lookupFailedTitle
+      : t.exportDialog.checkingFiles;
 
   const resolutionDisplay = resolution === "2160p" ? "4K" : "1080p";
   const codecDisplay = codec === "h265" ? "H.265" : "H.264";
@@ -90,7 +132,7 @@ export function ExportDialog({
       footer={
         <div className="flex w-full items-center justify-between gap-4">
           <span className="truncate font-mono text-xs text-muted">
-            {t.exportDialog.destinationHint(filmName)}
+            {busyReason && !exportingJob ? busyReason : t.exportDialog.destinationHint(filmName)}
           </span>
           <div className="flex shrink-0 items-center gap-2">
             {exportingJob ? (
@@ -104,7 +146,8 @@ export function ExportDialog({
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={selectedFormats.length === 0}
+                  disabled={!readyInfo || selectedFormats.length === 0 || Boolean(busyReason)}
+                  {...(busyReason ? { title: busyReason } : null)}
                   onClick={handleExportClick}
                 >
                   {t.exportDialog.exportButton}
@@ -115,6 +158,19 @@ export function ExportDialog({
         </div>
       }
     >
+      {lookupError ? (
+        <Banner
+          tone="danger"
+          title={t.exportDialog.lookupFailedTitle}
+          description={t.errors[lookupError]}
+          action={
+            <Button size="sm" variant="secondary" onClick={onRetryExportInfo}>
+              {t.common.retry}
+            </Button>
+          }
+        />
+      ) : null}
+
       {hasTruncatedVoice ? (
         <Banner
           tone="warning"
@@ -137,7 +193,11 @@ export function ExportDialog({
               onCheckedChange={setIncludeMp4}
               disabled={Boolean(exportingJob)}
               label={t.exportDialog.mp4Title}
-              description={t.exportDialog.mp4Description(resolutionDisplay, codecDisplay)}
+              description={t.exportDialog.mp4Description(
+                resolutionDisplay,
+                codecDisplay,
+                cutContents,
+              )}
             />
             <span className="font-mono text-xs text-muted">.mp4</span>
           </div>
@@ -206,25 +266,27 @@ export function ExportDialog({
         </div>
       </div>
 
-      {/* Included vs manual finish columns */}
-      <div className="grid grid-cols-2 gap-4 pt-1 text-xs">
-        <div className="flex flex-col gap-1">
-          <h4 className="m-0 font-semibold text-ink">{t.exportDialog.includedHeading}</h4>
-          {t.exportDialog.includedItems.map((item) => (
-            <span key={item} className="text-secondary">
-              {item}
-            </span>
-          ))}
+      {/* Included vs manual finish columns (only when a timeline project is selected) */}
+      {includeDavinci || includeFinalcut ? (
+        <div className="grid grid-cols-2 gap-4 pt-1 text-xs">
+          <div className="flex flex-col gap-1">
+            <h4 className="m-0 font-semibold text-ink">{t.exportDialog.includedHeading}</h4>
+            {t.exportDialog.includedItems(cutContents).map((item) => (
+              <span key={item} className="text-secondary">
+                {item}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1">
+            <h4 className="m-0 font-semibold text-ink">{t.exportDialog.finishHeading}</h4>
+            {t.exportDialog.finishItems.map((item) => (
+              <span key={item} className="text-secondary">
+                {item}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-1">
-          <h4 className="m-0 font-semibold text-ink">{t.exportDialog.finishHeading}</h4>
-          {t.exportDialog.finishItems.map((item) => (
-            <span key={item} className="text-secondary">
-              {item}
-            </span>
-          ))}
-        </div>
-      </div>
+      ) : null}
 
       {exportingJob ? (
         <div className="pt-1">

@@ -9,6 +9,7 @@ export interface SettingsDialogProps {
   readonly language: Language;
   readonly onLanguageChange: (language: Language) => void;
   readonly tools: Tools;
+  readonly toolsLoaded: boolean;
   readonly appVersion: string;
   readonly onChooseTool: (role: ToolRole, toolId: Tool) => void;
   readonly t: Messages;
@@ -20,6 +21,7 @@ export function SettingsDialog({
   language,
   onLanguageChange,
   tools,
+  toolsLoaded,
   appVersion,
   onChooseTool,
   t,
@@ -85,7 +87,9 @@ export function SettingsDialog({
       <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-card p-3">
         <h3 className="m-0 text-sm font-medium text-secondary">{t.settings.toolsHeading}</h3>
 
-        {tools.installed.length === 0 ? (
+        {!toolsLoaded ? (
+          <p className="m-0 text-sm text-secondary">{t.tools.checking}</p>
+        ) : tools.installed.length === 0 ? (
           <Banner
             tone="warning"
             title={t.tools.noneInstalledTitle}

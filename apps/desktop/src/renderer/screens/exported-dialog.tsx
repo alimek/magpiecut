@@ -1,5 +1,6 @@
 import { Button, Dialog } from "@magpiecut/ui";
 import type { Messages } from "../i18n/index.ts";
+import type { CutContents } from "../rules/edit-rules.ts";
 
 export interface ExportedDialogProps {
   readonly open: boolean;
@@ -7,6 +8,7 @@ export interface ExportedDialogProps {
   readonly folderPath: string;
   readonly durationLabel: string;
   readonly usedShotsCount: number;
+  readonly cutContents: CutContents;
   readonly files: ReadonlyArray<string>;
   readonly folderId: string;
   readonly onShowInFinder: (folderId: string) => void;
@@ -19,6 +21,7 @@ export function ExportedDialog({
   folderPath,
   durationLabel,
   usedShotsCount,
+  cutContents,
   files,
   folderId,
   onShowInFinder,
@@ -27,20 +30,34 @@ export function ExportedDialog({
   const rows: Array<{ readonly left: string; readonly right: string }> = [];
 
   for (const file of files) {
-    if (file.endsWith(".mp4")) {
+    const lower = file.toLowerCase();
+    if (lower.endsWith(".mp4")) {
       rows.push({ left: file, right: t.exportedDialog.readyFilm(durationLabel) });
-    } else if (file.includes("finalcut")) {
+    } else if (lower.includes("final cut") || lower.includes("finalcut")) {
       rows.push({ left: file, right: t.exportedDialog.finalcutTimeline });
     } else {
       rows.push({ left: file, right: t.exportedDialog.davinciTimeline });
     }
   }
 
-  rows.push(
-    { left: t.exportedDialog.footageRow, right: t.exportedDialog.footageDetail(usedShotsCount) },
-    { left: t.exportedDialog.audioRow, right: t.exportedDialog.audioDetail },
-    { left: t.exportedDialog.graphicsRow, right: t.exportedDialog.graphicsDetail },
-  );
+  rows.push({
+    left: t.exportedDialog.footageRow,
+    right: t.exportedDialog.footageDetail(usedShotsCount),
+  });
+  if (cutContents.hasVoice || cutContents.hasMusic) {
+    rows.push({
+      left: t.exportedDialog.audioRow,
+      right: t.exportedDialog.audioDetail(cutContents),
+    });
+  }
+  if (cutContents.hasGraphics || cutContents.hasTitles) {
+    rows.push({
+      left: t.exportedDialog.graphicsRow,
+      right: t.exportedDialog.graphicsDetail(cutContents),
+    });
+  }
+
+  const hasTimelineExport = files.some((file) => file.toLowerCase().endsWith(".fcpxml"));
 
   return (
     <Dialog
@@ -73,10 +90,14 @@ export function ExportedDialog({
         ))}
       </div>
 
-      <div className="flex flex-col gap-1 pt-1">
-        <h4 className="m-0 text-xs font-semibold text-ink">{t.exportedDialog.howToOpenHeading}</h4>
-        <p className="m-0 text-xs text-secondary">{t.exportedDialog.howToOpenBody}</p>
-      </div>
+      {hasTimelineExport ? (
+        <div className="flex flex-col gap-1 pt-1">
+          <h4 className="m-0 text-xs font-semibold text-ink">
+            {t.exportedDialog.howToOpenHeading}
+          </h4>
+          <p className="m-0 text-xs text-secondary">{t.exportedDialog.howToOpenBody}</p>
+        </div>
+      ) : null}
     </Dialog>
   );
 }

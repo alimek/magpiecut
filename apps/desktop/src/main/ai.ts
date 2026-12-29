@@ -116,7 +116,8 @@ export function editing(
   // A background notification is not consent. The current screens may not be listening.
   let shown: typeof Tools.Type | undefined;
   const refreshTools = withChoices(discover).pipe(Effect.map(({ choices }) => choices));
-  const getTools = refreshTools.pipe(
+  const getTools = withChoices(known).pipe(
+    Effect.map(({ choices }) => choices),
     Effect.tap((choices) =>
       Effect.sync(() => {
         shown = choices;

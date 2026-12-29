@@ -2,15 +2,20 @@ import { AssetId, ClipId, CutId } from "@magpiecut/core";
 import type { Brief, Cut } from "@magpiecut/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
+import { exportFileName } from "../src/main/film.ts";
 import {
   buildExtendLastShotEdit,
+  buildRevisionSuggestions,
   computeChangedIds,
+  describeCutContents,
   detectSystemLanguage,
   extractMusicKeywords,
   findCutVoiceProblems,
   formatDurationMs,
+  formatElapsedSeconds,
   pluralEn,
   pluralPl,
+  sortVoicesByQuality,
   translateVideoEdit,
 } from "../src/renderer/rules/edit-rules.ts";
 
@@ -171,5 +176,74 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
     expect(formatDurationMs(72_000)).toBe("1:12");
     expect(formatDurationMs(9000)).toBe("0:09");
     expect(formatDurationMs(undefined)).toBe("0:00");
+  });
+
+  it("formats elapsed seconds as M:SS", () => {
+    expect(formatElapsedSeconds(0)).toBe("0:00");
+    expect(formatElapsedSeconds(9)).toBe("0:09");
+    expect(formatElapsedSeconds(65)).toBe("1:05");
+    expect(formatElapsedSeconds(-3)).toBe("0:00");
+  });
+
+  it("builds cut-aware revision suggestions without invented content", () => {
+    const templates = {
+      shortenScene: (name: string) => `Shorten "${name}"`,
+      shorterOverall: "Make the whole film shorter",
+      fasterPace: "Faster cuts",
+      slowerPace: "Slower, calmer pacing",
+    };
+    const longCut: Cut = {
+      ...baseCut,
+      scenes: [
+        { id: asClip("sc1"), startFrame: 0, durationFrames: 300, name: "Opening", note: "" },
+      ],
+      video: [{ ...baseCut.video[0]!, durationFrames: 1200 }],
+    };
+    expect(buildRevisionSuggestions(longCut, 25, templates)).toEqual([
+      'Shorten "Opening"',
+      "Make the whole film shorter",
+    ]);
+    expect(buildRevisionSuggestions(baseCut, 25, templates)).toEqual(["Slower, calmer pacing"]);
+  });
+
+  it("sorts voices by quality (premium -> enhanced -> standard) then name", () => {
+    const sorted = sortVoicesByQuality([
+      { id: "1", name: "Zofia", quality: "standard" },
+      { id: "2", name: "Adam", quality: "enhanced" },
+      { id: "3", name: "Ewa", quality: "premium" },
+      { id: "4", name: "Anna", quality: "enhanced" },
+    ]);
+    expect(sorted.map((v) => v.name)).toEqual(["Ewa", "Adam", "Anna", "Zofia"]);
+  });
+
+  it("describes cut contents accurately", () => {
+    expect(describeCutContents(baseCut)).toEqual({
+      hasVoice: true,
+      hasMusic: false,
+      hasTitles: false,
+      hasGraphics: false,
+      hasUnrecordedScript: false,
+    });
+    const scriptedCut: Cut = {
+      ...baseCut,
+      voice: [],
+      voiceScript: [{ id: asClip("s1"), startFrame: 0, durationFrames: 50, text: "Hello" }],
+    };
+    expect(describeCutContents(scriptedCut)).toEqual({
+      hasVoice: false,
+      hasMusic: false,
+      hasTitles: false,
+      hasGraphics: false,
+      hasUnrecordedScript: true,
+    });
+  });
+
+  it("names exported files after the film safely", () => {
+    expect(exportFileName("Night check", 3, "mp4")).toBe("Night check v3.mp4");
+    expect(exportFileName("Night check", 3, "davinci")).toBe("Night check v3 (DaVinci).fcpxml");
+    expect(exportFileName("Night check", 3, "finalcut")).toBe("Night check v3 (Final Cut).fcpxml");
+    expect(exportFileName("A/B:C", 1, "mp4")).toBe("A-B-C v1.mp4");
+    expect(exportFileName("..hidden", 1, "mp4")).toBe("hidden v1.mp4");
+    expect(exportFileName("   ", 2, "mp4")).toBe("Film v2.mp4");
   });
 });

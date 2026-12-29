@@ -13,14 +13,17 @@ import {
   TextField,
 } from "@magpiecut/ui";
 import { useMemo, useState } from "react";
+import { useElapsedSeconds } from "../hooks/use-elapsed.ts";
 import type { Messages } from "../i18n/index.ts";
-import { formatDurationMs } from "../rules/edit-rules.ts";
+import { formatDurationMs, formatElapsedSeconds } from "../rules/edit-rules.ts";
 
 export interface FootageScreenProps {
   readonly assets: ReadonlyArray<FootageItem>;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly describingJob: { readonly done: number; readonly total: number } | null;
   readonly planningJob: { readonly done: number; readonly total: number } | null;
+  readonly planningStartedAt?: number | null;
+  readonly busyReason?: string | null;
   readonly canDescribe: boolean;
   readonly canPlan: boolean;
   readonly onCancelJob: () => void;
@@ -45,6 +48,8 @@ export function FootageScreen({
   descriptions,
   describingJob,
   planningJob,
+  planningStartedAt = null,
+  busyReason = null,
   canDescribe,
   canPlan,
   onCancelJob,
@@ -57,6 +62,7 @@ export function FootageScreen({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FootageFilter>("all");
   const [selectedId, setSelectedId] = useState<AssetId | null>(() => assets[0]?.id ?? null);
+  const planningElapsed = useElapsedSeconds(planningJob ? planningStartedAt : null);
 
   const describedCount = useMemo(
     () => assets.filter((item) => descriptions.has(item.id)).length,
@@ -185,7 +191,8 @@ export function FootageScreen({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!canDescribe}
+                disabled={!canDescribe || Boolean(busyReason)}
+                {...(busyReason ? { title: busyReason } : null)}
                 onClick={onDescribeRemaining}
               >
                 {t.footage.describeRemaining(remainingCount)}
@@ -208,7 +215,8 @@ export function FootageScreen({
               <Button
                 size="sm"
                 variant="primary"
-                disabled={!canDescribe}
+                disabled={!canDescribe || Boolean(busyReason)}
+                {...(busyReason ? { title: busyReason } : null)}
                 onClick={onDescribeRemaining}
               >
                 {t.footage.describeRemaining(remainingCount)}
@@ -371,13 +379,15 @@ export function FootageScreen({
         </ScrollArea>
 
         <div className="flex flex-col gap-3 border-t border-border-subtle p-5">
-          <p className="m-0 text-xs text-muted">{t.footage.footerNote}</p>
+          <p className="m-0 text-xs text-muted">
+            {busyReason && !planningJob ? busyReason : t.footage.footerNote}
+          </p>
           {planningJob ? (
             <div className="flex flex-col gap-2">
               <Progress
-                value={planningJob.total > 0 ? planningJob.done : null}
-                max={Math.max(1, planningJob.total)}
+                value={null}
                 label={t.footage.buildingFilm}
+                valueLabel={formatElapsedSeconds(planningElapsed)}
                 tone="accent"
               />
               <Button variant="secondary" onClick={onCancelJob} className="w-full">
@@ -387,7 +397,8 @@ export function FootageScreen({
           ) : (
             <Button
               variant="primary"
-              disabled={!canPlan || describedCount === 0}
+              disabled={!canPlan || describedCount === 0 || Boolean(busyReason)}
+              {...(busyReason ? { title: busyReason } : null)}
               onClick={onBuildFilm}
               className="w-full"
             >

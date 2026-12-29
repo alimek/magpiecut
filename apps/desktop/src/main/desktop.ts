@@ -25,6 +25,7 @@ import {
   setRecording,
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
+import { closing } from "./closing";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Cut, AssetId, ClipId, DesktopApi, Project } from "@magpiecut/core";
@@ -187,6 +188,7 @@ export async function desktop(
         report("recording", 1, 1);
       }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
     );
+  const close = closing(currentWindow, () => send("magpie:close", null));
   const handlers: Handlers = {
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
     listVoices: (language) =>
@@ -414,6 +416,8 @@ export async function desktop(
         shell.showItemInFolder(folder);
       }),
     cancelJob: job.cancel,
+    setUnsaved: (unsaved) => Effect.sync(() => close.setUnsaved(unsaved)),
+    answerClose: (agreed) => Effect.sync(() => close.answer(agreed)),
     getAppVersion: () => Effect.succeed(app.getVersion()),
     setMenuState: ({ language, canExport }) =>
       Effect.sync(() => {
@@ -477,14 +481,22 @@ export async function desktop(
   }
   // Runs beside a long plan or recording, so it takes no lock and never queues up.
   let lookingForTools = false;
+  let lastTools = "";
   const refreshTools = () => {
     if (lookingForTools) {
       return;
     }
     lookingForTools = true;
     const refresh = ai.refreshTools.pipe(
-      Effect.tap((tools) =>
-        Effect.sync(() => send("magpie:tools", Schema.decodeUnknownSync(Tools)(tools))),
+      Effect.tap((found) =>
+        Effect.sync(() => {
+          const tools = Schema.decodeUnknownSync(Tools)(found);
+          const text = JSON.stringify(tools);
+          if (text !== lastTools) {
+            lastTools = text;
+            send("magpie:tools", tools);
+          }
+        }),
       ),
       Effect.ensuring(
         Effect.sync(() => {
@@ -496,6 +508,7 @@ export async function desktop(
   };
   Struct.keys(desktopMethods).forEach(register);
   return {
+    close,
     start: () => {
       app.on("browser-window-focus", refreshTools);
       updater.start();

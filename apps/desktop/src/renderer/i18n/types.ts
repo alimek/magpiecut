@@ -1,4 +1,5 @@
 import type { DesktopError, JobEvent, Tool } from "@magpiecut/core";
+import type { CutContents, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -29,6 +30,7 @@ export interface Messages {
     readonly notifications: string;
     readonly working: string;
     readonly loading: string;
+    readonly busyReason: (stageLabel: string) => string;
     readonly cancelled: string;
     readonly off: string;
     readonly local: string;
@@ -68,6 +70,7 @@ export interface Messages {
     };
     readonly macosVoice: string;
     readonly musicFile: string;
+    readonly checking: string;
     readonly noneInstalledTitle: string;
     readonly noneInstalledDescription: string;
     readonly oneToolNote: (toolName: string) => string;
@@ -94,6 +97,12 @@ export interface Messages {
     readonly picturesRole: string;
     readonly noToolsInstalled: string;
   };
+  readonly closeUnsaved: {
+    readonly title: string;
+    readonly message: string;
+    readonly confirmLabel: string;
+    readonly cancelLabel: string;
+  };
   readonly newFilm: {
     readonly sidebarHeading: string;
     readonly newFilmButton: string;
@@ -102,6 +111,8 @@ export interface Messages {
     readonly emptyLibraryDescription: string;
     readonly damagedProjectsTitle: (count: number) => string;
     readonly damagedProjectsDescription: string;
+    readonly saveFailedTitle: string;
+    readonly saveFailedDescription: string;
     readonly heading: string;
     readonly titlePlaceholder: string;
     readonly titleLabel: string;
@@ -255,7 +266,9 @@ export interface Messages {
     readonly promptAriaLabel: string;
     readonly sendLabel: string;
     readonly thinkingLabel: string;
-    readonly suggestions: readonly [string, string];
+    readonly thinkingWithElapsed: (elapsed: string) => string;
+    readonly suggestions: RevisionSuggestionTemplates;
+    readonly recordScriptLaneInvite: string;
     readonly tracks: {
       readonly captions: string;
       readonly video: string;
@@ -272,6 +285,11 @@ export interface Messages {
       readonly voiceLicenceNotice: string;
       readonly onlyBasicNotice: string;
       readonly voicePickerLabel: string;
+      readonly voiceQuality: {
+        readonly premium: string;
+        readonly enhanced: string;
+        readonly standard: string;
+      };
       readonly linesHeading: string;
       readonly rerecordVoice: string;
       readonly recordingVoice: string;
@@ -285,13 +303,15 @@ export interface Messages {
   };
   readonly exportDialog: {
     readonly title: (filmName: string, version: number) => string;
+    readonly checkingFiles: string;
+    readonly lookupFailedTitle: string;
     readonly cloudNotice: (count: number) => string;
     readonly localNotice: (count: number) => string;
     readonly voiceWarningTitle: string;
     readonly voiceWarningDescription: string;
     readonly backToFix: string;
     readonly mp4Title: string;
-    readonly mp4Description: (resolution: string, codec: string) => string;
+    readonly mp4Description: (resolution: string, codec: string, contents: CutContents) => string;
     readonly davinciTitle: string;
     readonly davinciDescription: string;
     readonly finalcutTitle: string;
@@ -299,7 +319,7 @@ export interface Messages {
     readonly resolutionLabel: string;
     readonly codecLabel: string;
     readonly includedHeading: string;
-    readonly includedItems: readonly [string, string, string];
+    readonly includedItems: (contents: CutContents) => ReadonlyArray<string>;
     readonly finishHeading: string;
     readonly finishItems: readonly [string, string, string];
     readonly exportButton: string;
@@ -314,9 +334,9 @@ export interface Messages {
     readonly footageRow: string;
     readonly footageDetail: (count: number) => string;
     readonly audioRow: string;
-    readonly audioDetail: string;
+    readonly audioDetail: (contents: CutContents) => string;
     readonly graphicsRow: string;
-    readonly graphicsDetail: string;
+    readonly graphicsDetail: (contents: CutContents) => string;
     readonly howToOpenHeading: string;
     readonly howToOpenBody: string;
     readonly showInFinder: string;
