@@ -167,6 +167,9 @@ catalogs:
     '@cloudflare/oxlint-config':
       specifier: ^0.3.0
       version: 0.3.0
+    '@effect/platform-node':
+      specifier: 4.2.2
+      version: 4.2.2
     '@effect/vitest':
       specifier: 4.2.2
       version: 4.2.2
@@ -329,6 +332,9 @@ importers:
 
   packages/photos:
     dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0)
       '@magpiecut/core':
         specifier: workspace:*
         version: link:../core
@@ -461,6 +467,19 @@ packages:
         optional: true
       vite-plus:
         optional: true
+
+  '@effect/platform-node-shared@4.2.2':
+    resolution: {integrity: sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      effect: ^4.2.2
+
+  '@effect/platform-node@4.2.2':
+    resolution: {integrity: sha512-oZq3tVjlIdZrpBq7ZJs1t/HJwCXRqEWb9p3RI1rfNMiWCmiaohq2hSmXmTo3YxmvfFPfBWteCaJccdRuFJ86mQ==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      effect: ^4.2.2
+      redis: '>=5.1.0 <7.0.0'
 
   '@effect/vitest@4.2.2':
     resolution: {integrity: sha512-AGtOutaOrjsVsRKEcx+1cn8Q+uySJNGrXS30QlHWEs0RpphJ7oWw6Z8KC0oB2frQk/Te0zwwSBBcr307nvYpzw==}
@@ -1205,6 +1224,42 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
+  '@redis/bloom@6.4.0':
+    resolution: {integrity: sha512-haBv1OKeJoKxoAxwKEHPDKdoZaLIuWAKNr4VFRF2C3Rjjn7Ese5fijEW6295rMBIyddZfuIOcvH1aZ/yKzy8vQ==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
+  '@redis/json@6.4.0':
+    resolution: {integrity: sha512-Dtxn3c2u5H5r3MA6kMrFI6iSOo4BIwibwkep94BMBD5ba1Eik1UYIwInX9lZ10RdUT4+BD7ZS9lAoORBvXUEYg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/search@6.4.0':
+    resolution: {integrity: sha512-B4L2OD5BMwbOYewQ9KGJfukLUkRQz1gc91TEOxz76KLeJsLbHB0XXa7sKMNoB3JURPWvhuY0PE04fHQVYZPZKg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/time-series@6.4.0':
+    resolution: {integrity: sha512-5QpeIlX/r0h0//JfJ8h4/Il9i0SGHhnOkdcocOhFDp0pb8VgVCEkxeCkUx8IR3g3rlq+uiPIf4NCueveHS9Vbw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
   '@remotion/bundler@4.0.552':
     resolution: {integrity: sha512-2WIIsCDHuCb/BBBXEJN519073IFAiurX3fWR8XIFbLg/kvQN/8ATfwk9zDk0daCwNHqf+jIxdGP2sEsbCrHoaQ==}
     peerDependencies:
@@ -1553,6 +1608,9 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@ui-sdk/core@0.1.0-beta.26':
     resolution: {integrity: sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw==}
@@ -2388,6 +2446,10 @@ packages:
     resolution: {integrity: sha512-mFAyJq9vUbSTARLZUvAEf1z3YxlvAwswbmxMx2mPA/MSm4KmpwvwvhsH/NIrZhyOuwD60Lzyw2qh83uCbgTPYw==}
     engines: {node: '>= 4'}
 
+  redis@6.4.0:
+    resolution: {integrity: sha512-8Xk9zRovBNDzIO3xRi036QFgijIZKeIPjQJ5VhgxV8nxkxDP5GlE5se71G1I4TnUTojbCtmfKzXpioxlDhHJvg==}
+    engines: {node: '>= 20.0.0'}
+
   remotion@4.0.552:
     resolution: {integrity: sha512-CsTpDCI9N+cTUTJ2APZ/PHf+MwYRD5QN/iYF3/PdnBNAioWCeKnaAvriBh++hTLviReV7b7KcknV1c5CceRfrQ==}
     peerDependencies:
@@ -2580,6 +2642,10 @@ packages:
     resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
     engines: {node: '>=20.18.1'}
 
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
+
   update-browserslist-db@1.4.1:
     resolution: {integrity: sha512-6wmRjs6dnDMdO/Lez70VsBVHFnnKnhH2klppmVds65i3Pf4U93jaxLp789FgG0lJcAdED7bvxPSK5HFDvbMlzQ==}
     hasBin: true
@@ -2755,6 +2821,25 @@ snapshots:
     transitivePeerDependencies:
       - eslint
       - eslint-plugin-perfectionist
+
+  '@effect/platform-node-shared@4.2.2(effect@4.2.2)':
+    dependencies:
+      '@types/ws': 8.18.2
+      effect: 4.2.2
+      ws: 8.23.4
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0)':
+    dependencies:
+      '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
+      effect: 4.2.2
+      redis: 6.4.0
+      undici: 8.14.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2)':
     dependencies:
@@ -3186,6 +3271,24 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
+  '@redis/bloom@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/client@6.4.0': {}
+
+  '@redis/json@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/search@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/time-series@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
   '@remotion/bundler@4.0.552(lightningcss@1.33.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@remotion/studio': 4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3576,6 +3679,10 @@ snapshots:
   '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.19.5
 
   '@ui-sdk/core@0.1.0-beta.26': {}
 
@@ -4420,6 +4527,17 @@ snapshots:
       tiny-invariant: 1.3.3
       tslib: 2.9.1
 
+  redis@6.4.0:
+    dependencies:
+      '@redis/bloom': 6.4.0(@redis/client@6.4.0)
+      '@redis/client': 6.4.0
+      '@redis/json': 6.4.0(@redis/client@6.4.0)
+      '@redis/search': 6.4.0(@redis/client@6.4.0)
+      '@redis/time-series': 6.4.0(@redis/client@6.4.0)
+    transitivePeerDependencies:
+      - '@node-rs/xxhash'
+      - '@opentelemetry/api'
+
   remotion@4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -4548,6 +4666,8 @@ snapshots:
 
   undici@7.30.5:
     optional: true
+
+  undici@8.14.1: {}
 
   update-browserslist-db@1.4.1(browserslist@4.30.0):
     dependencies:

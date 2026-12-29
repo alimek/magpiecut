@@ -12,9 +12,6 @@
     "packages/fcpxml": {
       "ignoreDependencies": ["@magpiecut/core", "effect"]
     },
-    "packages/photos": {
-      "ignoreDependencies": ["@magpiecut/core", "effect"]
-    },
     "packages/render": {
       "ignoreDependencies": [".+"]
     },

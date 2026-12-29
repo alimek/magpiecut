@@ -1,0 +1,112 @@
+import Foundation
+@preconcurrency import Photos
+import os
+
+/// The files behind an item that hold its picture or video. `fullSize…` is the edited version.
+enum ResourceRole: String, Encodable {
+  case photo, video, pairedVideo, fullSizePhoto, fullSizeVideo, fullSizePairedVideo
+
+  init?(_ type: PHAssetResourceType) {
+    switch type {
+    case .photo: self = .photo
+    case .video: self = .video
+    case .pairedVideo: self = .pairedVideo
+    case .fullSizePhoto: self = .fullSizePhoto
+    case .fullSizeVideo: self = .fullSizeVideo
+    case .fullSizePairedVideo: self = .fullSizePairedVideo
+    default: return nil
+    }
+  }
+}
+
+func contentResources(of asset: PHAsset) -> [(ResourceRole, PHAssetResource)] {
+  PHAssetResource.assetResources(for: asset).compactMap { resource in
+    ResourceRole(resource.type).map { ($0, resource) }
+  }
+}
+
+/// PhotoKit has no property for this. Asking for the data without network access answers it: the
+/// first bytes mean the file is here, and the request stops there.
+func isOnThisMac(_ resource: PHAssetResource) async -> Bool {
+  let options = PHAssetResourceRequestOptions()
+  options.isNetworkAccessAllowed = false
+  return await withCheckedContinuation { continuation in
+    let probe = Probe(continuation)
+    let request = PHAssetResourceManager.default().requestData(
+      for: resource, options: options,
+      dataReceivedHandler: { _ in probe.finish(true) },
+      completionHandler: { probe.finish($0 == nil) })
+    probe.started(request)
+  }
+}
+
+/// Answers once and cancels the request, whichever of the two callbacks comes first.
+private final class Probe: Sendable {
+  private struct State {
+    var isFinished = false
+    var request: PHAssetResourceDataRequestID?
+  }
+
+  private let continuation: CheckedContinuation<Bool, Never>
+  private let state = OSAllocatedUnfairLock(initialState: State())
+
+  init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
+
+  func started(_ request: PHAssetResourceDataRequestID) {
+    let isFinished = state.withLock {
+      $0.request = request
+      return $0.isFinished
+    }
+    if isFinished { PHAssetResourceManager.default().cancelDataRequest(request) }
+  }
+
+  func finish(_ isLocal: Bool) {
+    let (isFirst, request) = state.withLock {
+      defer { $0.isFinished = true }
+      return (!$0.isFinished, $0.request)
+    }
+    guard isFirst else { return }
+    if let request { PHAssetResourceManager.default().cancelDataRequest(request) }
+    continuation.resume(returning: isLocal)
+  }
+}
+
+/// Copies the named files of an item into a folder, each under the name of its role. Downloads
+/// from iCloud what is not on this Mac.
+func copyResources(of asset: PHAsset, roles: [String], to folder: URL) async throws {
+  let available = contentResources(of: asset)
+  let resources = try roles.map { role in
+    guard let match = available.first(where: { $0.0.rawValue == role }) else {
+      throw Failure(.assetNotFound, "Photos no longer has the \(role) of this item")
+    }
+    return match
+  }
+
+  for (index, (role, resource)) in resources.enumerated() {
+    let options = PHAssetResourceRequestOptions()
+    options.isNetworkAccessAllowed = true
+    options.progressHandler = { fraction in
+      emit(ProgressMessage(fraction: (Double(index) + fraction) / Double(resources.count)))
+    }
+    do {
+      try await PHAssetResourceManager.default().writeData(
+        for: resource, toFile: folder.appending(component: role.rawValue), options: options)
+    } catch {
+      throw copyFailure(error)
+    }
+    emit(ProgressMessage(fraction: Double(index + 1) / Double(resources.count)))
+  }
+}
+
+private func copyFailure(_ error: any Error) -> Failure {
+  if let error = error as? PHPhotosError {
+    switch error.code {
+    case .accessUserDenied, .accessRestricted:
+      return Failure(.accessDenied, error.localizedDescription)
+    case .notEnoughSpace: return Failure(.writeFailed, error.localizedDescription)
+    default: break
+    }
+  }
+  let isFileError = [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains((error as NSError).domain)
+  return Failure(isFileError ? .writeFailed : .downloadFailed, error.localizedDescription)
+}

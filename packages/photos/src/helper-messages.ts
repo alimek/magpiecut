@@ -1,0 +1,116 @@
+import { Schema } from "effect";
+
+const Identifiers = Schema.Struct({
+  cloudIdentifier: Schema.optionalKey(Schema.String),
+  localIdentifier: Schema.String,
+});
+
+const Place = Schema.Struct({ latitude: Schema.Finite, longitude: Schema.Finite });
+
+const ResourceRole = Schema.Literals([
+  "photo",
+  "video",
+  "pairedVideo",
+  "fullSizePhoto",
+  "fullSizeVideo",
+  "fullSizePairedVideo",
+]);
+export type ResourceRole = typeof ResourceRole.Type;
+
+const PhotosResource = Schema.Struct({
+  filename: Schema.String,
+  isLocal: Schema.Boolean,
+  role: ResourceRole,
+});
+export type PhotosResource = typeof PhotosResource.Type;
+
+const AccessMessage = Schema.Struct({
+  access: Schema.Literals(["granted", "limited", "denied", "notDetermined"]),
+  type: Schema.Literal("access"),
+});
+
+const AlbumMessage = Schema.Struct({
+  assetCount: Schema.Int,
+  cover: Schema.optionalKey(Identifiers),
+  id: Schema.String,
+  title: Schema.String,
+  type: Schema.Literal("album"),
+});
+
+const AssetMessage = Schema.Struct({
+  ...Identifiers.fields,
+  capturedAt: Schema.optionalKey(Schema.String),
+  durationSeconds: Schema.Finite,
+  height: Schema.Int,
+  isFavorite: Schema.Boolean,
+  isLivePhoto: Schema.Boolean,
+  isVideo: Schema.Boolean,
+  location: Schema.optionalKey(Place),
+  /** Which of the identifiers we asked for led to this item. */
+  requestedAs: Schema.Array(Schema.String),
+  resources: Schema.Array(PhotosResource),
+  type: Schema.Literal("asset"),
+  width: Schema.Int,
+});
+/** An item as Photos describes it, before it becomes a `MediaAsset`. */
+export type PhotosItem = typeof AssetMessage.Type;
+
+const ProgressMessage = Schema.Struct({
+  fraction: Schema.Finite,
+  type: Schema.Literal("progress"),
+});
+
+const ImageMessage = Schema.Struct({
+  atMs: Schema.optionalKey(Schema.Int),
+  height: Schema.Int,
+  path: Schema.String,
+  type: Schema.Literal("image"),
+  width: Schema.Int,
+});
+
+const PictureMessage = Schema.Struct({
+  capturedAt: Schema.optionalKey(Schema.String),
+  height: Schema.Int,
+  location: Schema.optionalKey(Place),
+  path: Schema.String,
+  type: Schema.Literal("picture"),
+  width: Schema.Int,
+});
+export type PictureFile = typeof PictureMessage.Type;
+
+const NotPictureMessage = Schema.Struct({
+  path: Schema.String,
+  type: Schema.Literal("notPicture"),
+});
+
+const ErrorMessage = Schema.Struct({
+  code: Schema.Literals([
+    "accessDenied",
+    "albumNotFound",
+    "assetNotFound",
+    "downloadFailed",
+    "invalidArguments",
+    "notOnThisMac",
+    "unexpected",
+    "unreadable",
+    "writeFailed",
+  ]),
+  message: Schema.String,
+  type: Schema.Literal("error"),
+});
+export type HelperProblem = typeof ErrorMessage.Type;
+
+/** One line of the helper's output. Mirrors `Output.swift`. */
+export const HelperMessage = Schema.fromJsonString(
+  Schema.Union([
+    AccessMessage,
+    AlbumMessage,
+    AssetMessage,
+    ProgressMessage,
+    ImageMessage,
+    PictureMessage,
+    NotPictureMessage,
+    ErrorMessage,
+  ]),
+);
+export type HelperMessage = typeof HelperMessage.Type;
