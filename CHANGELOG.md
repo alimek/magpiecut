@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/alimek/magpiecut/compare/v0.3.1...v0.4.0) (2026-12-29)
+
+
+### Features
+
+* choose the tool, the model and how hard it thinks ([#132](https://github.com/alimek/magpiecut/issues/132)) ([8c83bda](https://github.com/alimek/magpiecut/commit/8c83bda7156b7261f433a825350982a63a86f0f0))
+
+
+### Bug Fixes
+
+* silence slowed shots and Live Photos until their sound is chosen ([#134](https://github.com/alimek/magpiecut/issues/134)) ([4ef85ba](https://github.com/alimek/magpiecut/commit/4ef85baeb9a9a65bc5582e1ba4662a083ce5ab39))
+
 ## [0.3.1](https://github.com/alimek/magpiecut/compare/v0.3.0...v0.3.1) (2026-12-29)
 
 
