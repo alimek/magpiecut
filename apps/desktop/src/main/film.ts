@@ -34,6 +34,7 @@ import {
 import { Effect, Option, Result, Schema as S, Stream } from "effect";
 import { recordError } from "./error-log";
 import type { Publish, Report } from "./jobs";
+import { unfinishedExport } from "./leftovers";
 import type { media as mediaSource } from "./media";
 import { io, opaque, publicCut, read, save } from "./storage";
 
@@ -364,19 +365,13 @@ export function films(
             throw new Error("Invalid destination");
           }
         }
-        // One export runs at a time, so these are left from a crash. They hold copies of originals.
         const taken = await readdir(destination);
-        for (const name of taken) {
-          if (name.startsWith(".export-")) {
-            await rm(join(destination, name), { recursive: true, force: true });
-          }
-        }
         return {
           finalFolder: join(
             destination,
             exportFolderName(film.project.name, film.cut.version, taken),
           ),
-          output: await mkdtemp(join(destination, ".export-")),
+          output: await mkdtemp(join(destination, unfinishedExport)),
         };
       }),
       ({ output: folder }) => Effect.promise(() => rm(folder, { recursive: true, force: true })),

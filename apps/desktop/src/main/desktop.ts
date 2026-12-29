@@ -40,6 +40,7 @@ import { editing } from "./ai";
 import { approvedDownloads, films, prepareCut } from "./film";
 import type { ExportOffer } from "./film";
 import { failure, jobs } from "./jobs";
+import { removeLeftovers } from "./leftovers";
 import { media, visible } from "./media";
 import { microphoneAccess, openMicrophoneSettings } from "./microphone";
 import {
@@ -93,7 +94,10 @@ export async function desktop(
   process.chdir(home);
   // Only one app instance owns this cache. Clear leftovers from a forced exit.
   const cache = join(home, "previews");
-  await rm(cache, { recursive: true, force: true });
+  await Promise.all([
+    rm(cache, { recursive: true, force: true }),
+    removeLeftovers(home, join(app.getPath("videos"), "MagpieCut")),
+  ]);
   await mkdir(cache, { recursive: true });
   const scratch = await mkdtemp(join(cache, "session-"));
   const probe = ffprobePath().replace("/app.asar/", "/app.asar.unpacked/");
