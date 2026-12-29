@@ -5,6 +5,7 @@ A film has its own sound, a voice-over and music.
 - **Voice-over.** A macOS voice speaks the lines of the plan into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken. The list of voices says what each may be used for.
 - **The user's own voice.** Any line can get a recording made in the app, or an mp3, m4a, wav, aiff or flac file of up to 5 minutes. The app cuts the silence around the words and makes it as loud as a macOS voice. Each line can be played on its own, and its recording removed.
 - **Music.** The user picks an mp3, m4a, wav, aiff or flac file. It is copied into the film's folder and placed to end with the film. It can be removed again.
+- **Shot sound.** Ask for a louder or quieter shot (−60 to +12 dB), mute it, or fade its sound in or out. The two fades together must fit inside the shot. Sound follows the video speed. Transitions crossfade the two recordings.
 - **Mix.** Music and the sound of the shots get quieter under the voice.
 
 ## Rules

@@ -171,7 +171,16 @@ export function editing(
   });
   // A background notification is not consent. The current screens may not be listening.
   let shown: typeof Tools.Type | undefined;
-  const refreshTools = withChoices(discover).pipe(Effect.map(({ choices }) => choices));
+  const refreshTools = Effect.suspend(() => {
+    // The user may have signed in again in a terminal. Its CLI cannot confirm that, so let the
+    // next job find out instead of blocking the tool until the app restarts.
+    for (const [role, failure] of failures) {
+      if (failure.reason === "signedOut") {
+        failures.delete(role);
+      }
+    }
+    return withChoices(discover);
+  }).pipe(Effect.map(({ choices }) => choices));
   const getTools = withChoices(known).pipe(
     Effect.map(({ choices }) => choices),
     Effect.tap((choices) =>

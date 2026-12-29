@@ -142,13 +142,17 @@ export function modelServers(
       return yield* Effect.fail("ConsentRequired" as const);
     }
     const cached = prefs.own.checked.find((c) => c.model === model);
-    if (cached) {
+    // A busy server can fail one test. Only a full pass is final, so the user can check again.
+    if (cached?.pictures && cached.tools) {
       return cached;
     }
     const result = yield* checkModel(yield* connect(prefs.own), model);
     yield* store.savePreferences({
       ...prefs,
-      own: { ...prefs.own, checked: [...prefs.own.checked, result] },
+      own: {
+        ...prefs.own,
+        checked: [...prefs.own.checked.filter((c) => c.model !== model), result],
+      },
     });
     return result;
   });

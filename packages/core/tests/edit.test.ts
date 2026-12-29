@@ -309,3 +309,84 @@ it("keeps input order for simultaneous lines and pairs their titles with the fir
   ]);
   expect(next.titles[0]?.startFrame).toBe(15);
 });
+
+it("retimes the same action, moving anchors with it without stretching narration or music", () => {
+  const song = cut.music.map((item) => ({ ...item, sourceDurationMs: 5000 }));
+  const next = Result.getOrThrow(
+    editCut({ ...cut, music: song }, { _tag: "SetSpeed", id: second, speedPercent: 50 }, context),
+  );
+  expect(next.video.map((clip) => [clip.startFrame, clip.durationFrames])).toEqual([
+    [0, 25],
+    [25, 50],
+    [75, 25],
+  ]);
+  expect(next.scenes.map((s) => s.durationFrames)).toEqual([75, 25]);
+  expect(next.music[0]?.durationFrames).toBe(100);
+  for (const track of [next.voice, next.titles, next.graphics]) {
+    expect(track[0]).toMatchObject({ startFrame: 35, durationFrames: 10 });
+  }
+  expect(diffCuts(cut, next).durationDeltaFrames).toBe(25);
+  const restored = Result.getOrThrow(
+    editCut(
+      next,
+      { _tag: "SetSpeed", id: second, speedPercent: 100 },
+      { ...context, id: CutId.make("restored") },
+    ),
+  );
+  expect(restored.video).toEqual(cut.video);
+  expect(restored.voice).toEqual(cut.voice);
+});
+
+it("refuses out-of-range speeds and a speed change that would cross the shot's sound fades", () => {
+  for (const speedPercent of [24, 401]) {
+    expect(editCut(cut, { _tag: "SetSpeed", id: first, speedPercent }, context)).toMatchObject({
+      failure: { _tag: "InvalidEffect", effect: "SetSpeed" },
+    });
+  }
+  const sound = { gainDb: 6, muted: false, fadeInFrames: 5, fadeOutFrames: 5 };
+  const mixed = edit({ _tag: "SetSound", id: first, sound });
+  expect(
+    editCut(
+      mixed,
+      { _tag: "SetSpeed", id: first, speedPercent: 400 },
+      { ...context, id: CutId.make("short") },
+    ),
+  ).toMatchObject({ failure: { problems: [{ _tag: "SoundFadesOverlap", id: first }] } });
+});
+
+it("keeps a transition on a pair, and drops it when the two shots are separated", () => {
+  const transitionIn = { kind: "dissolve" as const, durationFrames: 10 };
+  const operation = { _tag: "SetTransition" as const, id: second, transitionIn };
+  expect(editCut(cut, operation, context)).toMatchObject({
+    failure: { _tag: "MissingHandle", problems: [{ side: "before", id: second, missingMs: 200 }] },
+  });
+  const trimmed = edit({ _tag: "Trim", id: second, durationFrames: 25, sourceInMs: 200 });
+  const joined = Result.getOrThrow(
+    editCut(trimmed, operation, { ...context, id: CutId.make("joined") }),
+  );
+  expect(joined.video[1]?.transitionIn).toEqual(transitionIn);
+  expect(joined.titles).toEqual(cut.titles);
+  expect(diffCuts(trimmed, joined).durationDeltaFrames).toBe(0);
+  const moved = Result.getOrThrow(editCut(joined, { _tag: "Move", id: first, index: 2 }, context));
+  expect(moved.video[0]?.transitionIn).toBeUndefined();
+});
+
+it("keeps a look when reframing and allows it to be removed independently", () => {
+  const tinted = edit({ _tag: "SetColour", id: first, colour: "cool" });
+  const reframed = Result.getOrThrow(
+    editCut(
+      tinted,
+      {
+        _tag: "Replace",
+        id: first,
+        source: { assetId: movie, label: "shot", sourceInMs: 0, framing: "fill" },
+      },
+      { ...context, id: CutId.make("fill") },
+    ),
+  );
+  expect(reframed.video[0]?.colour).toBe("cool");
+  const clear = Result.getOrThrow(
+    editCut(reframed, { _tag: "SetColour", id: first, colour: null }, context),
+  );
+  expect(clear.video[0]).toEqual({ ...shot, framing: "fill" });
+});

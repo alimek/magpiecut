@@ -1,4 +1,4 @@
-import { diffCuts, framesToMs, macOSVoice } from "@magpiecut/core";
+import { diffCuts, sourceSpanMs, macOSVoice } from "@magpiecut/core";
 import type {
   Brief,
   ClipId,
@@ -116,8 +116,20 @@ export function findCutVoiceProblems(
  * place, the length and the footage stay.
  */
 export function buildFramingEdit(clip: VideoClip, framing: "fill" | "fit" | null): CutEdit {
-  const { id, startFrame: _start, durationFrames: _length, framing: _old, ...source } = clip;
-  return { _tag: "Replace", id, source: { ...source, ...(framing && { framing }) } };
+  const { id, assetId, sourceInMs, label, livePart, subject, readableText } = clip;
+  return {
+    _tag: "Replace",
+    id,
+    source: {
+      assetId,
+      sourceInMs,
+      label,
+      ...(livePart && { livePart }),
+      ...(subject && { subject }),
+      ...(readableText !== undefined && { readableText }),
+      ...(framing && { framing }),
+    },
+  };
 }
 
 /**
@@ -169,7 +181,7 @@ export function translateVideoEdit(
       return {
         _tag: "Trim",
         id: clip.id,
-        sourceInMs: Math.max(0, Math.round(clip.sourceInMs + framesToMs(delta, frameRate))),
+        sourceInMs: Math.max(0, Math.round(clip.sourceInMs + sourceSpanMs(clip, frameRate, delta))),
         durationFrames,
       };
     }

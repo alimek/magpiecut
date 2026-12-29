@@ -53,7 +53,7 @@ Chat uses the planning tool. Its first turn asks separately for each destination
 
 Claude Code runs in restricted mode with an explicit tool list. Codex and Antigravity run in temporary homes linked to the CLI sign-in only. Codex also disables shell, browser, image generation, plugins and subagents. Its tool dispatcher can still list built-ins such as patching. The permission profile blocks writes and limits reads to the empty workspace. Antigravity loads the six tools eagerly from the temporary workspace.
 
-If a CLI replaces the linked sign-in file during a refresh, the app moves the update back atomically with owner-only permissions after the process stops, including after cancellation. A concurrent change to the original takes precedence. An expired session reported by a turn counts as signed out even when the CLI still reports an active login.
+If a CLI replaces the linked sign-in file during a refresh, the app moves the update back atomically with owner-only permissions after the process stops, including after cancellation. A concurrent change to the original takes precedence. An expired session reported by a turn counts as signed out even when the CLI still reports an active login. Returning to the window allows another try.
 
 ## Your own model · Built
 
@@ -62,6 +62,6 @@ The desktop API accepts one OpenAI Chat Completions or Anthropic Messages server
 Other destinations are named before the model list or compatibility checks and again on first use for each job. Only loopback and private numeric LAN addresses may use HTTP. There are no redirects. A replacement server clears the old permissions and turns off jobs assigned to it. Automatic selection never picks an API server.
 
 - `configureModelServer` saves the address, protocol and context size. Asking for a key opens a native password prompt. Electron safeStorage encrypts the key and macOS Keychain holds the encrypted value. The window sees only `hasKey`. Pass null to disconnect.
-- `listModels` asks the server for names. `checkModel` accepts a listed or typed name and tries a sample picture and a tool call. Results are saved per model. `getModelServer` returns the setup and results without contacting the server.
+- `listModels` asks the server for names. `checkModel` accepts a listed or typed name and tries a sample picture and a tool call. Results are saved per model, and a model that failed a test can be checked again. `getModelServer` returns the setup and results without contacting the server.
 - `chooseModel` selects from the models in each tool option for descriptions or planning, which also leads chat. Passing null as the model restores the suggested choice. A model needs pictures to describe and tools to edit. A text-only editor can still read descriptions.
-- The app runs the same six tools itself for API chats. The server sees only their definitions and the results it requests. The app streams replies and stops after two minutes without data. For small contexts it shortens the history and tool results, keeps calls with their answers and reserves space for the reply. The size estimate depends on the model’s tokenizer.
+- The app runs the same six tools itself for API chats. The server sees only their definitions and the results it requests. The app streams replies and stops after five minutes without data. For small contexts it shortens the history and tool results, keeps calls with their answers and reserves space for the reply. The size estimate depends on the model’s tokenizer.

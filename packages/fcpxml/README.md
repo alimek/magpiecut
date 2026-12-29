@@ -10,6 +10,12 @@ Both targets include source audio when present, separate voice and music lanes, 
 
 To check structure locally, save Apple's code listing as `FCPXMLv1_10.dtd` and run `xmllint --noout --dtdvalid FCPXMLv1_10.dtd Info.fcpxml` for each target. The DTD remains outside the repository. Validation cannot confirm media decoding, template availability or editor behavior.
 
+## Effects
+
+Both targets write native Cross Dissolve and Dip To Color Dissolve entries centred on the unchanged spine cut, following this [Resolve XML example](https://github.com/CommandPost/FCPCafe/blob/main/docs/learn/immersive.md). Film edges use opacity fades. Motion keys use the same positions and scales as the composition. Shot sound uses source selection for mute and volume with linear fades for level changes.
+
+A speed change maps a local film clock to the source with two linear time points, including spare footage on both sides. Connected items keep film time. Colour, background blur, automatic sound crossfades and ducking remain in the MP4. The six synthetic effect timelines (both targets and three aspect ratios) passed the 1.10 DTD. The import checks below predate these effects. Their import remains unverified.
+
 ## Import check on 29 December 2026
 
 DaVinci Resolve Free 21.2.2 (build 9), macOS. We used Resolve’s internal Scripts menu to import a 245-frame, 1280 × 720 film at 25 fps. The sources were synthetic, including a still and a short movie standing in for the two parts of a Live Photo. We compared stills exported by Resolve with frames from the MagpieCut MP4. No playback or listening test was performed.

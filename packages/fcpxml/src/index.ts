@@ -1,6 +1,6 @@
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { pictureLayout, titlePlacement } from "@magpiecut/core";
+import { pictureLayout, titlePlacement, handles } from "@magpiecut/core";
 import { Result } from "effect";
 import type {
   AssetId,
@@ -14,7 +14,8 @@ import type {
   VideoClip,
   VoiceClip,
 } from "@magpiecut/core";
-import { frameTime, resolveConformDuration, sourceTime } from "./time.ts";
+import { frameTime, resolveConformDuration, retimedTime, sourceTime } from "./time.ts";
+import { dip, dissolve, fades, transform, transition } from "./effects.ts";
 import { escapeXml, tag } from "./xml.ts";
 
 type Options = {
@@ -161,7 +162,14 @@ export function exportFcpxml(
   const pending = connections(cut);
   let cursor = 0;
   let length = 0;
-  for (const clip of cut.video.toSorted(byStart)) {
+  const shots = cut.video.toSorted(byStart);
+  if (shots.some((clip) => clip.transitionIn?.kind === "dissolve")) {
+    resources.push(dissolve);
+  }
+  if (shots.some((clip) => clip.transitionIn && clip.transitionIn.kind !== "dissolve")) {
+    resources.push(dip);
+  }
+  for (const [index, clip] of shots.entries()) {
     if (clip.startFrame !== length) {
       return Result.fail({ _tag: "InvalidTimeline" });
     }
@@ -175,33 +183,65 @@ export function exportFcpxml(
     }
     const ref = asset(resolve(projectFolder, source.path), false, source);
     const rate = movieRate(source);
+    if (clip.transitionIn) {
+      spine.push(transition(clip.transitionIn, clip.startFrame, time));
+    }
+    const clock = davinci ? film : rate;
+    const { before, after } = handles(clip, shots[index + 1]);
+    // With a retime, the adjusted local clock begins at the head of the
+    // incoming handle. Connected titles and audio stay on film time.
+    const mapped = rate && clip.speedPercent && clip.speedPercent !== 100;
     const local = (frame: number) =>
-      rate
-        ? sourceTime(clip.sourceInMs, davinci ? film : rate, frame - clip.startFrame, film)
-        : time(frame - clip.startFrame);
+      mapped
+        ? time(frame - clip.startFrame + before)
+        : clock && rate
+          ? sourceTime(clip.sourceInMs, clock, frame - clip.startFrame, film)
+          : time(frame - clip.startFrame);
     const children: Array<string> = [];
-    if (davinci) {
-      const conform = rate && resolveConformDuration(clip.durationFrames, rate, film);
-      if (conform) {
-        children.push(
-          tag(
-            "timeMap",
-            {},
-            tag("timept", { time: "0s", value: "0s", interp: "linear" }) +
-              tag("timept", { time: time(clip.durationFrames), value: conform, interp: "linear" }),
-          ),
-        );
-      }
+    const span = clip.durationFrames + (mapped ? before + after : 0);
+    const conform = davinci && rate && resolveConformDuration(span, rate, film);
+    if (mapped && clip.speedPercent) {
+      const { speedPercent } = clip;
+      const point = (frame: number) =>
+        tag("timept", {
+          time: time(frame),
+          value: retimedTime(clip.sourceInMs, frame - before, film, speedPercent, Boolean(conform)),
+          interp: "linear",
+        });
+      children.push(tag("timeMap", { preservesPitch: 1 }, point(0) + point(span)));
+    } else if (conform) {
+      children.push(
+        tag(
+          "timeMap",
+          {},
+          tag("timept", { time: "0s", value: "0s", interp: "linear" }) +
+            tag("timept", { time: time(span), value: conform, interp: "linear" }),
+        ),
+      );
     }
     const layout = pictureLayout(source, project, clip);
-    children.push(tag("adjust-conform", { type: layout.mode }));
-    // Resolve scales the translation along with the fill. FCPXML units
-    // are percentages of the frame height, with positive y upwards.
-    const scale = davinci ? Math.max(layout.width, layout.height) : 1;
-    const x = ((layout.left + (layout.width - 1) / 2) * 100 * project.width) / project.height;
-    const y = -(layout.top + (layout.height - 1) / 2) * 100;
-    if (x || y) {
-      children.push(tag("adjust-transform", { position: x / scale + " " + y / scale }));
+    children.push(
+      tag("adjust-conform", { type: layout.mode }),
+      transform(clip, layout, project.width / project.height, davinci, !rate, local),
+    );
+    const opacity = fades(
+      "amount",
+      index === 0 ? (cut.fadeInFrames ?? 0) : 0,
+      index === shots.length - 1 ? (cut.fadeOutFrames ?? 0) : 0,
+      time,
+    );
+    if (opacity) {
+      children.push(tag("adjust-blend", {}, opacity));
+    }
+    if (source.hasAudio && clip.sound && !clip.sound.muted) {
+      const { gainDb, fadeInFrames, fadeOutFrames } = clip.sound;
+      children.push(
+        tag(
+          "adjust-volume",
+          { amount: `${gainDb}dB` },
+          fades("amount", fadeInFrames, fadeOutFrames, time),
+        ),
+      );
     }
     const markers: Array<string> = [];
     while (cursor < pending.length) {
@@ -271,6 +311,7 @@ export function exportFcpxml(
         {
           ref,
           name: clip.label,
+          srcEnable: rate && clip.sound?.muted ? "video" : undefined,
           offset: time(clip.startFrame),
           start: local(clip.startFrame),
           duration: time(clip.durationFrames),

@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { cameraAt } from "../src/effects.ts";
 import { pictureLayout } from "../src/framing.ts";
 
 const wide = { width: 16, height: 9 };
@@ -55,6 +56,24 @@ it("centres a subject where possible and pins it during the zoom without showing
           expect(focus).toBeCloseTo(0.5);
         }
       }
+    }
+  }
+});
+
+it("keeps the original automatic zoom until a move is chosen, and protects subjects at the edge", () => {
+  for (const x of [0, 0.01, 0.35, 0.5, 0.99, 1]) {
+    const layout = pictureLayout(wide, wide, { subject: { x, y: 0.76 } });
+    expect(cameraAt(layout, undefined, true, 1).scale).toBe(layout.zoom);
+    expect(cameraAt(layout, undefined, false, 1).scale).toBe(1);
+    expect(cameraAt(layout, "static", true, 1).scale).toBe(1);
+    expect(cameraAt(layout, "push", false, 1)).toEqual(cameraAt(layout, "pull", true, 0));
+    for (const t of [0, 0.5, 1]) {
+      const pose = cameraAt(layout, "panRight", false, t);
+      expect(pose).toEqual(cameraAt(layout, "panLeft", false, 1 - t));
+      const subject = 0.5 + (x - 0.5) * pose.scale + pose.x;
+      expect(subject).toBeGreaterThanOrEqual(-1e-10);
+      expect(subject).toBeLessThanOrEqual(1 + 1e-10);
+      expect(Math.abs(pose.x)).toBeLessThanOrEqual((pose.scale - 1) / 2);
     }
   }
 });

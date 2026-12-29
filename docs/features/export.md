@@ -22,11 +22,13 @@ The user picks one or both:
 ## Limits
 
 - A video of full length with damaged data inside is still copied into a project without a word. Only making a film decodes the whole picture.
-- Colour, transitions and effects are left for the editing app.
+- FCPXML includes editable dissolves and dips, film fades, speed maps, movement keyframes, shot gain, mute and sound fades. The new effect fields have passed the FCPXML 1.10 DTD check. Their import in Resolve and Final Cut remains untested. Check dip colours, keyframes, fades and timing after import.
+- Only the MP4 includes colour adjustments and looks, blurred margins, automatic audio crossfades and ducking, graphic fades and title shading. Film fades in the timeline affect the first and last shots. The MP4 also fades any overlays.
+- Photos may only report a Live Photo movie’s exact length when it is copied. Export checks the full source range, including the extra footage used by transitions.
 - Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
-- Resolve kept the full fitted picture and the subject crop in our three test formats. Fitted pictures have black margins in Resolve. To match the MP4, add a blurred background, photo movement, graphic fades, title backings and music ducking. Check title size and placement.
+- Resolve kept the full fitted picture and the subject crop in our three test formats. Fitted pictures have black margins in Resolve. That test predates movement keyframes. Check title size and placement.
 - Final Cut Pro has not been tested yet ([issue 90](https://github.com/alimek/magpiecut/issues/90)).
 
 ## Code
 
-`FilmRenderer` in `packages/render`, `exportFcpxml` in [`packages/fcpxml`](../../packages/fcpxml/README.md). Screens: [6 and 7](../design/README.md).
+`FilmRenderer` in `packages/render`, `exportFcpxml` in [`packages/fcpxml`](../../packages/fcpxml/README.md). Screens: [11 and 12](../design/README.md).

@@ -163,7 +163,8 @@ function stream({ server: { api }, key }: Connection, emit: (chunk: string) => v
   };
 }
 
-const IDLE_MS = 120_000;
+// A large local model can load and read several pictures for minutes before its first word.
+const IDLE_MS = 300_000;
 // Bound both model lists and event streams. An active model can take much longer than IDLE_MS.
 function request<A>(
   { server, key }: Connection,

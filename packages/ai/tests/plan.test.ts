@@ -4,6 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ClipId, diffCuts } from "@magpiecut/core";
 import type { Brief, Cut } from "@magpiecut/core";
 import { Effect } from "effect";
+import { draftFromCut } from "../src/draft.ts";
 import type { Draft } from "../src/draft.ts";
 import { planCut, reviseCut, InvalidAnswer } from "../src/index.ts";
 import { asset, description, scriptedTool } from "./footage.ts";
@@ -33,9 +34,19 @@ const shot = (item: string, startMs: number, durationMs: number) => ({
   item,
   label: item,
   framing: null,
+  transitionIn: null,
+  speedPercent: null,
+  movement: null,
+  colour: null,
+  sound: null,
   startMs,
 });
-const film = (...scenes: Draft["scenes"]) => ({ music: null, scenes });
+const film = (...scenes: Draft["scenes"]) => ({
+  fadeInFrames: 0,
+  fadeOutFrames: 0,
+  music: null,
+  scenes,
+});
 const line = (text: string, startMs: number) => ({ startMs, text });
 const good = film(scene("s1", [shot("a1", 1000, 3000)]), scene("s2", [shot("a2", 0, 3000)]));
 
@@ -403,3 +414,52 @@ describe("artwork requested by a plan", () => {
     expect(usablePixels(new Uint8Array([...opaque, ...clear]), true)).toBe(true);
   });
 });
+
+it.effect("keeps all effects and source milliseconds through a correction", () =>
+  Effect.gen(function* () {
+    const draft = {
+      ...film(
+        scene("s1", [
+          {
+            ...shot("a1", 1234, 3000),
+            speedPercent: 50,
+            colour: "cool",
+            sound: { gainDb: -6, muted: false, fadeInFrames: 10, fadeOutFrames: 5 },
+          },
+          {
+            ...shot("a2", 0, 3000),
+            movement: "pull",
+            transitionIn: { kind: "dipWhite", durationFrames: 10 },
+          },
+        ]),
+      ),
+      fadeInFrames: 5,
+      fadeOutFrames: 12,
+    };
+    const { cut } = yield* plan(draft);
+    expect(cut.video[0]).toMatchObject({ durationFrames: 75, sourceInMs: 1234, speedPercent: 50 });
+    const footage = new Map(options.assets.map((item, i) => ["a" + (i + 1), item]));
+    const roundTrip = draftFromCut(cut, footage, options.frameRate);
+    expect(roundTrip).toEqual(draft);
+    const revision = yield* revise(cut, [cut], roundTrip);
+    expect(revision.cut.video).toEqual(cut.video);
+  }),
+);
+it.effect("explains a missing transition handle in source milliseconds on retry", () =>
+  Effect.gen(function* () {
+    const invalid = film(
+      scene("s1", [
+        shot("a2", 0, 3000),
+        {
+          ...shot("a1", 100, 3000),
+          speedPercent: 200,
+          transitionIn: { kind: "dissolve", durationFrames: 10 },
+        },
+      ]),
+    );
+    const { requests } = yield* plan(invalid, good);
+    expect(requests[1]?.prompt).toContain("300 ms more footage before shot 2");
+    const error = yield* plan(invalid, invalid, invalid).pipe(Effect.flip);
+    expect(error).toMatchObject({ _tag: "CutNotPlanned", missingHandle: true });
+  }),
+);

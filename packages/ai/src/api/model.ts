@@ -111,15 +111,16 @@ const send = Effect.fnUntraced(function* (
 ) {
   const { api, contextTokens } = connection.server;
   const open = api === "openai";
-  const maxTokens = Math.min(4096, Math.floor(contextTokens / 5));
+  const maxTokens = Math.min(8192, Math.floor(contextTokens / 5));
   const content = images.length
     ? [text(prompt), ...images.map((image) => picture(image, open))]
     : prompt;
   const params = {
     model,
     stream: true,
-    max_tokens: maxTokens,
-    ...(!open && { system }),
+    // Anthropic requires a limit. Newer OpenAI models refuse this name and compatible servers
+    // don't know its successor, so those stop at their own limit.
+    ...(!open && { system, max_tokens: maxTokens }),
     ...(tools.length && {
       tools: tools.map(({ name, description, inputSchema }) =>
         open

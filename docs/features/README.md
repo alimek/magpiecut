@@ -10,11 +10,11 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Descriptions](descriptions.md) | Working | Finds timed scenes, events, spoken phrases and sounds in selected footage            |
 | [AI tools](tools.md)            | Working | Shows progress and asks before continuing a paused job with another tool             |
 | [Your model](tools.md)          | Built   | Checks a compatible server and selects a model for each editing job                  |
-| [Film chat](corrections.md)     | Built   | Searches footage, edits a film and keeps its conversation through the desktop API    |
-| [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film                                  |
+| [Film chat](corrections.md)     | Built   | Searches footage, edits shots and effects and keeps the conversation through the API |
+| [Planning](planning.md)         | Working | AI plans shots, transitions, speed, colour, movement and sound                       |
 | [Corrections](corrections.md)   | Working | Keeps drafts and version history, with Undo, Redo and search                         |
 | [Sound](sound.md)               | Working | Voice-over by a macOS voice or the user's own, and music the user picked             |
-| [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                                              |
+| [Preview](preview.md)           | Working | Plays the cut with the same effects and mix as the MP4                               |
 | [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks       |
 | [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu |
 

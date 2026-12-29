@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { Colour, Movement, ShotSound, SpeedPercent, Transition } from "./effects.ts";
 import { AssetId, Framing } from "./media.ts";
 
 const text = S.NonEmptyString.check(S.isMaxLength(4000));
@@ -8,12 +9,26 @@ const item = S.NonEmptyString.check(S.isMaxLength(80));
 const range = { item, startMs: index, endMs: index };
 const source = { item, startMs: index, label: text, framing: S.optionalKey(Framing) };
 
+const fades = { fadeInMs: index, fadeOutMs: index };
+const sound = S.Struct({
+  gainDb: ShotSound.fields.gainDb,
+  muted: ShotSound.fields.muted,
+  ...fades,
+});
+const transition = S.Struct({ kind: Transition.fields.kind, durationMs });
+
 export const FilmChange = S.Union([
   S.TaggedStruct("add", { ...source, durationMs, index: S.optionalKey(index) }),
   S.TaggedStruct("move", { index, to: index }),
   S.TaggedStruct("trim", { index, startMs: index, durationMs }),
   S.TaggedStruct("replace", { index, ...source }),
   S.TaggedStruct("remove", { index }),
+  S.TaggedStruct("speed", { index, speedPercent: S.NullOr(SpeedPercent) }),
+  S.TaggedStruct("colour", { index, colour: S.NullOr(Colour) }),
+  S.TaggedStruct("movement", { index, movement: S.NullOr(Movement) }),
+  S.TaggedStruct("sound", { index, sound: S.NullOr(sound) }),
+  S.TaggedStruct("transition", { index, transitionIn: S.NullOr(transition) }),
+  S.TaggedStruct("fades", { fades: S.NullOr(S.Struct(fades)) }),
   S.TaggedStruct("titles", {
     titles: S.Array(
       S.Struct({
@@ -62,7 +77,7 @@ export const chatTools = {
   },
   edit_film: {
     description:
-      'Apply all changes together, in order. Use _tag. Shot indices start at zero and update after each change. add appends unless index supplied. Shot startMs is in the source, replace keeps duration. titles, voice and music replace their whole tracks, timed from film start. Example: {"_tag":"titles","titles":[{"text":"Blue","style":"opening","startMs":0,"durationMs":1000}]}.',
+      'Apply all changes together, in order. Use _tag. Shot indices start at zero and update after each change. add appends unless index supplied. Shot startMs is in the source, durationMs is on screen. replace keeps duration. Speed keeps the source action and shifts later shots. Effects use milliseconds. Set an effect to null to clear it. Use effects sparingly, prefer high frame rates for slow motion and avoid movement over important text. A transition into a shot needs spare footage on both sides of the cut. titles, voice and music replace their whole tracks, timed from film start. Example: {"_tag":"titles","titles":[{"text":"Blue","style":"opening","startMs":0,"durationMs":1000}]}.',
     input: S.Struct({ changes: S.Array(FilmChange).check(S.isMinLength(1), S.isMaxLength(300)) }),
   },
   ask_user: {
