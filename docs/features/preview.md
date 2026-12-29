@@ -9,6 +9,7 @@ The chat occupies 480 pixels on the left. Details take 280 pixels beside the pic
 - When Photos has no local preview of a cloud still, the player marks it as missing. Downloading the missing items also prepares stills.
 - The film is shown as the largest frame of its shape that fits between the notices and the controls, in the middle of the stage.
 - **Fit** shows the whole picture over a soft, blurred copy. The app chooses this for important text or when filling would remove more than a quarter of the picture.
+- A film that opens from black shows its first clear picture until it is played. Selecting a shot while the film is paused moves the playhead to it, past any transition.
 - The user can choose Fill or Fit for a shot in the shot details panel, which shows the result and why the app chose what it did, or give the choice back to the app.
 - **Fill** crops around the subject, or the centre if no subject is known. A filled photo zooms slowly around that point. Fitted photos and photos marked as containing important text stay still by default.
 - An explicit push, pull or pan replaces that automatic movement on a photo and also works on video. The move follows the subject or the centre of the frame. Colour and movement apply to the shot beneath titles and graphics. The opening and closing fades cover the whole picture.

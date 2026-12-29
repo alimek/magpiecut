@@ -71,6 +71,7 @@ export function Sources(props: Props) {
   }, [api, state, alternate, quality, onError]);
   const counts = alternate ? (estimate?.state === state ? estimate.counts : null) : state;
   const count = counts ? libraryTotal(counts) - counts.done : 0;
+  const empty = !libraryTotal(state);
   const change = async (action: () => Promise<boolean>, back = false) => {
     if (busy) {
       return;
@@ -296,7 +297,7 @@ export function Sources(props: Props) {
             {disk.map(row)}
             <LibrarySourceRow
               title={l.disk}
-              detail={l.automatic}
+              detail={l.diskHint}
               action={
                 <Button disabled={busy} size="sm" onClick={addDisk}>
                   {l.addDisk}
@@ -328,7 +329,7 @@ export function Sources(props: Props) {
                   }}
                 />
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs text-secondary">{l.quality}</span>
+                  <span className="text-sm font-medium text-secondary">{l.quality}</span>
                   <SegmentedControl
                     fill
                     disabled={busy}
@@ -347,7 +348,9 @@ export function Sources(props: Props) {
               </div>
               <div className="flex items-center justify-between gap-6 border-t border-border-subtle pt-4">
                 <div className="min-w-0 text-xs text-secondary">
-                  {local ? (
+                  {empty && tools.describe ? (
+                    l.start
+                  ) : local ? (
                     <span>{l.local} </span>
                   ) : (
                     <ToolLine
@@ -359,7 +362,7 @@ export function Sources(props: Props) {
                       t={t}
                     />
                   )}
-                  {tools.describe && l.speech}
+                  {!empty && tools.describe && l.speech}
                 </div>
                 <Button
                   loading={busy || state.scanning}
@@ -372,7 +375,7 @@ export function Sources(props: Props) {
                     props.onStart(quality, count - (counts?.cloud ?? 0), !!counts?.cloud)
                   }
                 >
-                  {count || !libraryTotal(state) ? t.newFilm.describeCta(count) : l.browse}
+                  {empty ? l.describe : count ? t.newFilm.describeCta(count) : l.browse}
                 </Button>
               </div>
             </>

@@ -331,7 +331,7 @@ export function editing(
         existing.delete(id);
       }
     }
-    const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads);
+    const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads, language);
     yield* describeFootage(tool, {
       assets,
       existing,

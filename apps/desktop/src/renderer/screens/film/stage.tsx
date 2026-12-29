@@ -24,6 +24,7 @@ import {
   describeCutContents,
   findCutVoiceProblems,
   findFilmLimit,
+  firstClearFrame,
 } from "../../rules/edit-rules.ts";
 import { AudioPanel } from "./audio-panel.tsx";
 import type { Narration } from "./audio-panel.tsx";
@@ -162,7 +163,14 @@ export function Stage({
         onOpen(null);
         return;
       }
-      if (cut?.video.some((clip) => clip.id === id)) {
+      const shot = cut?.video.find((clip) => clip.id === id);
+      if (cut && shot) {
+        const frame = playhead.get();
+        const shown = shot.startFrame <= frame && frame < shot.startFrame + shot.durationFrames;
+        // The picture should show the shot whose settings are open.
+        if (!shown && !previewRef.current?.isPlaying()) {
+          seekToFrame(firstClearFrame(cut, shot));
+        }
         onOpen("shot");
       } else if (cut?.graphics.some((clip) => clip.id === id)) {
         onOpen("graphics");
@@ -177,7 +185,7 @@ export function Stage({
         onOpen("script");
       }
     },
-    [cut, onOpen],
+    [cut, onOpen, playhead, seekToFrame],
   );
 
   useEffect(() => {

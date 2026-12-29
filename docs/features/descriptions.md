@@ -17,7 +17,7 @@ A [configured model](tools.md) must pass the picture check before it can describ
 
 ## What stays on this Mac
 
-Apple's Sound Analysis identifies sounds such as laughter, applause and music. Speech recognition runs on device. The description language only sets the language of the visual notes.
+Apple's Sound Analysis identifies sounds such as laughter, applause and music. Speech recognition runs on device. The description language sets the language of the visual notes and the names of sounds. A sound is kept from 60% confidence, because noise and speech can pass for music below that.
 
 - MagpieCut tries up to three locally available languages from the Mac’s preferred languages, English and Polish, skipping repeats. It keeps the transcript with the highest mean word confidence, provided it scores at least 60%. Later parts try just that language. A silent opening leaves the choice open.
 - On macOS 26 or later it checks installed SpeechTranscriber and DictationTranscriber models. The fallback, also used on macOS 15, asks for speech recognition permission when an on-device SFSpeechRecognizer is available. It requires local processing. No models are downloaded. Without permission or a suitable recognizer, pictures and sound classification still work.

@@ -289,12 +289,14 @@ export function Browser(props: Props) {
                   ? l.folder
                   : s.kind === "File"
                     ? t.common.disk
-                    : t.common.photos;
+                    : s.kind === "Photos"
+                      ? l.whole
+                      : t.common.photos;
               return (
                 <SidebarRow
                   key={s.id}
                   selected={s === source}
-                  title={s.kind === "Photos" ? l.whole : s.name}
+                  title={s.kind === "Photos" ? l.photos : s.name}
                   subtitle={s.unavailable ? l.unavailable : origin + ", " + s.count}
                   thumbnail={
                     cover && !s.unavailable ? <ThumbnailImage src={thumbnailUrl(cover)} /> : null

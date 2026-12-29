@@ -2,7 +2,7 @@
 
 Select a voice line or the music in the timeline to open the sound panel beside the preview. The track labels open it before any audio is recorded. Escape closes it.
 
-- **Voice-over.** A macOS voice speaks the lines of the script into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken. The list of voices says what each may be used for.
+- **Voice-over.** A macOS voice speaks the lines of the script into files. The user can correct a line and record just that one, or pick another voice, which records again every line the user hasn't spoken. The voices speak the language the AI set for the film, or the app's language when it set none. The list says what each may be used for.
 - **The user's own voice.** Any line can get a recording made in the app, or an mp3, m4a, wav, aiff or flac file of up to 5 minutes. The app cuts the silence around the words and makes it as loud as a macOS voice. Each line can be played on its own, and its recording removed.
 - **Music.** The user picks an mp3, m4a, wav, aiff or flac file. It is copied into the film's folder and placed to end with the film. Changing the music level saves a version and applies to all repeats. The track can also be removed.
 - **Shot sound.** Ask for a louder or quieter shot (−60 to +12 dB), mute it, or fade its sound in or out. The two fades together must fit inside the shot. Sound follows the video speed. Transitions crossfade the two recordings.

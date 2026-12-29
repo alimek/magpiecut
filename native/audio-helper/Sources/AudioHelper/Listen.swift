@@ -29,7 +29,8 @@ func classify(_ file: URL) throws {
 private final class Sounds: NSObject, SNResultsObserving {
   func request(_ request: any SNRequest, didProduce result: any SNResult) {
     guard let result = result as? SNClassificationResult else { return }
-    for sound in result.classifications where sound.confidence >= 0.4 {
+    // Real music scores above 0.7. Noise and speech reach 0.5 as "music".
+    for sound in result.classifications where sound.confidence >= 0.6 {
       switch sound.identifier {
       case "laughter", "baby_laughter", "belly_laugh", "applause", "clapping", "cheering",
         "music", "singing", "whistling", "dog_bark", "thunder", "fireworks":

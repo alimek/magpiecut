@@ -13,12 +13,15 @@ import {
   findCutVoiceProblems,
   findFilmLimit,
   findRegion,
+  firstClearFrame,
   formatDurationMs,
   formatElapsedSeconds,
   pluralEn,
   pluralPl,
+  plainReply,
   sortVoicesByQuality,
   translateVideoEdit,
+  voiceLanguage,
 } from "../src/renderer/rules/edit-rules.ts";
 
 const asClip = Schema.decodeUnknownSync(ClipId);
@@ -316,4 +319,36 @@ describe("what keeps a film from being published", () => {
       macOSVoice: false,
     });
   });
+});
+
+describe("the language of the voice-over", () => {
+  it("follows the film, and the app until the film has one", () => {
+    expect(voiceLanguage("pl-PL", "en")).toBe("pl-PL");
+    expect(voiceLanguage("none", "pl")).toBe("pl");
+    expect(voiceLanguage(undefined, "en")).toBe("en");
+  });
+});
+
+describe("the frame that shows a selected shot", () => {
+  const [first, second] = baseCut.video;
+
+  it("waits for the opening and for the transition into the shot", () => {
+    if (!first || !second) {
+      throw new Error("The film needs two shots");
+    }
+    const entering = {
+      ...second,
+      transitionIn: { kind: "dissolve" as const, durationFrames: 15 },
+    };
+    const cut = { fadeInFrames: 24, video: [first, entering] };
+    expect(firstClearFrame(cut, first)).toBe(first.startFrame + 24);
+    expect(firstClearFrame(cut, entering)).toBe(entering.startFrame + 8);
+    expect(firstClearFrame(cut, second)).toBe(second.startFrame);
+  });
+});
+
+it("shows a reply without its Markdown", () => {
+  expect(plainReply("## Done\n- **Road** first\n* `Camp` last\n2 * 3 * 4")).toBe(
+    "Done\n• Road first\n• Camp last\n2 * 3 * 4",
+  );
 });
