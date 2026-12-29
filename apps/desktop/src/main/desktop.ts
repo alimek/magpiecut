@@ -368,12 +368,22 @@ export async function desktop(
       }
     });
   }
+  // Runs beside a long plan or recording, so it takes no lock and never queues up.
+  let lookingForTools = false;
   const refreshTools = () => {
+    if (lookingForTools) {
+      return;
+    }
+    lookingForTools = true;
     const refresh = ai.getTools.pipe(
       Effect.tap((tools) =>
         Effect.sync(() => send("magpie:tools", Schema.decodeUnknownSync(Tools)(tools))),
       ),
-      Semaphore.withPermit(lock),
+      Effect.ensuring(
+        Effect.sync(() => {
+          lookingForTools = false;
+        }),
+      ),
     );
     void track(Effect.runPromiseExit(refresh, { signal: controller.signal }));
   };

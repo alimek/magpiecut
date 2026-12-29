@@ -83,7 +83,6 @@ export function jobs(
     });
   return {
     start,
-
     cancel: (id: string) =>
       Effect.suspend(() => {
         const job = active.get(id);
