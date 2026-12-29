@@ -11,6 +11,8 @@ const entry = (item: string, changes: object = {}) => ({
   moments: [],
   summary: item,
   sure: true,
+  subject: null,
+  readableText: false,
   ...changes,
 });
 

@@ -4,16 +4,16 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 
 **Working** means a user can do it in the app. **Built** means the package does it and is tested, but the app doesn't offer it yet. **Planned** has an issue.
 
-| Feature                         | State   | What it does                                                     |
-| ------------------------------- | ------- | ---------------------------------------------------------------- |
-| [Footage](footage.md)           | Working | Finds photos, videos and Live Photos in Apple Photos and on disk |
-| [Descriptions](descriptions.md) | Working | AI looks at chosen footage and notes what is in it               |
-| [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film              |
-| [Corrections](corrections.md)   | Working | Changes a film by asking or by hand, and keeps every version     |
-| [Sound](sound.md)               | Working | Voice-over by a macOS voice, and music the user picked           |
-| [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                          |
-| [Export](export.md)             | Working | MP4, and timelines for DaVinci Resolve and Final Cut Pro         |
-| [Updates](updates.md)           | Built   | Checks for updates and asks before restarting from the app menu  |
+| Feature                         | State   | What it does                                                                                            |
+| ------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| [Footage](footage.md)           | Working | Finds photos, videos and Live Photos in Apple Photos and on disk                                        |
+| [Descriptions](descriptions.md) | Working | AI notes what is in chosen footage, where the subject is and whether it has text to read                |
+| [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film                                                     |
+| [Corrections](corrections.md)   | Working | Changes a film by asking or by hand, and keeps every version                                            |
+| [Sound](sound.md)               | Working | Voice-over by a macOS voice and music the user picked. The user's own voice is built, not on screen yet |
+| [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                                                                 |
+| [Export](export.md)             | Working | MP4, and timelines for DaVinci Resolve and Final Cut Pro                                                |
+| [Updates](updates.md)           | Working | Checks for updates from the app menu and asks before restarting                                         |
 
 Planned: [a ready-made voice for films to publish](https://github.com/alimek/magpiecut/issues/25). Everything left before the first release is in [issue 20](https://github.com/alimek/magpiecut/issues/20).
 

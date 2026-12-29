@@ -7,3 +7,4 @@ export * from "./diff.ts";
 export * from "./music.ts";
 export * from "./voice-over.ts";
 export * from "./voice.ts";
+export * from "./framing.ts";

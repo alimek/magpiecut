@@ -1,4 +1,4 @@
-import { msToFrames } from "@magpiecut/core";
+import { msToFrames, pictureLayout, titlePlacement } from "@magpiecut/core";
 import type { GraphicClip, ResolvedMedia, VideoClip } from "@magpiecut/core";
 import type React from "react";
 import { useMemo } from "react";
@@ -14,9 +14,7 @@ import {
 } from "remotion";
 import {
   DEFAULT_DUCKING_CONFIG,
-  computeCropLayout,
   computeCutDurationFrames,
-  computeKenBurnsTransform,
   computeMusicDuckingFactor,
   computeMusicVolumeAtFrame,
   isStillMedia,
@@ -24,32 +22,65 @@ import {
 import type { FilmCompositionInput } from "../types.ts";
 import { TitleOverlay } from "./TitleOverlay.tsx";
 
-type StillClipLayerProps = {
+type PictureProps = {
   readonly clip: VideoClip;
   readonly media: ResolvedMedia;
   readonly src: string;
+  readonly film: FilmCompositionInput;
 };
 
-const StillClipLayer: React.FC<StillClipLayerProps> = ({ clip, media, src }) => {
+const Picture: React.FC<PictureProps> = ({ clip, media, src, film }) => {
   const frame = useCurrentFrame();
-  const { height, width } = useVideoConfig();
-
-  const crop = computeCropLayout(media.width, media.height, width, height);
-  const move = computeKenBurnsTransform(clip.id, frame, clip.durationFrames);
-
+  const layout = pictureLayout(media, film, clip);
+  const still = isStillMedia(media);
+  const trimBefore = msToFrames(clip.sourceInMs, film.frameRate);
+  const zoom = still ? 1 + ((layout.zoom - 1) * frame) / Math.max(1, clip.durationFrames - 1) : 1;
+  const background: React.CSSProperties = {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    filter:
+      "blur(" + Math.round(Math.min(film.width, film.height) * 0.035) + "px) brightness(0.65)",
+    transform: "scale(1.2)",
+  };
+  const style: React.CSSProperties = {
+    position: "absolute",
+    left: layout.left * film.width,
+    top: layout.top * film.height,
+    width: layout.width * film.width,
+    height: layout.height * film.height,
+  };
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      <Img
-        src={src}
-        style={{
-          height: "100%",
-          objectFit: "cover",
-          objectPosition: `${crop.objectPositionX * 100}% ${crop.objectPositionY * 100}%`,
-          transform: `translate3d(${move.translateXPercent}%, ${move.translateYPercent}%, 0) scale(${move.scale})`,
-          width: "100%",
-          willChange: "transform",
-        }}
-      />
+      {layout.mode === "fit" &&
+        (layout.width < 1 || layout.height < 1) &&
+        (still ? (
+          <Img src={src} style={background} />
+        ) : (
+          <OffthreadVideo src={src} style={background} muted trimBefore={trimBefore} />
+        ))}
+      {still ? (
+        <AbsoluteFill
+          style={{
+            transform: "scale(" + zoom + ")",
+            transformOrigin: layout.focusX * 100 + "% " + layout.focusY * 100 + "%",
+          }}
+        >
+          <Img src={src} style={style} />
+        </AbsoluteFill>
+      ) : (
+        <OffthreadVideo
+          muted={!media.hasAudio}
+          src={src}
+          style={style}
+          toneMapped
+          trimBefore={trimBefore}
+          volume={(localFrame) =>
+            computeMusicDuckingFactor(clip.startFrame + localFrame, film.cut.voice, film.frameRate)
+          }
+        />
+      )}
     </AbsoluteFill>
   );
 };
@@ -104,19 +135,20 @@ const GraphicLayer: React.FC<GraphicLayerProps> = ({ clip, src }) => {
   );
 };
 
-export const FilmComposition: React.FC<FilmCompositionInput> = ({
-  aspectRatio,
-  cut,
-  frameRate,
-  height,
-  media,
-  mediaUrls,
-  width,
-}) => {
+export const FilmComposition: React.FC<FilmCompositionInput> = (film) => {
+  const { cut, frameRate, media, mediaUrls } = film;
   const mediaById = useMemo(
     () => new Map<string, ResolvedMedia>(media.map((item) => [item.assetId, item])),
     [media],
   );
+  // Decided by the picture a title starts on, so it stays put when it runs over a cut.
+  const titlePlacementAt = (frame: number) => {
+    const shot = cut.video.find(
+      (clip) => frame >= clip.startFrame && frame < clip.startFrame + clip.durationFrames,
+    );
+    const source = shot && mediaById.get(shot.assetId);
+    return shot && source ? titlePlacement(pictureLayout(source, film, shot)) : "bottom";
+  };
   const filmDurationFrames = useMemo(() => computeCutDurationFrames(cut), [cut]);
 
   const clampDuration = (startFrame: number, durationFrames: number): number =>
@@ -131,22 +163,6 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
           return null;
         }
 
-        if (isStillMedia(resolved)) {
-          return (
-            <Sequence
-              durationInFrames={clip.durationFrames}
-              from={clip.startFrame}
-              key={clip.id}
-              name={clip.label}
-            >
-              <StillClipLayer clip={clip} media={resolved} src={src} />
-            </Sequence>
-          );
-        }
-
-        const crop = computeCropLayout(resolved.width, resolved.height, width, height);
-        const trimBefore = msToFrames(clip.sourceInMs, frameRate);
-
         return (
           <Sequence
             durationInFrames={clip.durationFrames}
@@ -154,23 +170,7 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
             key={clip.id}
             name={clip.label}
           >
-            <AbsoluteFill style={{ overflow: "hidden" }}>
-              <OffthreadVideo
-                muted={!resolved.hasAudio}
-                src={src}
-                style={{
-                  height: "100%",
-                  objectFit: "cover",
-                  objectPosition: `${crop.objectPositionX * 100}% ${crop.objectPositionY * 100}%`,
-                  width: "100%",
-                }}
-                toneMapped={true}
-                trimBefore={trimBefore}
-                volume={(localFrame) =>
-                  computeMusicDuckingFactor(clip.startFrame + localFrame, cut.voice, frameRate)
-                }
-              />
-            </AbsoluteFill>
+            <Picture clip={clip} media={resolved} src={src} film={film} />
           </Sequence>
         );
       })}
@@ -205,7 +205,10 @@ export const FilmComposition: React.FC<FilmCompositionInput> = ({
             key={clip.id}
             name={`title:${clip.style}`}
           >
-            <TitleOverlay aspectRatio={aspectRatio} clip={{ ...clip, durationFrames: duration }} />
+            <TitleOverlay
+              placement={titlePlacementAt(clip.startFrame)}
+              clip={{ ...clip, durationFrames: duration }}
+            />
           </Sequence>
         );
       })}

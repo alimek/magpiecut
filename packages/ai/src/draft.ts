@@ -1,5 +1,6 @@
 import {
   AssetId,
+  Framing,
   ClipId,
   findCutProblems,
   framesToMs,
@@ -10,6 +11,7 @@ import {
   recordedFrames,
 } from "@magpiecut/core";
 import type {
+  AssetDescription,
   Brief,
   Cut,
   CutId,
@@ -39,6 +41,7 @@ const draftFields = {
         Schema.Struct({
           durationMs: Schema.Finite,
           item: Schema.String,
+          framing: Schema.NullOr(Framing),
           label: Schema.String,
           startMs: Schema.Finite,
         }),
@@ -69,6 +72,7 @@ export type Footage = ReadonlyMap<string, MediaAsset>;
 export type DraftContext = {
   readonly createdAt: string;
   readonly footage: Footage;
+  readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly frameRate: FrameRate;
   readonly id: CutId;
   readonly instruction: string;
@@ -130,7 +134,11 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
       const asset = moving && candidate?.kind !== "livePhoto" ? undefined : candidate;
       const live = asset?.kind === "livePhoto";
       const durationFrames = Math.max(1, frames(shot.durationMs));
+      const description = asset && context.descriptions.get(asset.id);
       shots.push({
+        ...(shot.framing && { framing: shot.framing }),
+        ...(description?.subject && { subject: description.subject }),
+        ...(description?.readableText !== undefined && { readableText: description.readableText }),
         // An invented reference stays as it is, for `findCutProblems` to report.
         ...(live ? { livePart: moving ? ("video" as const) : ("photo" as const) } : null),
         assetId: asset?.id ?? AssetId.make(shot.item),
@@ -266,7 +274,14 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     scenes,
     titles,
     version,
-    video,
+    video: video.map((clip) => {
+      const old = previous?.video.find((item) => item.id === clip.id);
+      return {
+        ...(old?.subject && { subject: old.subject }),
+        ...(old?.readableText !== undefined && { readableText: old.readableText }),
+        ...clip,
+      };
+    }),
     voice: layVoice(voiceScript, filmEnd, frameRate),
     voiceScript,
   };
@@ -307,6 +322,7 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
         item: (refs.get(clip.assetId) ?? "missing") + (clip.livePart === "video" ? "-video" : ""),
         label: clip.label,
         startMs: clip.sourceInMs,
+        framing: clip.framing ?? null,
       })),
       titles: inScene(cut.titles, index).map((title) => ({
         durationMs: ms(title.durationFrames),

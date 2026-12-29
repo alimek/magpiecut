@@ -1,5 +1,6 @@
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { pictureLayout, titlePlacement } from "@magpiecut/core";
 import { Result } from "effect";
 import type {
   AssetId,
@@ -59,6 +60,7 @@ function title(
   item: TitleClip,
   placement: { lane: number; duration: string; offset: string },
   id: string,
+  position: string | undefined,
 ) {
   const style = tag(
     "text-style-def",
@@ -73,7 +75,9 @@ function title(
   return tag(
     "title",
     { ...placement, ref: "basic", name: item.text },
-    tag("text", {}, tag("text-style", { ref: id }, escapeXml(item.text))) + style,
+    tag("text", {}, tag("text-style", { ref: id }, escapeXml(item.text))) +
+      style +
+      (position ? tag("adjust-transform", { position }) : ""),
   );
 }
 
@@ -188,7 +192,16 @@ export function exportFcpxml(
           ),
         );
       }
-      children.push(tag("adjust-conform", { type: "fill" }));
+    }
+    const layout = pictureLayout(source, project, clip);
+    children.push(tag("adjust-conform", { type: layout.mode }));
+    // Resolve scales the translation along with the fill. FCPXML units
+    // are percentages of the frame height, with positive y upwards.
+    const scale = davinci ? Math.max(layout.width, layout.height) : 1;
+    const x = ((layout.left + (layout.width - 1) / 2) * 100 * project.width) / project.height;
+    const y = -(layout.top + (layout.height - 1) / 2) * 100;
+    if (x || y) {
+      children.push(tag("adjust-transform", { position: x / scale + " " + y / scale }));
     }
     const markers: Array<string> = [];
     while (cursor < pending.length) {
@@ -204,7 +217,14 @@ export function exportFcpxml(
         duration: time(item.durationFrames),
       };
       if ("style" in item) {
-        children.push(title(item, placement, `ts${cursor}`));
+        const area = titlePlacement(layout);
+        const position =
+          area === "side"
+            ? (-37 * project.width) / project.height + " 0"
+            : area === "top"
+              ? "0 40"
+              : "0 -40";
+        children.push(title(item, placement, `ts${cursor}`, davinci ? position : undefined));
         if (target === "davinci") {
           markers.push(
             tag("marker", {

@@ -58,9 +58,13 @@ const footageNotes = (footage: Footage, { descriptions }: PlanOptions) =>
       ...(asset.durationMs !== undefined && { lengthMs: asset.durationMs }),
       ...(asset.capturedAt !== undefined && { capturedAt: asset.capturedAt }),
       favorite: asset.isFavorite,
+      width: asset.width,
+      height: asset.height,
       shape: asset.width >= asset.height ? "landscape" : "portrait",
       ...(description && {
         details: description.details,
+        subject: description.subject,
+        readableText: description.readableText,
         moments: description.moments,
         summary: description.summary,
       }),
@@ -87,6 +91,7 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
   const context: DraftContext = {
     createdAt: DateTime.formatIso(yield* DateTime.now),
     footage: request.footage,
+    descriptions: options.descriptions,
     frameRate,
     id: CutId.make(yield* Effect.sync(() => randomUUID())),
     instruction: request.instruction,
@@ -104,6 +109,7 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
       pictures: [],
       prompt:
         request.prompt +
+        "\nFor shot.framing use null for automatic framing (fit readableText or more than 25% crop, otherwise fill around subject). Use fit to show the whole picture or fill for a deliberate crop. Preserve existing choices unless asked to change them. Avoid titles over readable text." +
         "\nFor a Live Photo use item for its still (startMs 0), or movingItem as shot.item for its video." +
         correction,
       timeoutMs: TIMEOUT_MS,

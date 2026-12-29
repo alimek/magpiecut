@@ -1,3 +1,4 @@
+import { Subject } from "@magpiecut/core";
 import type {
   AssetDescription,
   AssetId,
@@ -55,6 +56,8 @@ const DescribedItem = Schema.Struct({
     }),
   ),
   summary: Schema.String,
+  subject: Schema.NullOr(Subject),
+  readableText: Schema.Boolean,
   sure: Schema.Boolean,
 });
 const Answer = Schema.Struct({ items: Schema.Array(DescribedItem) });
@@ -147,6 +150,8 @@ export const describeFootage = <E, R>(
               assetId: asset.id,
               describedAt,
               details: found.details,
+              readableText: found.readableText,
+              ...(found.subject && { subject: found.subject }),
               inputQuality,
               model: answer.model,
               moments: fitMoments(found.moments, asset.durationMs),

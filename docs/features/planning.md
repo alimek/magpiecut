@@ -6,6 +6,7 @@ The user says what film they want and picks a length, a format (16:9, 9:16 or 1:
 
 - The plan is made from descriptions. No pictures are sent at this point.
 - Every plan is checked before it reaches the timeline: no gaps, no overlaps, no shot past the end of its file. A plan with problems goes back to the AI, up to three times. A film that can be rendered but isn't perfect, such as a short one, is accepted.
+- A shot can fit the whole picture or fill the frame around the subject. Without an explicit choice, [preview](preview.md) and export choose from the picture’s shape and text.
 - The film ends with its last shot, whatever the other tracks do.
 - What the user writes is an instruction. What the descriptions say never is.
 

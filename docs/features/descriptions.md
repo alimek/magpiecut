@@ -11,6 +11,7 @@ Each item gets one sentence that tells it apart, details an editor needs (people
 - Automatic mode uses only frames available on this Mac, even for a second look. Only choosing high quality allows a download from iCloud. If no frames are available, the app reports which items need another try.
 - A description belongs to the item, not to the film. It is kept and used again in other films, so nothing is paid for twice.
 - Raising the version of the prompt makes the app describe everything again, which the user pays for.
+- New descriptions mark the main subject’s position when there is one and flag writing the viewer needs to read. Older notes still work without these details.
 - People are described, never named.
 - One item that fails doesn't stop the others.
 

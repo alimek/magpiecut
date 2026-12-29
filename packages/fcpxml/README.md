@@ -32,4 +32,10 @@ DaVinci Resolve Free 21.2.2 (build 9), macOS. We used Resolve’s internal Scrip
 - **Picture.** Fill removed the side bars on the portrait shot and the 4:3 photo. The portrait crop was centred differently. The stills stayed static. The transparent dot appeared on V2 at frames 76–97, larger than in the MP4 and without the fade.
 - **Titles.** Opening, subtitle and closing arrived as editable Text clips on V3 with the correct words and timing. All were centred in white. The subtitle lost its lower position and background, and the opening and closing lost the dimmed backdrop. Resolve reported zero clip or timeline markers.
 
+## Framing check on 29 December 2026
+
+With the new framing rules, we compared frames 15, 45 and 75 of three synthetic films in Resolve Free 21.2.2 and the MP4. In 16:9, 9:16 and 1:1 the wide screenshot stayed whole and its title appeared below it. The portrait fitted the wide and square films and filled the tall one. The 4:3 picture fitted the tall film and kept the subject near its top right in both crops.
+
+Resolve scales position along with Fill. Compensating for that scale removed a black edge in the first import. The foreground framing agreed, but Resolve showed black margins, static pictures and plain white titles. The MP4 uses blurred margins, a slow zoom on filled photos and a dark title backing.
+
 Final Cut Pro remains untested ([issue 11](https://github.com/alimek/magpiecut/issues/11)).

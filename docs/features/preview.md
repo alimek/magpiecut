@@ -4,9 +4,9 @@ Plays a cut without rendering it. The preview and the MP4 use the same compositi
 
 ## Rules
 
-- A photo moves slowly, always the same way in the same shot.
-- Footage fills the frame. Tall pictures in a wide film are cropped a little above the middle, to keep heads in.
-- Titles have three looks: opening, subtitle and closing. Titles and pictures fade in and out.
+- **Fit** shows the whole picture over a soft, blurred copy. The app chooses this for important text or when filling would remove more than a quarter of the picture.
+- **Fill** crops around the subject, or the centre if no subject is known. A filled photo zooms slowly around that point. Fitted photos and photos marked as containing important text stay still.
+- Titles use the spare space above, below or beside the picture when possible. A dark backing helps the words stand out. Check long titles and small writing, especially on a narrow screen.
 - HEIC, TIFF and RAW photos are converted to a temporary copy, because the player can't open them.
 
 ## Code

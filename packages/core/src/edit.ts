@@ -8,7 +8,8 @@ import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
 type Placement = Pick<VideoClip, "startFrame" | "durationFrames">;
 
 const { assetId, label, sourceInMs, durationFrames, livePart } = VideoClip.fields;
-const source = { assetId, label, sourceInMs, livePart };
+const { framing, subject, readableText } = VideoClip.fields;
+const source = { assetId, label, sourceInMs, livePart, framing, subject, readableText };
 const index = Schema.Int;
 export const CutEdit = Schema.Union([
   Schema.TaggedStruct("Insert", {
@@ -98,9 +99,11 @@ function apply(video: Array<VideoClip>, cut: Cut, edit: CutEdit): number | undef
       video[index] = { ...clip, sourceInMs: edit.sourceInMs, durationFrames: edit.durationFrames };
       break;
     case "Replace": {
-      const { livePart: _old, ...base } = clip;
+      const { id, startFrame, durationFrames: length } = clip;
       video[index] = {
-        ...base,
+        id,
+        startFrame,
+        durationFrames: length,
         ...edit.source,
       };
       break;

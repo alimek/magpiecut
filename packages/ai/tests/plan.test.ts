@@ -29,6 +29,7 @@ const shot = (item: string, startMs: number, durationMs: number) => ({
   durationMs,
   item,
   label: item,
+  framing: null,
   startMs,
 });
 const film = (...scenes: Draft["scenes"]) => ({ music: null, scenes });
@@ -58,6 +59,31 @@ const revise = (from: Cut, cuts: ReadonlyArray<Cut>, draft: Draft) => {
 };
 
 describe("planning a cut", () => {
+  it.effect("keeps the subject and readable text when the user asks for the whole picture", () =>
+    Effect.gen(function* () {
+      const known = description("road", { subject: { x: 0.1, y: 0.8 }, readableText: true });
+      const { tool } = scriptedTool([good]);
+      const from = yield* planCut(tool, {
+        ...options,
+        descriptions: new Map([...options.descriptions, [known.assetId, known]]),
+      });
+      expect(from.video[0]).toMatchObject({ subject: known.subject, readableText: true });
+      const answer = film(
+        scene("s1", [{ ...shot("a1", 1000, 3000), framing: "fit" }]),
+        scene("s2", [shot("a2", 0, 3000)]),
+      );
+      const revision = yield* reviseCut(
+        scriptedTool([{ ...answer, changes: ["Show the full image"] }]).tool,
+        { ...options, from, cuts: [from], instruction: "Show the whole picture" },
+      );
+      expect(revision.cut.video[0]).toMatchObject({
+        framing: "fit",
+        subject: known.subject,
+        readableText: true,
+      });
+    }),
+  );
+
   it.effect("chooses each Live Photo part independently", () =>
     Effect.gen(function* () {
       const draft = film(
