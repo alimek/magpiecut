@@ -1,3 +1,5 @@
+import { Tool } from "@magpiecut/core";
+import { cliChat } from "./chat/cli.ts";
 import { readFile } from "node:fs/promises";
 import { homedir, release } from "node:os";
 import { join } from "node:path";
@@ -120,6 +122,7 @@ const inspect = Effect.fnUntraced(
           : [];
     const ask = known.ask?.(command);
     const tool: AiTool = {
+      ...(!blocked && Schema.is(Tool)(known.id) && { chat: cliChat(known.id, command) }),
       ask:
         !blocked && ask
           ? (request) =>

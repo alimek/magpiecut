@@ -10,3 +10,4 @@ export * from "./voice-over.ts";
 export * from "./voice.ts";
 export * from "./framing.ts";
 export * from "./tools.ts";
+export * from "./chat.ts";

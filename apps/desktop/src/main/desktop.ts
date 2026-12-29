@@ -47,6 +47,7 @@ import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect"
 import { app, clipboard, dialog, ipcMain, protocol, shell } from "electron";
 import type { BrowserWindow } from "electron";
 import { updates } from "./updates";
+import { filmChat } from "./chat";
 import { editing } from "./ai";
 import { approvedDownloads, films, prepareCut, safeName } from "./film";
 import type { ExportOffer } from "./film";
@@ -515,6 +516,26 @@ export async function desktop(
             new Set(downloads),
           );
         }),
+      ),
+    chat: (id, version, request, tool) =>
+      job.start("chat", (_, publish, beginCommit) =>
+        Effect.gen(function* () {
+          const project = yield* store.get(id);
+          const { assets: items } = yield* usable(project.assetIds);
+          yield* filmChat({
+            beginCommit,
+            store,
+            library,
+            scratch,
+            project,
+            assets: items,
+            version,
+            request,
+            tool,
+            publish,
+            editor: ai.editor,
+          });
+        }).pipe(Semaphore.withPermit(lock)),
       ),
     planCut: (id) => plan(id),
     reviseCut: (id, version, instruction, tool) => plan(id, { version, instruction, tool }),

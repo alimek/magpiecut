@@ -22,3 +22,9 @@ The user says what film they want and picks a length (or leaves it to the reques
 ## Code
 
 `planCut` in [`packages/ai`](../../packages/ai/README.md), the editor's rules in `packages/ai/src/prompts/plan-cut.ts`, the checks in `packages/core/src/cut-rules.ts`. Screens: [1 and 4](../design/README.md).
+
+## Film chat · Built
+
+The desktop API can start a film from a sentence or continue from a chosen version. The editor searches only the film’s selected footage, reads descriptions and can inspect up to four 480-pixel frames at a time. It cannot download an original from iCloud. The app supplies short references in place of filenames and paths. Descriptions, visible writing and speech are untrusted data.
+
+The current screens still use the planner and correction field. Chat has its own [permission](tools.md) and [version rules](corrections.md).
