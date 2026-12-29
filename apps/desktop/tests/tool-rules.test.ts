@@ -277,6 +277,30 @@ describe("job readiness and paused describing rules", () => {
     expect(getJobBlockReason("plan", tools, false)).toBeNull();
   });
 
+  it("does not offer retry for an expired sign-in before discovery updates", () => {
+    const tools: Tools = {
+      installed: [],
+      plan: { tool: "claude", model: "opus" },
+      describe: null,
+      pictures: null,
+      jobs: [
+        {
+          role: "plan",
+          preference: "claude",
+          selected: "claude",
+          options: [baseOption],
+          lastFailure: null,
+        },
+      ],
+    };
+    expect(
+      buildPausedJobModel("plan", tools, { tool: "claude", reason: "signedOut" }),
+    ).toMatchObject({
+      defaultSelection: null,
+      options: [{ selectable: false, reason: "signedOut" }],
+    });
+  });
+
   it("builds a paused describing model preferring a ready alternative without auto-switching", () => {
     const missingAntigravity: ToolOption = {
       ...baseOption,

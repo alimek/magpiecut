@@ -53,6 +53,8 @@ Chat uses the planning tool. Its first turn asks separately for each destination
 
 Claude Code runs in restricted mode with an explicit tool list. Codex and Antigravity run in temporary homes linked to the CLI sign-in only. Codex also disables shell, browser, image generation, plugins and subagents. Its tool dispatcher can still list built-ins such as patching. The permission profile blocks writes and limits reads to the empty workspace. Antigravity loads the six tools eagerly from the temporary workspace.
 
+If a CLI replaces the linked sign-in file during a refresh, the app moves the update back atomically with owner-only permissions after the process stops, including after cancellation. A concurrent change to the original takes precedence. An expired session reported by a turn counts as signed out even when the CLI still reports an active login.
+
 ## Your own model · Built
 
 The desktop API accepts one OpenAI Chat Completions or Anthropic Messages server. Setup screens come separately. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.

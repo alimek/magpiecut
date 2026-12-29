@@ -1,13 +1,14 @@
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Schema as S } from "effect";
 import type { CliTool } from "@magpiecut/core";
 import { ToolFailed } from "../errors.ts";
 import { runProcess } from "../process.ts";
-import { temporaryFolder } from "../tools/shared.ts";
+import { failure, temporaryFolder } from "../tools/shared.ts";
 import { definitions } from "./turn.ts";
 import type { ChatDriver, Session } from "./turn.ts";
+import { linkSignIn } from "./sign-in.ts";
 import { mcpServer } from "./mcp.ts";
 
 const event = S.decodeUnknownOption(
@@ -22,6 +23,8 @@ const event = S.decodeUnknownOption(
         type: S.Literal("item.completed"),
         item: S.Struct({ type: S.Literal("agent_message"), text: S.String }),
       }),
+      S.Struct({ type: S.Literal("error"), message: S.String }),
+      S.Struct({ type: S.Literal("turn.failed"), error: S.Struct({ message: S.String }) }),
       S.Struct({ type: S.Literal("turn.completed") }),
       S.Struct({
         event: S.Literal("step_update"),
@@ -29,7 +32,11 @@ const event = S.decodeUnknownOption(
       }),
       S.Struct({
         event: S.Literal("result"),
-        result: S.Struct({ status: S.String, response: S.optionalKey(S.String) }),
+        result: S.Struct({
+          status: S.String,
+          error: S.optionalKey(S.String),
+          response: S.optionalKey(S.String),
+        }),
       }),
     ]),
   ),
@@ -78,8 +85,7 @@ async function invocation(
     case "codex": {
       // Isolate skills, memories and AGENTS.md as well as config.toml. Link only the CLI sign-in.
       const location = join(home, ".codex");
-      await mkdir(location, { recursive: true });
-      await symlink(
+      const saveSignIn = await linkSignIn(
         join(process.env["CODEX_HOME"] ?? join(homedir(), ".codex"), "auth.json"),
         join(location, "auth.json"),
       );
@@ -101,6 +107,7 @@ async function invocation(
       return {
         cwd,
         home,
+        saveSignIn,
         stdin: prompt,
         args: [
           "exec",
@@ -136,8 +143,7 @@ async function invocation(
       // inheritMcp includes global servers. Give this turn an empty profile apart from sign-in.
       const auth = ".gemini/antigravity-cli/antigravity-oauth-token";
       const agents = join(cwd, ".agents");
-      await mkdir(join(home, ".gemini/antigravity-cli"), { recursive: true });
-      await symlink(join(homedir(), auth), join(home, auth));
+      const saveSignIn = await linkSignIn(join(homedir(), auth), join(home, auth));
       await mkdir(join(agents, "agents"), { recursive: true });
       await writeFile(
         join(agents, "agents/magpiecut.md"),
@@ -171,6 +177,7 @@ ${system}
       return {
         cwd,
         home,
+        saveSignIn,
         stdin: JSON.stringify({ event: "user", message: { content: prompt } }) + "\n",
         args: [
           "--agent",
@@ -195,11 +202,11 @@ export const cliChat = (tool: CliTool, command: string): ChatDriver =>
   Effect.fnUntraced(function* (session) {
     const folder = yield* temporaryFolder(tool);
     const server = yield* mcpServer(tool, session);
-    const failure = new ToolFailed({ tool, message: "The editor could not complete this turn." });
-    const options = yield* Effect.tryPromise({
+    const { saveSignIn, ...options } = yield* Effect.tryPromise({
       try: () => invocation(tool, folder, server, session),
-      catch: () => failure,
+      catch: () => new ToolFailed({ tool, message: "Could not prepare the editor." }),
     });
+    let reason: string | undefined;
     let success = false;
     let streamed = false;
     const result = yield* runProcess({
@@ -217,7 +224,9 @@ export const cliChat = (tool: CliTool, command: string): ChatDriver =>
           switch (value.type) {
             case "result":
               success = !value.is_error;
-              if (success && !streamed && value.result) {
+              if (!success) {
+                reason = value.result;
+              } else if (!streamed && value.result) {
                 session.text(value.result);
               }
               break;
@@ -229,6 +238,13 @@ export const cliChat = (tool: CliTool, command: string): ChatDriver =>
               session.text((streamed ? "\n" : "") + value.item.text);
               streamed = true;
               break;
+            case "error":
+              reason = value.message;
+              break;
+            case "turn.failed":
+              success = false;
+              reason = value.error.message;
+              break;
             case "turn.completed":
               success = true;
               break;
@@ -238,13 +254,25 @@ export const cliChat = (tool: CliTool, command: string): ChatDriver =>
           session.text(value.step_update.text_delta);
         } else {
           success = value.result.status === "SUCCESS";
-          if (success && !streamed && value.result.response) {
+          if (!success) {
+            reason = value.result.error || value.result.response;
+          } else if (!streamed && value.result.response) {
             session.text(value.result.response);
           }
         }
       },
-    });
+    }).pipe(
+      Effect.onExit(() =>
+        saveSignIn
+          ? Effect.tryPromise({
+              try: saveSignIn,
+              catch: () =>
+                new ToolFailed({ tool, message: "Could not save the refreshed sign-in." }),
+            })
+          : Effect.void,
+      ),
+    );
     if (!success || result.exitCode !== 0) {
-      return yield* failure;
+      return yield* failure(tool, result, reason);
     }
   }, Effect.scoped);

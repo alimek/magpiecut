@@ -291,7 +291,7 @@ export function aiConsentOptions(
         describe:
           "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Może dostać więcej klatek przy ponownej próbie.",
         models:
-          "Serwer otrzyma prośbę o listę modeli i dwa krótkie testy z przykładowym obrazem i narzędziem. Może naliczyć opłatę.",
+          "Aplikacja wyśle prośbę o listę modeli i dwa krótkie testy z przykładowym obrazem i narzędziem. Usługa może naliczyć opłatę.",
         chat: "Narzędzie otrzyma rozmowę, ustawienia i montaż filmu, opisy wraz z transkrypcją mowy i dane wybranych materiałów oraz pomniejszone zdjęcia i klatki na żądanie.",
         plan: "Narzędzie otrzyma Twoje polecenie, ustawienia filmu, opisy wraz z transkrypcją mowy, rodzaj, wymiary, długość i kolejność materiałów. Przy poprawkach dostanie też Twoje uwagi, sceny, notatki, czasy ujęć, kadrowanie, napisy, narrację i pomysł na muzykę. Może dostać poprzednią odpowiedź i listę błędów.",
         pictures:

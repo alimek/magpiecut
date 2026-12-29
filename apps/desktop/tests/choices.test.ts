@@ -158,6 +158,16 @@ describe("permission to use a tool", () => {
     expect(tools.jobs.every((job) => job.selected === null)).toBe(true);
   });
 
+  it("blocks an expired session even if discovery still reports it as signed in", () => {
+    const claude = { ...available, id: "claude" as const };
+    const failed = new Map([["plan", { tool: "claude", reason: "signedOut" }]] as const);
+    const tools = assignments([claude, codex], {}, failed);
+    expect(tools.plan).toBeNull();
+    expect(tools.jobs.find((job) => job.role === "plan")?.options).toContainEqual(
+      expect.objectContaining({ id: "claude", blocked: "signedOut", account: "signedOut" }),
+    );
+  });
+
   it("stays with the tool that failed, and never moves its job to another one", () => {
     const failed = new Map([["describe", { tool: "codex", reason: "failed" }]] as const);
     expect(assignments([codex, google], {}, failed).describe?.tool).toBe("codex");

@@ -68,7 +68,13 @@ export function assignments(
   const jobs = ToolRole.literals.map((role) => {
     const preference = preferences[role] === undefined ? "automatic" : preferences[role];
     const failure = failures.get(role);
-    const options = [...toolOptions(role, installed), ...serverOption(role, preferences.own)];
+    // A CLI can still report loggedIn after its OAuth session expires.
+    const options = [...toolOptions(role, installed), ...serverOption(role, preferences.own)].map(
+      (option) =>
+        failure?.tool === option.id && failure.reason === "signedOut"
+          ? { ...option, account: "signedOut" as const, blocked: "signedOut" as const }
+          : option,
+    );
     // After a failure, automatic stays with the same tool. The user can try again, but nothing
     // goes to another service until they choose it.
     const wanted = preference === "automatic" && failure ? failure.tool : preference;
@@ -277,7 +283,14 @@ export function editing(
     if (!(yield* approve(preferences, { role: "chat", tool: expected }))) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
-    return { driver: tool.chat, model: choices.plan.model };
+    const chat = tool.chat;
+    const driver: typeof chat = (session) =>
+      chat(session).pipe(
+        Effect.tap(() => Effect.sync(() => failures.delete("plan"))),
+        Effect.tapErrorTag("ToolFailed", remember("plan")),
+        Effect.tapErrorTag("ToolTimedOut", remember("plan")),
+      );
+    return { driver, model: choices.plan.model };
   });
   const remember =
     (role: ToolRole) => (error: { readonly tool: ToolId; readonly message: string }) =>

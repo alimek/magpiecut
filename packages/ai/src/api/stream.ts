@@ -194,7 +194,17 @@ function request<A>(
           },
           ...(body && { method: "POST", body: JSON.stringify(body) }),
         });
-        if (!response.ok || !response.body) {
+        if (!response.ok) {
+          // A bare 429 can mean temporary capacity. Never log the body or status text.
+          throw new ToolFailed({
+            tool: "own",
+            message:
+              response.status === 401
+                ? "Authentication required. Check the model server key."
+                : `The model server returned HTTP ${response.status}.`,
+          });
+        }
+        if (!response.body) {
           throw new Error();
         }
         const reader = response.body.getReader();
@@ -225,11 +235,11 @@ function request<A>(
           throw new Error();
         }
         return result;
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) {
           throw new ToolTimedOut({ tool: "own", message: "The model stopped responding." });
         }
-        throw new Error();
+        throw error;
       } finally {
         clearTimeout(timer);
         controller.abort();
@@ -237,7 +247,7 @@ function request<A>(
     },
     // Never include headers, model output or a remote error body in a log.
     catch: (error) =>
-      S.is(ToolTimedOut)(error)
+      S.is(ToolFailed)(error) || S.is(ToolTimedOut)(error)
         ? error
         : new ToolFailed({
             tool: "own",

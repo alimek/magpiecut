@@ -351,9 +351,10 @@ export function buildPausedJobModel(
 
   const options: ReadonlyArray<PausedToolChoice> = verifiedOptions.map((option) => {
     const isFailedTool = option.id === failedToolId;
-    const selectable = isToolOptionSelectable(option);
+    const selectable =
+      isToolOptionSelectable(option) && !(isFailedTool && failureReason === "signedOut");
     const reason: PausedOptionReason =
-      option.cost._tag === "PerUse"
+      option.id !== "own" && option.cost._tag === "PerUse"
         ? "perUse"
         : (option.blocked ?? (isFailedTool ? failureReason : null));
     const guideToolId = reason === "missing" || reason === "incompatible" ? option.id : undefined;
