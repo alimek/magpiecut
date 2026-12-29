@@ -20,7 +20,7 @@ The app can open local footage without a separate installation of Node, Homebrew
 
 ## Limits
 
-A local update between two self-signed builds preserved a project and its description. The GitHub release and Gatekeeper checks on another Mac remain open in [issue 21](https://github.com/alimek/magpiecut/issues/21).
+The update from 0.1.0 to 0.1.1, both downloaded from GitHub, kept a film and the access to Photos. Gatekeeper accepted both. This was on the Mac that builds the app, not on a second one.
 
 ## Code
 

@@ -35,6 +35,7 @@ const entities: Record<string, string> = {
   nbsp: " ",
 };
 // GitHub's Atom feed contains HTML. Preserve paragraphs and list boundaries for text controls.
+/** The words of a release for people: without markup, commit and issue numbers, or the version, which the notice has. */
 export function plainNotes(html: string) {
   return html
     .replaceAll(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu, "")
@@ -47,6 +48,8 @@ export function plainNotes(html: string) {
       const value = Number(key.slice(1).replace(/^x/iu, "0x"));
       return value > 0 && value <= 0x10_ff_ff ? String.fromCodePoint(value) : "";
     })
+    .replaceAll(/ \((?:#\d+|[\da-f]{7,40})\)|, refs #\d+/gu, "")
     .replaceAll(/\n\s*\n/gu, "\n")
-    .trim();
+    .trim()
+    .replace(/^\d+\.\d+\.\d+ \([\d-]+\)\n/u, "");
 }
