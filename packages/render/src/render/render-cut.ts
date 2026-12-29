@@ -257,7 +257,10 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
                   },
                 }
               : null),
-            hardwareAcceleration: request.hardwareAcceleration ?? "if-possible",
+            // On Linux Remotion picks Nvidia's encoder without checking that there is an Nvidia card.
+            hardwareAcceleration:
+              request.hardwareAcceleration ??
+              (process.platform === "darwin" ? "if-possible" : "disable"),
             inputProps,
             onProgress: (p) => {
               const stage: RenderProgress["stage"] =
