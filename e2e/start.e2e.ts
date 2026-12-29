@@ -26,6 +26,26 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
 
   await madeUp.start("pl");
   await shows(pl.library.title);
+  expect(
+    await screen.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const body = getComputedStyle(document.body);
+      window.scrollTo(0, 500);
+      return {
+        bodyOverflowY: body.overflowY,
+        bodyOverscrollY: body.overscrollBehaviorY,
+        rootOverflowY: root.overflowY,
+        rootOverscrollY: root.overscrollBehaviorY,
+        scrollY: window.scrollY,
+      };
+    }),
+  ).toEqual({
+    bodyOverflowY: "hidden",
+    bodyOverscrollY: "none",
+    rootOverflowY: "hidden",
+    rootOverscrollY: "none",
+    scrollY: 0,
+  });
   await keepPicture("start-pl");
   await madeUp.start("en");
   await shows(en.library.title);

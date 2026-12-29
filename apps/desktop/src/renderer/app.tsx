@@ -872,7 +872,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     notice: updateNoticeNode,
   };
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
       <span className="sr-only" role="status">
         {activeTab === "film" && activeCut ? t.edit.versionLabel(activeCut.version) : ""}
       </span>
