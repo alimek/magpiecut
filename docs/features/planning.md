@@ -1,6 +1,6 @@
 # Planning
 
-The user says what film they want and picks a length (or leaves it to the request and the footage), a format (16:9, 9:16 or 1:1), a pace (calm, dynamic, on the beat) and the language of the voice-over, or none. AI returns a whole film: scenes, shots, titles, lines to be spoken and what the music should be like.
+The user says what film they want and picks a length (or leaves it to the request and the footage), a format (16:9, 9:16 or 1:1), a pace (calm, dynamic, on the beat) and the language of the voice-over, or none. The first cut sets the format, and it can't be changed after that. AI returns a whole film: scenes, shots, titles, lines to be spoken and what the music should be like.
 
 ## Rules
 

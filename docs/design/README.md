@@ -76,6 +76,14 @@ These states have no picture here:
 | Editing, every notice above the film                 | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847) |
 | Tools, notices and reasons in Polish                 | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023) |
 | Opened outside the app                               | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012) |
+| New film, after the first cut                        | [73:20945](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-20945) |
+| Editing a 9:16 film                                  | [73:21001](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21001) |
+| Editing a 9:16 film, the opening title               | [73:21015](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21015) |
+| Editing a 9:16 film, with a notice                   | [73:21058](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21058) |
+| Editing a 1:1 film                                   | [73:21044](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21044) |
+| Editing in a large window                            | [73:21065](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21065) |
+| Editing a 9:16 film in a large window                | [73:21079](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21079) |
+| Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
 | What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
 ## Keeping Figma and code in step
@@ -214,4 +222,5 @@ Four components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. It also has a paused job with a choice of what comes next, a notice about a skipped picture, and film titles without a dark box. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. It also has a paused job with a choice of what comes next, a notice about a skipped picture, and film titles without a dark box, with their own sizes for 9:16 and 1:1. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
+- **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.
