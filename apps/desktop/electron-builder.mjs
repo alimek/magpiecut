@@ -43,9 +43,12 @@ export default {
     icon: "build/icon.icns",
     hardenedRuntime: true,
     // macOS holds the app responsible for its Photos helper, so both need the Photos entitlement.
+    // The microphone is the same: Chromium records in a helper process that needs nothing itself.
     entitlements: "build/entitlements.app.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     extendInfo: {
+      NSMicrophoneUsageDescription:
+        "MagpieCut uses the microphone when you record a line of the voice-over yourself.",
       NSPhotoLibraryUsageDescription:
         "MagpieCut needs access to Photos so you can choose photos and videos for your film.",
     },

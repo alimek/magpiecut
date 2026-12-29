@@ -1,4 +1,11 @@
-import { AudioProvider, recordVoiceOver, addMusic, MUSIC_EXTENSIONS } from "@magpiecut/audio";
+import {
+  addMusic,
+  addOwnVoice,
+  AudioProvider,
+  MUSIC_EXTENSIONS,
+  recordVoiceOver,
+  VOICE_EXTENSIONS,
+} from "@magpiecut/audio";
 import {
   desktopMethods,
   JobEvent,
@@ -12,11 +19,13 @@ import {
   filmLengthFrames,
   CutId,
   findVoiceProblems,
+  narrationUse,
+  setRecording,
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Cut, AssetId, DesktopApi, Project } from "@magpiecut/core";
+import type { Cut, AssetId, ClipId, DesktopApi, Project } from "@magpiecut/core";
 import { MediaLibrary } from "@magpiecut/photos";
 import { ffprobePath } from "@magpiecut/render";
 import { Effect, Exit, ManagedRuntime, Schema, Struct, Semaphore } from "effect";
@@ -27,6 +36,7 @@ import { editing } from "./ai";
 import { films, prepareCut } from "./film";
 import { failure, jobs } from "./jobs";
 import { media, visible } from "./media";
+import { microphoneAccess, openMicrophoneSettings } from "./microphone";
 import { io, publicCut, publicProject, storage, usedIds } from "./storage";
 
 type Calls = Pick<DesktopApi, keyof typeof desktopMethods>;
@@ -43,6 +53,13 @@ const newVersion = (project: Project, instruction: string) => ({
   instruction,
   createdAt: new Date().toISOString(),
 });
+const pickSound = (name: string, extensions: ReadonlyArray<string>) =>
+  io(() =>
+    dialog.showOpenDialog({
+      properties: ["openFile"],
+      filters: [{ name, extensions: [...extensions] }],
+    }),
+  ).pipe(Effect.map(({ canceled, filePaths }) => (canceled ? undefined : filePaths[0])));
 export async function desktop(
   resources: string,
   helperPath: string,
@@ -128,6 +145,27 @@ export async function desktop(
         yield* ai.plan(project, items, report, publish, revision);
       }).pipe(Semaphore.withPermit(lock)),
     );
+  const ownVoice = (id: ProjectId, version: number, lineId: ClipId, take: string | Uint8Array) =>
+    job.start("voice", (report, publish) =>
+      Effect.gen(function* () {
+        report("recording", 0, 1);
+        const { cut, project, directory } = yield* versionOf(id, version);
+        const result = yield* addOwnVoice({
+          cut,
+          lineId,
+          newVersion: newVersion(project, "voice"),
+          projectFolder: directory,
+          take,
+        });
+        publish({
+          _tag: "CutReady",
+          changes: [],
+          cut: yield* saveCut(project, result.cut),
+          voiceProblems: result.problems,
+        });
+        report("recording", 1, 1);
+      }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
+    );
   const handlers: Handlers = {
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
     listVoices: (language) =>
@@ -191,16 +229,27 @@ export async function desktop(
           });
         }).pipe(Effect.provide(audio), Semaphore.withPermit(lock)),
       ),
+    recordVoiceLine: ownVoice,
+    importVoiceLine: (id, version, lineId) =>
+      Effect.gen(function* () {
+        const file = yield* pickSound("Audio", VOICE_EXTENSIONS);
+        return file ? yield* ownVoice(id, version, lineId, file) : null;
+      }),
+    removeRecording: (id, version, lineId) =>
+      Effect.gen(function* () {
+        const { cut, project } = yield* versionOf(id, version);
+        const script = setRecording(cut.voiceScript ?? [], lineId);
+        if (!script) {
+          return yield* Effect.fail("VoiceLineRejected" as const);
+        }
+        return yield* saveCut(project, placeVoice(cut, script, newVersion(project, "voice")));
+      }).pipe(Semaphore.withPermit(lock)),
+    microphoneAccess: () => microphoneAccess,
+    openMicrophoneSettings: () => openMicrophoneSettings,
     pickMusic: (id, version) =>
       Effect.gen(function* () {
-        const dialogResult = yield* io(() =>
-          dialog.showOpenDialog({
-            properties: ["openFile"],
-            filters: [{ name: "Music", extensions: [...MUSIC_EXTENSIONS] }],
-          }),
-        );
-        const file = dialogResult.filePaths[0];
-        if (!file || dialogResult.canceled) {
+        const file = yield* pickSound("Music", MUSIC_EXTENSIONS);
+        if (!file) {
           return null;
         }
         return yield* job.start("music", (report, publish) =>
@@ -314,6 +363,7 @@ export async function desktop(
           truncatedVoiceIds: cut.voiceScript?.some((line) => line.recording)
             ? findVoiceProblems(cut, project.frameRate).map((problem) => problem.lineId)
             : prepareCut(cut).truncatedVoiceIds,
+          narration: narrationUse(prepareCut(cut).cut),
         })),
       ),
     exportCut: (id, version, formats) =>

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
-import { AssetId } from "@magpiecut/core";
+import { AssetId, narrationUse } from "@magpiecut/core";
 import type { Cut, ExportOptions, Project, MediaAsset, ResolvedMedia } from "@magpiecut/core";
 import { exportFcpxml } from "@magpiecut/fcpxml";
 import type { MediaLibrary } from "@magpiecut/photos";
@@ -257,7 +257,7 @@ export function films(
     }
     const folderId = randomUUID();
     folders.set(folderId, output);
-    publish({ _tag: "Exported", folderId, files });
+    publish({ _tag: "Exported", folderId, files, narration: narrationUse(cut) });
   });
   const prepare = Effect.fnUntraced(function* (film: Film, report: Report) {
     const assets = film.assets.filter((item) => item.availability === "cloudOnly");

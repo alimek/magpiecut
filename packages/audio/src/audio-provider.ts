@@ -1,7 +1,10 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { mkdtemp } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { UseTerms, VoiceSource, VoiceSourceFailed } from "@magpiecut/core";
 import { Context, Effect, Layer } from "effect";
 import { ChildProcessSpawner } from "effect/process";
-import { HelperFailed } from "./errors.ts";
+import { HelperFailed, VoiceFileUnusable } from "./errors.ts";
 import type {
   HelperMissing,
   MusicUnusable,
@@ -10,6 +13,7 @@ import type {
   WriteFailed,
 } from "./errors.ts";
 import { makeHelper } from "./helper.ts";
+import { writing } from "./project-folder.ts";
 import { chooseVoices } from "./voices.ts";
 import type { VoiceChoice } from "./voices.ts";
 
@@ -18,8 +22,14 @@ export type ProviderError =
   | HelperMissing
   | MusicUnusable
   | NothingSpoken
+  | VoiceFileUnusable
   | VoiceMissing
+  | VoiceSourceFailed
   | WriteFailed;
+
+/** Apple's licence, section 2F: personal, non-commercial use, and no public sharing. */
+const MACOS_USE: UseTerms = { allows: "private", termsUrl: "https://www.apple.com/legal/sla/" };
+const macOSVoice = { cost: { _tag: "Free" }, source: "macos", use: MACOS_USE } as const;
 
 /** Where speech comes from, and what can read a music file. Music itself is never generated. */
 export class AudioProvider extends Context.Service<
@@ -39,18 +49,28 @@ export class AudioProvider extends Context.Service<
       ProviderError
     >;
 
+    /** Turns the user's own recording of a line into the same kind of WAV file as `speak` makes. */
+    readonly readVoice: (request: {
+      readonly file: string;
+      readonly wavFile: string;
+    }) => Effect.Effect<{ readonly durationMs: number }, ProviderError>;
+
     /** Records a text as a WAV file, without playing it. */
     readonly speak: (request: {
       readonly file: string;
       readonly text: string;
       readonly voiceId: string;
-    }) => Effect.Effect<{ readonly durationMs: number }, ProviderError>;
+    }) => Effect.Effect<{ readonly durationMs: number; readonly use: UseTerms }, ProviderError>;
   }
 >()("@magpiecut/audio/AudioProvider") {
-  /** The voices built into macOS, by way of `magpie-audio`. Works offline and needs no permission. */
+  /**
+   * The voices built into macOS, by way of `magpie-audio`, which work offline and need no
+   * permission, and those of any other `sources`.
+   */
   static readonly macOS = (config: {
     /** Absolute path of `magpie-audio`. */
     readonly helperPath: string;
+    readonly sources?: ReadonlyArray<VoiceSource>;
   }): Layer.Layer<AudioProvider> =>
     Layer.effect(
       AudioProvider,
@@ -64,20 +84,53 @@ export class AudioProvider extends Context.Service<
           const [audio] = yield* run("audio", args, stdin);
           return audio ?? (yield* new HelperFailed({ message: "magpie-audio returned no sound" }));
         });
-        return AudioProvider.of({
-          listVoices: (language) =>
-            run("voice", ["voices"]).pipe(
-              Effect.map((voices) =>
-                chooseVoices(
-                  voices.map(({ type: _type, ...voice }) => voice),
-                  language,
-                ),
-              ),
+        const sources = config.sources ?? [];
+        const readVoice = ({
+          file,
+          wavFile,
+        }: {
+          readonly file: string;
+          readonly wavFile: string;
+        }) =>
+          runForAudio(["own-voice", "--path", file, "--output", wavFile]).pipe(
+            Effect.catchTag("MusicUnusable", ({ message }) =>
+              Effect.fail(new VoiceFileUnusable({ message, reason: "unreadable" })),
             ),
+          );
+        return AudioProvider.of({
+          listVoices: Effect.fnUntraced(function* (language) {
+            const own = yield* run("voice", ["voices"]);
+            // A tool that is signed out must not take the other voices away.
+            const others = yield* Effect.forEach(
+              sources,
+              (source) => source.listVoices(language).pipe(Effect.orElseSucceed(() => [])),
+              { concurrency: "unbounded" },
+            );
+            return chooseVoices(
+              [
+                ...own.map(({ type: _type, ...voice }) => ({ ...voice, ...macOSVoice })),
+                ...others.flat(),
+              ],
+              language,
+            );
+          }),
           readMusic: ({ file, wavFile }) =>
             runForAudio(["music", "--path", file, "--wav", wavFile]),
-          speak: ({ file, text, voiceId }) =>
-            runForAudio(["speak", "--voice", voiceId, "--output", file], text),
+          readVoice,
+          speak: Effect.fnUntraced(function* ({ file, text, voiceId }) {
+            const source = sources.find(({ id }) => voiceId.startsWith(`${id}:`));
+            if (!source) {
+              const args = ["speak", "--voice", voiceId, "--output", file];
+              const { durationMs } = yield* runForAudio(args, text);
+              return { durationMs, use: MACOS_USE };
+            }
+            // Beside the target, in a folder the caller removes.
+            const folder = yield* writing(() => mkdtemp(join(dirname(file), "source-")));
+            const spoken = yield* source.speak({ folder, text, voiceId });
+            // Every service has its own loudness and silence, and a film should not jump.
+            const { durationMs } = yield* readVoice({ file: spoken.file, wavFile: file });
+            return { durationMs, use: spoken.use };
+          }),
         });
       }),
     ).pipe(Layer.provide(nodeServices));

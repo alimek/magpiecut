@@ -7,6 +7,7 @@ import {
   HelperMissing,
   MusicUnusable,
   NothingSpoken,
+  VoiceFileUnusable,
   VoiceMissing,
   WriteFailed,
 } from "./errors.ts";
@@ -29,6 +30,7 @@ const ErrorMessage = Schema.Struct({
   code: Schema.Literals([
     "invalidArguments",
     "nothingSpoken",
+    "tooLong",
     "unexpected",
     "unreadable",
     "voiceNotFound",
@@ -48,6 +50,8 @@ const problemToError = ({ code, message }: typeof ErrorMessage.Type) => {
   switch (code) {
     case "nothingSpoken":
       return new NothingSpoken({ message });
+    case "tooLong":
+      return new VoiceFileUnusable({ message, reason: "tooLong" });
     case "unreadable":
       return new MusicUnusable({ message, reason: "unreadable" });
     case "voiceNotFound":

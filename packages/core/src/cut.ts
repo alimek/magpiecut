@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { AssetId, FrameRate } from "./media.ts";
+import { UseTerms } from "./voice.ts";
 
 export const ClipId = Schema.String.pipe(Schema.brand("ClipId"));
 export type ClipId = typeof ClipId.Type;
@@ -54,10 +55,15 @@ export const MusicClip = Schema.Struct({
 });
 export type MusicClip = typeof MusicClip.Type;
 
+/** The `voiceId` of a line the user has spoken, or has a file for. */
+export const OWN_VOICE_ID = "own";
+
 /** A line as somebody, or a tool, has spoken it. `path` is relative to the project folder. */
 export const VoiceRecording = Schema.Struct({
   durationMs: Schema.Int.check(Schema.isGreaterThan(0)),
   path: Schema.String,
+  /** Without it the recording is for private use: nobody has said it may be published. */
+  use: Schema.optionalKey(UseTerms),
   voiceId: Schema.String,
 });
 export type VoiceRecording = typeof VoiceRecording.Type;

@@ -7,10 +7,12 @@ import {
   CutId,
   findVoiceProblems,
   linesToRecord,
+  narrationUse,
+  OWN_VOICE_ID,
   placeVoice,
   recordedFrames,
 } from "../src/index.ts";
-import type { Cut, VoiceLine } from "../src/index.ts";
+import type { Cut, UseTerms, VoiceLine } from "../src/index.ts";
 
 const frameRate = { denominator: 1, numerator: 25 };
 const newVersion = {
@@ -146,4 +148,44 @@ const correct = (id: string, text: string) =>
 it("rejects a correction without text or for a line that isn't there", () => {
   expect(correct("a", " \n")).toMatchObject({ failure: { _tag: "EmptyVoiceLine" } });
   expect(correct("x", "Hi")).toMatchObject({ failure: { _tag: "UnknownVoiceLine" } });
+});
+
+/** The line `id`, spoken in a voice with these terms and placed in the film. */
+const spoken = (id: string, startFrame: number, voiceId: string, use?: UseTerms): VoiceLine => ({
+  ...line(id, startFrame),
+  recording: { durationMs: 1000, path: `${id}.wav`, voiceId, ...(use && { use }) },
+});
+const film = (script: ReadonlyArray<VoiceLine>) => placeVoice(cut, script, newVersion);
+
+it("keeps the lines the user has spoken when a voice records the rest", () => {
+  const script = [spoken("mine", 0, OWN_VOICE_ID), spoken("old", 50, "ola"), line("new", 100)];
+  expect(linesToRecord(script, "ewa").map(({ id }) => id)).toEqual(["old", "new"]);
+});
+
+it("allows a film only what its strictest line does", () => {
+  const mine = spoken("mine", 0, OWN_VOICE_ID, { allows: "anything" });
+  const cloud = spoken("cloud", 50, "cloud:1", { allows: "nonCommercial", credit: "Voice: Cloud" });
+  expect(narrationUse(film([mine]))).toEqual({
+    allows: "anything",
+    credits: [],
+    limitedLineIds: [],
+  });
+  expect(narrationUse(film([mine, cloud]))).toEqual({
+    allows: "nonCommercial",
+    credits: ["Voice: Cloud"],
+    limitedLineIds: ["cloud"],
+  });
+  // A recording from before voices had terms.
+  expect(narrationUse(film([mine, cloud, spoken("old", 100, "ola")]))).toMatchObject({
+    allows: "private",
+    limitedLineIds: ["cloud", "old"],
+  });
+});
+
+it("doesn't count a line that the end of the film leaves out", () => {
+  const script = [
+    spoken("mine", 0, OWN_VOICE_ID, { allows: "anything" }),
+    spoken("late", 200, "ola", { allows: "private" }),
+  ];
+  expect(narrationUse(film(script)).allows).toBe("anything");
 });
