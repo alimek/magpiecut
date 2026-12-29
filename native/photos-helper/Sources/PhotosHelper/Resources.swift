@@ -61,9 +61,9 @@ private final class Probe: Sendable {
   }
 
   func finish(_ isLocal: Bool) {
-    let (isFirst, request) = state.withLock {
-      defer { $0.isFinished = true }
-      return (!$0.isFinished, $0.request)
+    let (isFirst, request) = state.withLock { state in
+      defer { state.isFinished = true }
+      return (!state.isFinished, state.request)
     }
     guard isFirst else { return }
     if let request { PHAssetResourceManager.default().cancelDataRequest(request) }
