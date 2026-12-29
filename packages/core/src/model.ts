@@ -10,6 +10,21 @@ export const ModelServer = S.Struct({
   contextTokens: S.Int.check(S.isBetween({ minimum: 4096, maximum: 1_000_000 })),
 });
 export type ModelServer = typeof ModelServer.Type;
+export const ModelServerError = S.Literals([
+  "ServerUnavailable",
+  "WrongAddress",
+  "KeyRefused",
+  "ModelNotFound",
+]);
+export const ModelKeyAction = S.Union([
+  S.TaggedStruct("Keep", {}),
+  S.TaggedStruct("Remove", {}),
+  S.TaggedStruct("Set", {
+    value: S.NonEmptyString.check(S.isMaxLength(2048), S.isPattern(/^[!-~]+$/u)),
+  }),
+]);
+export type ModelKeyAction = typeof ModelKeyAction.Type;
+
 export const ModelCheck = S.Struct({ model: ModelName, pictures: S.Boolean, tools: S.Boolean });
 export type ModelCheck = typeof ModelCheck.Type;
 export const ServerStatus = S.Struct({
@@ -19,6 +34,14 @@ export const ServerStatus = S.Struct({
   models: S.Array(ModelName),
   checked: S.Array(ModelCheck),
 });
+
+export type ServerStatus = typeof ServerStatus.Type;
+
+/** A credential belongs to one API at one normalized base URL, including its path. */
+export function sameModelServer(saved: ModelServer | undefined, draft: ModelServer) {
+  const endpoint = modelAddress(draft.address);
+  return !!endpoint && saved?.api === draft.api && saved.address === endpoint.address;
+}
 
 /** Only numeric private addresses get the HTTP exception. A hostname can resolve elsewhere. */
 export function modelAddress(input: string) {

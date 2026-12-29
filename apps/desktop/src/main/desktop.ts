@@ -284,6 +284,7 @@ export async function desktop(
     configureModelServer: (server, key) =>
       servers.configure(server, key).pipe(Semaphore.withPermit(lock)),
     listModels: () => servers.list.pipe(Semaphore.withPermit(lock)),
+    cancelModelTest: () => servers.cancel,
     checkModel: (model) => servers.check(model).pipe(Semaphore.withPermit(lock)),
     chooseModel: (role, tool, model) =>
       ai.chooseTool(role, tool, model).pipe(Semaphore.withPermit(lock)),
@@ -742,10 +743,13 @@ export async function desktop(
         return decode({ _tag: "Error", error: "InvalidRequest" });
       }
       try {
-        const args = Schema.decodeUnknownSync(method.args)(data);
+        const args = Schema.decodeUnknownOption(method.args)(data);
+        if (args._tag === "None") {
+          return decode({ _tag: "Error", error: "InvalidRequest" });
+        }
         const run = handlers[name];
         const result = await track(
-          Effect.runPromiseExit(run(...args), { signal: controller.signal }),
+          Effect.runPromiseExit(run(...args.value), { signal: controller.signal }),
         );
         return decode(
           Exit.isSuccess(result)

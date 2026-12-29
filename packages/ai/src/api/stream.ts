@@ -165,6 +165,19 @@ function stream({ server: { api }, key }: Connection, emit: (chunk: string) => v
 
 // A large local model can load and read several pictures for minutes before its first word.
 const IDLE_MS = 300_000;
+function httpProblem(status: number, listing: boolean) {
+  if (status === 401 || status === 403) {
+    return "KeyRefused";
+  }
+  if (status === 404 && !listing) {
+    return "ModelNotFound";
+  }
+  if (status === 404 || status === 405 || status < 400) {
+    return "WrongAddress";
+  }
+  return undefined;
+}
+
 // Bound both model lists and event streams. An active model can take much longer than IDLE_MS.
 function request<A>(
   { server, key }: Connection,
@@ -184,7 +197,7 @@ function request<A>(
       try {
         const response = await fetch(endpoint.address + "/" + path, {
           signal: AbortSignal.any([signal, controller.signal]),
-          redirect: "error",
+          redirect: "manual",
           headers: {
             "Content-Type": "application/json",
             ...(server.api === "anthropic"
@@ -194,11 +207,19 @@ function request<A>(
                 : {}),
           },
           ...(body && { method: "POST", body: JSON.stringify(body) }),
+        }).catch(() => {
+          throw new ToolFailed({
+            tool: "own",
+            serverError: "ServerUnavailable",
+            message: "Cannot reach the model server.",
+          });
         });
         if (!response.ok) {
           // A bare 429 can mean temporary capacity. Never log the body or status text.
+          const serverError = httpProblem(response.status, !body);
           throw new ToolFailed({
             tool: "own",
+            ...(serverError && { serverError }),
             message:
               response.status === 401
                 ? "Authentication required. Check the model server key."
@@ -232,7 +253,7 @@ function request<A>(
         }
         consume(decoder.decode() + "\n\n");
         const result = finish();
-        if (key && JSON.stringify(result).includes(key)) {
+        if (key && JSON.stringify(result).includes(JSON.stringify(key).slice(1, -1))) {
           throw new Error();
         }
         return result;
@@ -252,6 +273,7 @@ function request<A>(
         ? error
         : new ToolFailed({
             tool: "own",
+            ...(!body && { serverError: "WrongAddress" as const }),
             message: "The model server did not return a complete answer.",
           }),
   });

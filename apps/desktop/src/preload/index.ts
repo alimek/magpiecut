@@ -6,8 +6,12 @@ const calls = Object.fromEntries(
   Object.entries(desktopMethods).map(([name, method]) => [
     name,
     async (...args: Array<unknown>) => {
-      const input = Schema.decodeUnknownSync(method.args)(args);
-      const response: unknown = await ipcRenderer.invoke("magpie:" + name, input);
+      // A thrown schema error can include the input, including a new server key.
+      const input = Schema.decodeUnknownOption(method.args)(args);
+      if (input._tag === "None") {
+        return { _tag: "Error", error: "InvalidRequest" };
+      }
+      const response: unknown = await ipcRenderer.invoke("magpie:" + name, input.value);
       return Schema.decodeUnknownSync(method.reply)(response);
     },
   ]),

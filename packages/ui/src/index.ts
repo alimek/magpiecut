@@ -95,11 +95,11 @@ export {
   type ToolGuideRowProps,
 } from "./components/tool-guide.tsx";
 export {
-  ToolJobRow,
-  type ToolJobRowProps,
-  type ToolJobStatus,
-  type ToolJobStatusTone,
-} from "./components/tool-job-row.tsx";
+  SettingSelectRow,
+  type SettingSelectRowProps,
+  type SettingStatus,
+  type SettingStatusTone,
+} from "./components/setting-select-row.tsx";
 export {
   ToolOption,
   ToolOptionList,
@@ -141,3 +141,4 @@ export {
   TimelineTransition,
   type TimelineMarker,
 } from "./components/timeline-markers.tsx";
+export { ConnectionCard, type ConnectionCardProps } from "./components/connection-card.tsx";

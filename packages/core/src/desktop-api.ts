@@ -11,7 +11,14 @@ import {
   PhotosSource,
 } from "./library.ts";
 import { Tool, ToolId, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
-import { ModelName, ModelServer, ModelCheck, ServerStatus } from "./model.ts";
+import {
+  ModelServerError,
+  ModelKeyAction,
+  ModelName,
+  ModelServer,
+  ModelCheck,
+  ServerStatus,
+} from "./model.ts";
 import { ChatEvent } from "./chat.ts";
 import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
@@ -90,6 +97,7 @@ export const DesktopError = S.Literals([
   "ToolMissing",
   "ToolFailed",
   "ToolTimedOut",
+  ...ModelServerError.literals,
   "FootageNotDescribed",
   "CutNotPlanned",
   "NoPhotosAccess",
@@ -280,9 +288,10 @@ export const desktopMethods = {
   approveDownloads: method([ids], S.Void),
   requestAiConsent: method([S.Literals(["describe", "plan"]), Tool], S.Boolean),
   getModelServer: method([], S.NullOr(ServerStatus)),
-  /** A true second argument opens a native password prompt. Keys never cross this bridge. */
-  configureModelServer: method([S.NullOr(ModelServer), S.Boolean], S.NullOr(ServerStatus)),
+  /** A new key crosses once, on Set. Only hasKey is returned. */
+  configureModelServer: method([S.NullOr(ModelServer), ModelKeyAction], S.NullOr(ServerStatus)),
   listModels: method([], S.Array(ModelName)),
+  cancelModelTest: method([], S.Void),
   checkModel: method([ModelName], ModelCheck),
   chooseModel: method([S.Literals(["describe", "plan"]), Tool, S.NullOr(ModelName)], Tools),
   chooseTool: method([ToolRole, ToolChoice], Tools),

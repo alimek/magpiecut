@@ -12,9 +12,7 @@ import type {
   PhotosAccess,
   ProjectId,
   Tool,
-  ToolChoice,
   ToolId,
-  ToolRole,
   Tools,
   VideoClip,
 } from "@magpiecut/core";
@@ -798,18 +796,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api, showError, requestDescribe],
   );
 
-  const handleChooseTool = useCallback(
-    async (role: ToolRole, choice: ToolChoice) => {
-      const reply = await api.chooseTool(role, choice);
-      if (reply._tag === "Ok") {
-        setTools(reply.value);
-      } else {
-        showError(reply.error);
-      }
-    },
-    [api, showError],
-  );
-
   const handleOpenToolGuide = useCallback(
     async (toolId: ToolId) => {
       const reply = await api.openToolGuide(toolId);
@@ -1475,7 +1461,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         tools={tools}
         toolsLoaded={toolsLoaded}
         appVersion={appVersion}
-        onChooseTool={(role, choice) => void handleChooseTool(role, choice)}
+        api={api}
+        onToolsChange={setTools}
+        reloadTools={reloadTools}
+        showError={showError}
         onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
         t={t}
       />
