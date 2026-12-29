@@ -1,20 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import {
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readdir,
-  rename,
-  rm,
-  realpath,
-  writeFile,
-} from "node:fs/promises";
-import { homedir } from "node:os";
+import { copyFile, mkdir, readdir, rename, rm, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { AudioProvider } from "@magpiecut/audio";
-import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
+import { AssetId, exportSize, framesToMs, narrationUse, filmUse } from "@magpiecut/core";
 import type {
   Cut,
   ExportOptions,
@@ -33,6 +22,8 @@ import {
 } from "@magpiecut/render";
 import { Effect, Option, Result, Schema as S, Stream } from "effect";
 import { recordError } from "./error-log";
+import { shownPath } from "./export-folder";
+import type { ExportFolder } from "./export-folder";
 import type { Publish, Report } from "./jobs";
 import { unfinishedExport } from "./leftovers";
 import type { media as mediaSource } from "./media";
@@ -105,6 +96,12 @@ export function exportFolderName(
   }
   return name;
 }
+/** The person needs the name of the file: only they can repair it or leave it out. */
+const unreadable = (filenames: ReadonlyArray<string>, message: string) => ({
+  _tag: "MediaUnreadable" as const,
+  filenames,
+  message,
+});
 export type ExportOffer = {
   id: Project["id"];
   version: number;
@@ -126,7 +123,8 @@ export function films(
   library: MediaLibrary["Service"],
   scratch: string,
   resources: string,
-  movies: string,
+  home: string,
+  exportFolder: ExportFolder,
   binariesDirectory: string,
   { url, lazyUrl }: Pick<ReturnType<typeof mediaSource>, "url" | "lazyUrl">,
   checkFile: (id: AssetId) => Effect.Effect<void, "MediaGone" | "MediaChanged">,
@@ -158,7 +156,11 @@ export function films(
       const copied = yield* copyOne(asset, join(folder, randomUUID()), part, {
         allowDownload: downloads?.has(asset.id) === true,
         onProgress: (fraction) => report(stage, index + fraction, assets.length),
-      });
+      }).pipe(
+        Effect.catchTag("MediaUnreadable", ({ message }) =>
+          Effect.fail(unreadable([asset.filename], message)),
+        ),
+      );
       yield* checkFile(asset.id);
       if (needStill) {
         media.push(copied.media);
@@ -343,39 +345,49 @@ export function films(
     );
     return Object.fromEntries(found.flat());
   });
+  /**
+   * A video that wasn't copied to its end still opens at its full length. Rendered, its picture
+   * would stand still from where the file breaks off, and nobody would say why.
+   */
+  const checkFootage = Effect.fnUntraced(function* (
+    cut: Cut,
+    media: ReadonlyArray<ResolvedMedia>,
+    frameRate: Project["frameRate"],
+    names: ReadonlyMap<AssetId, string>,
+  ) {
+    const broken = yield* Effect.filter(
+      media,
+      ({ assetId, durationMs, path }) => {
+        const ends = cut.video
+          .filter((clip) => clip.assetId === assetId)
+          .map((clip) => clip.sourceInMs + framesToMs(clip.durationFrames, frameRate));
+        return durationMs === undefined
+          ? Effect.succeed(false)
+          : library.isCutShort(path, Math.min(durationMs, Math.max(0, ...ends)));
+      },
+      { concurrency: 4 },
+    );
+    if (broken.length > 0) {
+      const files = new Set(broken.map(({ assetId }) => names.get(assetId) ?? ""));
+      return yield* Effect.fail(unreadable([...files], "The video breaks off"));
+    }
+  });
   const run = Effect.fnUntraced(function* (
     film: Film,
+    folder: string,
     { formats, resolution, codec }: ExportOptions,
     report: Report,
     publish: Publish,
     downloads?: ReadonlySet<AssetId>,
   ) {
-    const scale = resolution === "2160p" ? 2 : 1;
-    const project = {
-      ...film.project,
-      width: film.project.width * scale,
-      height: film.project.height * scale,
-    };
-    const destination = join(movies, "MagpieCut", safeName(project.name));
-    const { finalFolder, output } = yield* Effect.acquireRelease(
-      io(async () => {
-        for (const folder of [dirname(destination), destination]) {
-          await mkdir(folder, { recursive: true });
-          if (!(await lstat(folder)).isDirectory()) {
-            throw new Error("Invalid destination");
-          }
-        }
-        const taken = await readdir(destination);
-        return {
-          finalFolder: join(
-            destination,
-            exportFolderName(film.project.name, film.cut.version, taken),
-          ),
-          output: await mkdtemp(join(destination, unfinishedExport)),
-        };
-      }),
-      ({ output: folder }) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
+    const project = { ...film.project, ...exportSize(film.project, resolution) };
+    const destination = yield* exportFolder.open(folder, safeName(project.name));
+    const taken = yield* io(() => readdir(destination));
+    const finalFolder = join(
+      destination,
+      exportFolderName(film.project.name, film.cut.version, taken),
     );
+    const output = yield* unfinishedExport(home, destination);
     report("copying", 0, film.assets.length);
     const { cut } = prepareCut(film.cut);
     const media = yield* copy(
@@ -385,6 +397,13 @@ export function films(
       report,
       downloads,
     );
+    const names = new Map(
+      film.assets.flatMap(({ id, filename }) => [
+        [id, filename],
+        [movingId(id), filename],
+      ]),
+    );
+    yield* checkFootage(cut, media, project.frameRate, names);
     const generated = yield* findGenerated(film.directory, generatedClips(cut));
     for (const [key, path] of generated) {
       const target = yield* resolveGeneratedMediaPath(output, key);
@@ -419,7 +438,10 @@ export function films(
           })
           .pipe(
             Effect.tapError((error) => Effect.sync(() => recordError("render", error))),
-            Effect.mapError(() => "RenderFailed" as const),
+            Effect.mapError((error) => {
+              const name = "assetId" in error && names.get(AssetId.make(error.assetId ?? ""));
+              return name ? unreadable([name], "Rendering stopped") : ("RenderFailed" as const);
+            }),
           );
       } else {
         report("timeline", 0, 1);
@@ -451,14 +473,10 @@ export function films(
     yield* Effect.uninterruptible(io(() => rename(output, finalFolder)));
     const folderId = randomUUID();
     folders.set(folderId, finalFolder);
-    const home = homedir();
-    const folderPath = finalFolder.startsWith(home + sep)
-      ? "~" + finalFolder.slice(home.length)
-      : finalFolder;
     publish({
       _tag: "Exported",
       folderId,
-      folderPath,
+      folderPath: shownPath(finalFolder),
       files,
       narration: narrationUse(cut),
       use: filmUse(cut),

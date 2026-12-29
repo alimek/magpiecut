@@ -104,15 +104,6 @@ export const pl: Messages = {
       codex: "Opisuje materiały, układa montaż i generuje obrazy",
       antigravity: "Opisuje materiały, układa montaż i generuje obrazy",
     },
-    roles: {
-      scriptAndEdit: "Scenariusz i montaż",
-      describe: "Opisy ujęć",
-      pictures: "Obrazy",
-      voiceOver: "Lektor",
-      music: "Muzyka",
-    },
-    macosVoice: "Głosy macOS",
-    musicFile: "Plik audio",
     checking: "Sprawdzanie…",
     noneInstalledTitle: "Nie znaleziono narzędzia AI na tym Macu",
     noneInstalledDescription:
@@ -326,8 +317,6 @@ export const pl: Messages = {
       pl: "Po polsku",
       none: "Bez lektora",
     },
-    describeSummary: (count, reused, renew) =>
-      `AI opisze ${count} ${pluralPl(count, "plik", "pliki", "plików")}${renew ? `, w tym ${renew} ponownie` : ""}.${reused ? ` Dla pozostałych (${reused}) użyjemy gotowych opisów.` : ""}`,
     allDescribedSummary: (count) =>
       `Wszystkie ${count} ${pluralPl(count, "wybrany plik jest opisany", "wybrane pliki są opisane", "wybranych plików jest opisanych")}. Możesz przejrzeć materiały lub ułożyć film.`,
     noFootageSummary: "Wybierz materiały z aplikacji Zdjęcia lub dodaj pliki z dysku, aby zacząć.",
@@ -341,7 +330,6 @@ export const pl: Messages = {
     photosLimitedTitle: "Ograniczony dostęp do Zdjęć",
     photosLimitedDescription:
       "MagpieCut widzi tylko wybrane elementy. Otwórz Ustawienia systemowe, aby dodać więcej, albo dodaj pliki z dysku.",
-    grantPhotosAccess: "Przyznaj dostęp do Zdjęć",
     openSystemSettings: "Otwórz Ustawienia systemowe",
     unusableFilesToast: (count) =>
       `Pominięto ${count} ${pluralPl(count, "plik", "pliki", "plików")} w nieobsługiwanym formacie.`,
@@ -436,7 +424,6 @@ export const pl: Messages = {
       inCloud: "W iCloud",
       onThisMac: "Na tym Macu",
     },
-    footerNote: "Zapisujemy opis i ID. Oryginał pobierzemy dopiero, gdy ujęcie trafi do filmu.",
     buildFilm: "Ułóż film",
     buildingFilm: "Układanie filmu…",
     buildNeedsFootage: "Dodaj materiały do filmu, zanim ułożysz montaż.",
@@ -484,7 +471,6 @@ export const pl: Messages = {
     ...historyDates("pl"),
     count: (done, total) => done + " z " + total,
     from: (n) => ", z wersji " + n,
-    sending: (name) => "Tekst trafi do " + name + " w ramach abonamentu.",
     failureTitle: "Nie udało się wprowadzić poprawki",
     unchangedFilm: "Film pozostaje bez zmian.",
     stopped: (name) => "Narzędzie " + name + " nie odpowiedziało.",
@@ -549,7 +535,6 @@ export const pl: Messages = {
     promptAriaLabel: "Poproś o zmianę w montażu",
     sendLabel: "Wyślij poprawkę",
     thinkingLabel: "Poprawianie montażu…",
-    thinkingWithElapsed: (elapsed) => `Poprawianie montażu… ${elapsed}`,
     suggestions: {
       shortenScene: (name) => `Skróć scenę „${name}”`,
       shorterOverall: "Skróć cały film",
@@ -709,29 +694,45 @@ export const pl: Messages = {
     voiceWarningDescription:
       "Co najmniej jedno zdanie wychodzi poza koniec filmu. Wróć do montażu, aby je skrócić lub wydłużyć ostatnie ujęcie.",
     backToFix: "Wróć do montażu",
-    mp4Title: "Gotowy film MP4",
-    mp4Description: (resolution, codec, contents) => {
-      const extras: Array<string> = [];
-      if (contents.hasVoice) {
-        extras.push("lektorem");
+    filmTitle: "Gotowy film",
+    filmDescription: (quality, contents) => {
+      const parts: Array<string> = [];
+      if (quality) {
+        const { codec, likeFootage, resolution } = quality;
+        if (resolution === "2160p") {
+          parts.push(likeFootage ? "4K, jak większość Twoich materiałów." : "4K.");
+        } else {
+          parts.push(
+            likeFootage ? "1080p, bo większość Twoich materiałów ma mniej niż 4K." : "1080p.",
+          );
+        }
+        if (codec === "h265") {
+          parts.push("Kodek H.265.");
+        }
       }
+      const extras: Array<string> = [];
       if (contents.hasMusic) {
         extras.push("muzyką");
+      }
+      if (contents.hasVoice) {
+        extras.push("lektorem");
       }
       if (contents.hasTitles) {
         extras.push("napisami");
       }
-      if (extras.length === 0) {
-        return `${resolution}, ${codec}. Renderuje się na tym Macu.`;
+      if (extras.length > 0) {
+        parts.push(`Z ${joinPl.format(extras)}.`);
       }
-      const joined =
-        extras.length === 1 ? extras[0] : `${extras.slice(0, -1).join(", ")} i ${extras.at(-1)}`;
-      return `${resolution}, ${codec}, z ${joined}. Renderuje się na tym Macu.`;
+      return parts.join(" ");
     },
-    davinciTitle: "Projekt do DaVinci Resolve",
-    davinciDescription: "Oś czasu do dalszego montażu. Wystarczy darmowa wersja.",
-    finalcutTitle: "Projekt do Final Cut Pro",
-    finalcutDescription: "Ta sama oś czasu w wariancie dla Final Cut.",
+    moreOptions: "Więcej opcji",
+    codecNote: "H.264 odtworzysz wszędzie. H.265 daje mniejszy plik.",
+    projectTitle: "Projekt do dokończenia w innej aplikacji",
+    projectDescription: "Oś czasu do DaVinci Resolve lub Final Cut Pro, z kopiami użytych ujęć.",
+    editorLabel: "Dla",
+    saveIn: "Zapis w",
+    changeFolder: "Zmień…",
+    changeFolderLabel: "Zmień folder na eksporty",
     resolutionLabel: "Rozdzielczość",
     codecLabel: "Kodek",
     includedHeading: "Znajdziesz w projekcie",
@@ -757,7 +758,6 @@ export const pl: Messages = {
     finishItems: ["Korekcja kolorów", "Efekty i przejścia", "Końcowy render"],
     exportButton: "Eksportuj",
     exportAnywayButton: "Eksportuj mimo to",
-    destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
   },
   filmUse: {
     title: {
@@ -878,10 +878,28 @@ export const pl: Messages = {
     WriteFailed: "Nie udało się zapisać plików wyjściowych. Sprawdź wolne miejsce na dysku.",
     HelperFailed: "Część aplikacji, która czyta Zdjęcia, zakończyła pracę błędem.",
     HelperMissing: "W tej wersji aplikacji brakuje części, która czyta Zdjęcia.",
+    ExportFolderGone:
+      "Nie ma folderu na eksporty albo jego dysk jest odłączony. Podłącz dysk lub wybierz inny folder.",
+    ExportFolderReadOnly:
+      "MagpieCut nie może zapisywać w tym folderze. Zmień jego uprawnienia lub wybierz inny.",
     BrowserFailed:
       "Nie udało się przygotować przeglądarki do renderu. Sprawdź połączenie z internetem.",
     RenderFailed: "Renderowanie pliku MP4 nie powiodło się.",
     TimelineFailed: "Nie udało się zapisać pliku osi czasu.",
     Unexpected: "Wystąpił nieoczekiwany błąd.",
+  },
+  unreadableFiles: {
+    title: (filenames) => {
+      const names = filenames.slice(0, 3).map((name) => `„${name}”`);
+      const rest = filenames.length - names.length;
+      const list = joinPl.format(rest > 0 ? [...names, `jeszcze ${rest}`] : names);
+      return filenames.length === 1
+        ? `Plik ${list} jest uszkodzony lub niepełny.`
+        : `Pliki ${list} są uszkodzone lub niepełne.`;
+    },
+    description: (count) =>
+      count === 1
+        ? "Usuń lub wymień ujęcia z tego pliku i spróbuj ponownie. Gdy będziesz mieć pełną kopię, możesz go wybrać jeszcze raz."
+        : "Usuń lub wymień ujęcia z tych plików i spróbuj ponownie. Gdy będziesz mieć pełne kopie, możesz je wybrać jeszcze raz.",
   },
 };

@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { readdir, rm } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
 import { promisify } from "node:util";
+import { Effect, Schema as S } from "effect";
 import { recordError } from "./error-log";
-
-const list = (folder: string) => readdir(folder, { withFileTypes: true }).catch(() => []);
+import { io, read, save } from "./storage";
 
 /** The browser that renders a film runs on its own, so it stays when the app is forced to quit. */
 async function stopBrowsers(home: string) {
@@ -22,34 +23,51 @@ async function stopBrowsers(home: string) {
   }
 }
 
-const isRunning = (pid: number) => {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-};
-/** An unfinished export is hidden and says whose it is: a second copy of the app may be exporting. */
-export const unfinishedExport = `.export-${process.pid}-`;
+const hidden = ".export-";
+/**
+ * An unfinished export holds copies of originals, often many gigabytes, in a hidden folder where the
+ * user keeps films. That can be any disk, so the app notes the exact folder before it makes it and
+ * never has to search for one.
+ */
+const notesFolder = (home: string) => join(home, "unfinished-exports");
 
-/** They hold copies of originals, often many gigabytes. */
-async function removeExports(films: string) {
-  for (const film of await list(films)) {
-    for (const item of film.isDirectory() ? await list(join(films, film.name)) : []) {
-      const owner = /^\.export-(\d+)-/.exec(item.name)?.[1];
-      if (item.isDirectory() && owner && !isRunning(Number(owner))) {
-        await rm(join(films, film.name, item.name), { recursive: true, force: true });
-      }
+const clear = (note: string) =>
+  Effect.gen(function* () {
+    const folder = yield* read(note, S.String);
+    if (folder !== undefined && basename(folder).startsWith(hidden)) {
+      // Fails while the disk is away, and the note stays for the next start.
+      yield* io(() => stat(dirname(folder)));
+      yield* io(() => rm(folder, { recursive: true, force: true }));
     }
-  }
-}
+    yield* io(() => rm(note, { force: true }));
+  }).pipe(
+    Effect.catch((error) => Effect.sync(() => recordError("leftovers", { error, note }))),
+    Effect.uninterruptible,
+  );
+
+/** A folder to export into. What is still there when the scope closes, or after a crash, goes away. */
+export const unfinishedExport = (home: string, destination: string) => {
+  const name = randomUUID() + ".json";
+  const output = join(destination, hidden + randomUUID());
+  return Effect.acquireRelease(save(notesFolder(home), name, output), () =>
+    clear(join(notesFolder(home), name)),
+  ).pipe(Effect.andThen(io(() => mkdir(output))), Effect.as(output));
+};
 
 /** Clears what a crash or a forced exit left behind. Runs once, when the app starts. */
-export async function removeLeftovers(home: string, films: string) {
+export async function removeLeftovers(home: string) {
   try {
     await stopBrowsers(home);
-    await removeExports(films);
   } catch (error) {
     recordError("leftovers", error);
   }
+  const notes = await readdir(notesFolder(home)).catch(() => []);
+  // Nobody waits for this: a network disk can take long to answer.
+  void Effect.runPromise(
+    Effect.forEach(
+      notes.filter((name) => name.endsWith(".json")),
+      (name) => clear(join(notesFolder(home), name)),
+      { discard: true },
+    ),
+  );
 }

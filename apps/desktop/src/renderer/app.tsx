@@ -48,6 +48,7 @@ import { correctionDraft } from "./hooks/correction-draft.ts";
 import { useEditSession } from "./hooks/use-edit-session.ts";
 import { useLiveValue } from "./hooks/live-value.ts";
 import type { LiveValue } from "./hooks/live-value.ts";
+import { useExportFolder } from "./hooks/use-export-folder.ts";
 import { useJobs } from "./hooks/use-jobs.ts";
 import { useOwnVoice } from "./hooks/use-own-voice.ts";
 import type { EndedJob, JobProgress } from "./hooks/use-jobs.ts";
@@ -368,6 +369,13 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         ) {
           // The banner on this screen says it, with "Choose what's next".
           void reloadTools();
+        } else if (event.filenames?.length) {
+          // Stays until it's closed: the user needs the name to find the shots.
+          toaster.show(t.unreadableFiles.title(event.filenames), {
+            description: t.unreadableFiles.description(event.filenames.length),
+            duration: Infinity,
+            tone: "error",
+          });
         } else {
           showJobError(event.error);
         }
@@ -684,6 +692,11 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   // Close export modal once Exported arrives
   const exportDialogOpen = exportOpen && !jobs.exportedResult;
+  const exportFolder = useExportFolder({
+    api,
+    projectId: exportDialogOpen ? (proj.activeProject?.id ?? null) : null,
+    onError: showError,
+  });
 
   const requireAiConsent = useCallback(
     (role: "describe" | "plan", action: () => void, toolsOverride?: Tools) => {
@@ -1016,8 +1029,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const correction = activeCut ? jobs.corrections.get(activeCut.id) : undefined;
   // The conversation already shows this job, with its own Cancel.
   const correctionShown = activeTab === "edit" && !!correction && !correction.error;
-  // Editing a paused request must not silently change its destination after a settings refresh.
-  const correctionTool = correction?.pause?.tool ?? tools.plan?.tool ?? null;
   const recovery = (cut: Cut, projectId: ProjectId) => {
     const paused = correction?.pause;
     const issue = paused ?? jobs.skipped.get(cut.id);
@@ -1286,11 +1297,13 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             if (!proj.activeProject || !edit.activeCut) {
               return;
             }
-            const tool =
-              correction?.text === instruction && correction.tool
-                ? correction.tool
-                : correctionTool;
-            void jobs.startRevise(proj.activeProject.id, edit.activeCut, instruction, tool);
+            void jobs.startRevise(
+              proj.activeProject.id,
+              edit.activeCut,
+              instruction,
+              // The one the line under the field names.
+              tools.plan?.tool ?? null,
+            );
           }}
           onManualEdit={handleManualEdit}
           onTimelineClipContextMenu={(clip, fps, onJump) =>
@@ -1361,6 +1374,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
       {proj.activeProject && edit.activeCut && activeCutContents ? (
         <LiveExportDialog
+          // Not the bare id: the Edit screen beside it has that key.
+          key={`export-${proj.activeProject.id}`}
           open={exportDialogOpen}
           onOpenChange={(next) => (next ? setExportOpen(true) : closeExport())}
           projectId={proj.activeProject.id}
@@ -1374,10 +1389,13 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               void fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
             }
           }}
+          folder={exportFolder.folder}
+          onChangeFolder={() => void exportFolder.choose()}
           exporting={jobs.activeJob?.kind === "export"}
           progress={jobs.progress}
           busyReason={busyReason}
           onExport={(options) => {
+            toaster.dismiss();
             if (proj.activeProject && edit.activeCut) {
               void jobs.startExport(proj.activeProject.id, edit.activeCut.version, options);
             }

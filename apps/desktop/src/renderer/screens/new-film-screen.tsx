@@ -15,9 +15,8 @@ import type {
 import {
   Banner,
   Button,
-  ChevronDownIcon,
-  ChevronRightIcon,
   CloseIcon,
+  Disclosure,
   FilmIcon,
   IconButton,
   LazyGrid,
@@ -32,7 +31,7 @@ import {
   ToolGuideRow,
   UndoIcon,
 } from "@magpiecut/ui";
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { ToolLine } from "../components/tool-line.tsx";
 import type { Messages } from "../i18n/index.ts";
@@ -107,9 +106,7 @@ const SourceFiles = memo(function SourceFiles({
   readonly onRestoreAssets: (entries: ReadonlyArray<RemovedFootageEntry>) => void;
   readonly t: Messages;
 }) {
-  const [open, setOpen] = useState(false);
   const [undoStack, setUndoStack] = useState<ReadonlyArray<UndoRemoval>>([]);
-  const listId = useId();
   const undoContainerRef = useRef<HTMLDivElement>(null);
   const rowButtonsRef = useRef<Map<AssetId, HTMLSpanElement>>(new Map());
 
@@ -184,73 +181,61 @@ const SourceFiles = memo(function SourceFiles({
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-transparent px-1 py-0.5 text-sm font-medium text-secondary transition-colors duration-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-        >
-          {open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-          <span>{t.newFilm.chosenFilesHeading(assets.length)}</span>
-        </button>
-
-        {open && assets.length > 0 ? (
-          <Button size="sm" variant="ghost" onClick={handleRemoveAll}>
-            {t.newFilm.removeAll}
-          </Button>
+    <div className="px-4 py-3">
+      <Disclosure
+        label={t.newFilm.chosenFilesHeading(assets.length)}
+        action={
+          assets.length > 0 ? (
+            <Button size="sm" variant="ghost" onClick={handleRemoveAll}>
+              {t.newFilm.removeAll}
+            </Button>
+          ) : null
+        }
+      >
+        {latestUndo ? (
+          <div
+            ref={undoContainerRef}
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-panel px-3 py-1.5"
+          >
+            <span className="min-w-0 truncate text-xs text-secondary">{latestUndo.message}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={<UndoIcon size={13} />}
+              onClick={handleUndo}
+            >
+              {t.newFilm.undo}
+            </Button>
+          </div>
         ) : null}
-      </div>
 
-      {open ? (
-        <div id={listId} className="flex flex-col gap-2 px-4 pb-4">
-          {latestUndo ? (
-            <div
-              ref={undoContainerRef}
-              role="status"
-              aria-live="polite"
-              className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-panel px-3 py-1.5"
-            >
-              <span className="min-w-0 truncate text-xs text-secondary">{latestUndo.message}</span>
-              <Button
-                size="sm"
-                variant="ghost"
-                leadingIcon={<UndoIcon size={13} />}
-                onClick={handleUndo}
-              >
-                {t.newFilm.undo}
-              </Button>
-            </div>
-          ) : null}
-
-          {assets.length > 0 ? (
-            <ScrollArea
+        {assets.length > 0 ? (
+          <ScrollArea
+            ariaLabel={t.newFilm.chosenFilesListLabel}
+            className="h-60 rounded-md border border-border-subtle bg-panel px-1 py-1"
+          >
+            <LazyGrid
+              items={assets}
               ariaLabel={t.newFilm.chosenFilesListLabel}
-              className="h-60 rounded-md border border-border-subtle bg-panel px-1 py-1"
+              className="grid-cols-1 gap-0.5"
             >
-              <LazyGrid
-                items={assets}
-                ariaLabel={t.newFilm.chosenFilesListLabel}
-                className="grid-cols-1 gap-0.5"
-              >
-                {(item) => (
-                  <SourceFileRow
-                    item={item}
-                    albumTitle={albumTitlesByAsset.get(item.id)}
-                    onRegisterButton={registerButton}
-                    onRemove={handleRemoveOne}
-                    t={t}
-                  />
-                )}
-              </LazyGrid>
-            </ScrollArea>
-          ) : null}
+              {(item) => (
+                <SourceFileRow
+                  item={item}
+                  albumTitle={albumTitlesByAsset.get(item.id)}
+                  onRegisterButton={registerButton}
+                  onRemove={handleRemoveOne}
+                  t={t}
+                />
+              )}
+            </LazyGrid>
+          </ScrollArea>
+        ) : null}
 
-          <p className="m-0 text-xs text-muted">{t.newFilm.originalsStay}</p>
-        </div>
-      ) : null}
+        <p className="m-0 text-xs text-muted">{t.newFilm.originalsStay}</p>
+      </Disclosure>
     </div>
   );
 });

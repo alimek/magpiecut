@@ -33,6 +33,32 @@ export const ProbeOutput = Schema.fromJsonString(
 );
 type ProbeOutput = typeof ProbeOutput.Type;
 
+/** The parts of `ffprobe -show_entries packet` that say how far a video can be read. */
+export const PacketOutput = Schema.fromJsonString(
+  Schema.Struct({
+    packets: Schema.Array(
+      Schema.Struct({
+        duration_time: Schema.optionalKey(Schema.FiniteFromString),
+        pts_time: Schema.optionalKey(Schema.FiniteFromString),
+      }),
+    ),
+  }),
+);
+
+/** Less than this missing from the end of a shot is hard to notice. */
+const UNNOTICED_MS = 500;
+
+/** A copy that stopped halfway still lists all its frames. Only reading them shows they are gone. */
+export const breaksOffBefore = (
+  untilMs: number,
+  { packets }: typeof PacketOutput.Type,
+): boolean => {
+  const readable = packets.map(
+    ({ duration_time = 0, pts_time = 0 }) => (pts_time + duration_time) * 1000,
+  );
+  return Math.max(0, ...readable) < untilMs - UNNOTICED_MS;
+};
+
 type Facts = {
   readonly capturedAt?: string;
   readonly height: number;

@@ -2,6 +2,7 @@ import type {
   DescriptionQuality,
   DesktopError,
   ExportFormat,
+  ExportOptions,
   FramingReason,
   JobEvent,
   Tool,
@@ -14,6 +15,13 @@ import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rul
 import type { JobBlockReasonKind, SettingsJobRole, ToolLineCost } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
+
+interface ExportQuality {
+  readonly resolution: ExportOptions["resolution"];
+  readonly codec: ExportOptions["codec"];
+  /** The resolution is the one most of the footage has, not one the user chose. */
+  readonly likeFootage: boolean;
+}
 
 export interface Messages {
   readonly app: {
@@ -91,15 +99,6 @@ export interface Messages {
     readonly names: Record<Tool, string>;
     readonly fullNames: Record<Tool, string>;
     readonly guideDescriptions: Record<Tool, string>;
-    readonly roles: {
-      readonly scriptAndEdit: string;
-      readonly describe: string;
-      readonly pictures: string;
-      readonly voiceOver: string;
-      readonly music: string;
-    };
-    readonly macosVoice: string;
-    readonly musicFile: string;
     readonly checking: string;
     readonly noneInstalledTitle: string;
     readonly noneInstalledDescription: string;
@@ -230,7 +229,6 @@ export interface Messages {
       readonly pl: string;
       readonly none: string;
     };
-    readonly describeSummary: (toDescribe: number, reused: number, renew: number) => string;
     readonly allDescribedSummary: (count: number) => string;
     readonly noFootageSummary: string;
     readonly describeCta: (count: number) => string;
@@ -241,7 +239,6 @@ export interface Messages {
     readonly photosDeniedDescription: string;
     readonly photosLimitedTitle: string;
     readonly photosLimitedDescription: string;
-    readonly grantPhotosAccess: string;
     readonly openSystemSettings: string;
     readonly unusableFilesToast: (count: number) => string;
   };
@@ -326,7 +323,6 @@ export interface Messages {
       readonly inCloud: string;
       readonly onThisMac: string;
     };
-    readonly footerNote: string;
     readonly buildFilm: string;
     readonly buildingFilm: string;
     readonly buildNeedsFootage: string;
@@ -370,7 +366,6 @@ export interface Messages {
   readonly history: {
     readonly from: (n: number) => string;
     readonly count: (done: number, total: number) => string;
-    readonly sending: (name: string) => string;
     readonly failureTitle: string;
     readonly unchangedFilm: string;
     readonly stopped: (name: string) => string;
@@ -430,7 +425,6 @@ export interface Messages {
     readonly promptAriaLabel: string;
     readonly sendLabel: string;
     readonly thinkingLabel: string;
-    readonly thinkingWithElapsed: (elapsed: string) => string;
     readonly suggestions: RevisionSuggestionTemplates;
     readonly recordScriptLaneInvite: string;
     readonly tracks: {
@@ -545,12 +539,17 @@ export interface Messages {
     readonly voiceWarningTitle: string;
     readonly voiceWarningDescription: string;
     readonly backToFix: string;
-    readonly mp4Title: string;
-    readonly mp4Description: (resolution: string, codec: string, contents: CutContents) => string;
-    readonly davinciTitle: string;
-    readonly davinciDescription: string;
-    readonly finalcutTitle: string;
-    readonly finalcutDescription: string;
+    readonly filmTitle: string;
+    /** Null while the footage is being checked. */
+    readonly filmDescription: (quality: ExportQuality | null, contents: CutContents) => string;
+    readonly moreOptions: string;
+    readonly codecNote: string;
+    readonly projectTitle: string;
+    readonly projectDescription: string;
+    readonly editorLabel: string;
+    readonly saveIn: string;
+    readonly changeFolder: string;
+    readonly changeFolderLabel: string;
     readonly resolutionLabel: string;
     readonly codecLabel: string;
     readonly includedHeading: string;
@@ -559,7 +558,6 @@ export interface Messages {
     readonly finishItems: readonly [string, string, string];
     readonly exportButton: string;
     readonly exportAnywayButton: string;
-    readonly destinationHint: (filmName: string) => string;
   };
   readonly filmUse: {
     readonly title: Record<FilmLimit["allows"], string>;
@@ -590,4 +588,8 @@ export interface Messages {
   };
   readonly jobStages: Record<JobStage, string>;
   readonly errors: Record<DesktopError, string>;
+  readonly unreadableFiles: {
+    readonly title: (filenames: ReadonlyArray<string>) => string;
+    readonly description: (count: number) => string;
+  };
 }

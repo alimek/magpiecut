@@ -196,7 +196,8 @@ export function ConversationPanel({
   const conversationMessages: Array<ConversationMessage> = request
     ? [{ id: "request-" + cut.id, role: "user", text: request.text }]
     : [
-        { id: `u-${cut.id}`, role: "user", text: prompt },
+        // A film can be made from footage alone.
+        ...(prompt ? [{ id: `u-${cut.id}`, role: "user" as const, text: prompt }] : []),
         {
           id: `a-${cut.id}`,
           role: "assistant",

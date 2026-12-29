@@ -103,15 +103,6 @@ export const en: Messages = {
       codex: "Describes footage, plans cuts and generates pictures",
       antigravity: "Describes footage, plans cuts and generates pictures",
     },
-    roles: {
-      scriptAndEdit: "Script & edit",
-      describe: "Descriptions",
-      pictures: "Pictures",
-      voiceOver: "Voice-over",
-      music: "Music",
-    },
-    macosVoice: "macOS voices",
-    musicFile: "Audio file",
     checking: "Checking…",
     noneInstalledTitle: "No AI tool found on this Mac",
     noneInstalledDescription:
@@ -322,8 +313,6 @@ export const en: Messages = {
       pl: "Polish",
       none: "No voice-over",
     },
-    describeSummary: (count, reused, renew) =>
-      `AI will describe ${count} ${pluralEn(count, "file", "files")}${renew ? `, including ${renew} again` : ""}.${reused ? ` Saved descriptions will be reused for ${reused}.` : ""}`,
     allDescribedSummary: (count) =>
       `All ${count} selected ${pluralEn(count, "file is", "files are")} already described. Ready to review footage or build a cut.`,
     noFootageSummary: "Pick footage from Photos or add files from disk to start.",
@@ -337,7 +326,6 @@ export const en: Messages = {
     photosLimitedTitle: "Limited Photos access",
     photosLimitedDescription:
       "MagpieCut can only see the items you selected. Open System Settings to allow more, or add files from disk.",
-    grantPhotosAccess: "Allow Photos access",
     openSystemSettings: "Open System Settings",
     unusableFilesToast: (count) =>
       `${count} ${pluralEn(count, "file was", "files were")} skipped because the format is unsupported.`,
@@ -433,8 +421,6 @@ export const en: Messages = {
       inCloud: "In iCloud",
       onThisMac: "On this Mac",
     },
-    footerNote:
-      "We save the description and ID. The original is only downloaded when the shot is used in a film.",
     buildFilm: "Build film",
     buildingFilm: "Building film…",
     buildNeedsFootage: "Add footage to this film before building a cut.",
@@ -482,7 +468,6 @@ export const en: Messages = {
     ...historyDates("en"),
     count: (done, total) => done + " of " + total,
     from: (n) => ", from version " + n,
-    sending: (name) => "Goes to " + name + " as text. Uses your subscription.",
     failureTitle: "The correction didn’t work",
     unchangedFilm: "The film hasn’t changed.",
     stopped: (name) => name + " stopped before it answered.",
@@ -546,7 +531,6 @@ export const en: Messages = {
     promptAriaLabel: "Ask for an edit change",
     sendLabel: "Send revision",
     thinkingLabel: "Revising cut…",
-    thinkingWithElapsed: (elapsed) => `Revising cut… ${elapsed}`,
     suggestions: {
       shortenScene: (name) => `Shorten "${name}"`,
       shorterOverall: "Make the whole film shorter",
@@ -705,29 +689,44 @@ export const en: Messages = {
     voiceWarningDescription:
       "At least one line extends past the end of the film. Go back to edit to shorten it or extend the last shot.",
     backToFix: "Back to edit",
-    mp4Title: "Ready MP4 film",
-    mp4Description: (resolution, codec, contents) => {
-      const extras: Array<string> = [];
-      if (contents.hasVoice) {
-        extras.push("voice-over");
+    filmTitle: "Finished film",
+    filmDescription: (quality, contents) => {
+      const parts: Array<string> = [];
+      if (quality) {
+        const { codec, likeFootage, resolution } = quality;
+        if (resolution === "2160p") {
+          parts.push(likeFootage ? "4K, like most of your footage." : "4K.");
+        } else {
+          parts.push(likeFootage ? "1080p, because most of your footage is below 4K." : "1080p.");
+        }
+        if (codec === "h265") {
+          parts.push("H.265 codec.");
+        }
       }
+      const extras: Array<string> = [];
       if (contents.hasMusic) {
         extras.push("music");
+      }
+      if (contents.hasVoice) {
+        extras.push("voice-over");
       }
       if (contents.hasTitles) {
         extras.push("captions");
       }
-      if (extras.length === 0) {
-        return `${resolution}, ${codec}. Rendered on this Mac.`;
+      if (extras.length > 0) {
+        parts.push(`With ${joinEn.format(extras)}.`);
       }
-      const joined =
-        extras.length === 1 ? extras[0] : `${extras.slice(0, -1).join(", ")} and ${extras.at(-1)}`;
-      return `${resolution}, ${codec}, with ${joined}. Rendered on this Mac.`;
+      return parts.join(" ");
     },
-    davinciTitle: "DaVinci Resolve project",
-    davinciDescription: "Timeline for further editing. Works with the free version.",
-    finalcutTitle: "Final Cut Pro project",
-    finalcutDescription: "The same timeline formatted for Final Cut.",
+    moreOptions: "More options",
+    codecNote: "H.264 plays everywhere. H.265 makes a smaller file.",
+    projectTitle: "Project to finish in another app",
+    projectDescription:
+      "A timeline for DaVinci Resolve or Final Cut Pro, with copies of the shots used.",
+    editorLabel: "For",
+    saveIn: "Save in",
+    changeFolder: "Change…",
+    changeFolderLabel: "Change the folder for exports",
     resolutionLabel: "Resolution",
     codecLabel: "Codec",
     includedHeading: "Included in the project",
@@ -753,7 +752,6 @@ export const en: Messages = {
     finishItems: ["Color grading", "Effects and transitions", "Final render"],
     exportButton: "Export",
     exportAnywayButton: "Export anyway",
-    destinationHint: (filmName) => `~/Movies/MagpieCut/${filmName}`,
   },
   filmUse: {
     title: {
@@ -868,9 +866,23 @@ export const en: Messages = {
     WriteFailed: "Could not write the output files. Check free disk space.",
     HelperFailed: "The Apple Photos helper stopped unexpectedly.",
     HelperMissing: "The Apple Photos helper is missing from this build.",
+    ExportFolderGone:
+      "The folder for exports is gone or its disk is not connected. Connect the disk or choose another folder.",
+    ExportFolderReadOnly:
+      "MagpieCut can't save in this folder. Change its permissions or choose another one.",
     BrowserFailed: "Could not prepare the render browser. Check your internet connection.",
     RenderFailed: "Rendering the MP4 failed.",
     TimelineFailed: "Could not write the timeline file.",
     Unexpected: "Something unexpected went wrong.",
+  },
+  unreadableFiles: {
+    title: (filenames) => {
+      const names = filenames.slice(0, 3).map((name) => `“${name}”`);
+      const rest = filenames.length - names.length;
+      const list = joinEn.format(rest > 0 ? [...names, `${rest} more`] : names);
+      return `${list} ${pluralEn(filenames.length, "is", "are")} damaged or incomplete.`;
+    },
+    description: (count) =>
+      `Remove or replace the shots from ${pluralEn(count, "this file", "these files")}, then try again. You can choose the ${pluralEn(count, "file", "files")} again once you have a whole copy.`,
   },
 };
