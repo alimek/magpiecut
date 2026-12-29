@@ -1,0 +1,31 @@
+import { expect, it } from "vite-plus/test";
+import { frameTime, sourceTime } from "../src/time.ts";
+
+it.each([
+  [24, 1, "1/24s"],
+  [25, 1, "1/25s"],
+  [30, 1, "1/30s"],
+  [48, 1, "1/48s"],
+  [50, 1, "1/50s"],
+  [60, 1, "1/60s"],
+  [24_000, 1001, "1001/24000s"],
+  [30_000, 1001, "1001/30000s"],
+  [48_000, 1001, "1001/48000s"],
+  [60_000, 1001, "1001/60000s"],
+] as const)("keeps %i/%i exact on both clocks", (numerator, denominator, unit) => {
+  const rate = { numerator, denominator };
+  expect(frameTime(1, rate)).toBe(unit);
+  expect(frameTime(numerator * 100, rate)).toBe(`${denominator * 100}s`);
+  expect(sourceTime(Math.round((1000 * denominator) / numerator), rate)).toBe(unit);
+  expect(sourceTime(0, rate)).toBe("0s");
+});
+it("rounds in-points to the nearest source frame, ties forward", () => {
+  const source = { numerator: 25, denominator: 1 };
+  expect(sourceTime(1019, source)).toBe("1s");
+  expect(sourceTime(1020, source)).toBe("26/25s");
+});
+it("anchors on the source clock and advances by film frames", () => {
+  const source = { numerator: 24_000, denominator: 1001 };
+  const film = { numerator: 30_000, denominator: 1001 };
+  expect(sourceTime(42, source, 1, film)).toBe("3003/40000s");
+});
