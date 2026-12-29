@@ -1,3 +1,4 @@
+export { listen } from "./listen.ts";
 export { AudioProvider } from "./audio-provider.ts";
 export type { ProviderError } from "./audio-provider.ts";
 export * from "./errors.ts";

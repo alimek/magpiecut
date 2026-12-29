@@ -65,11 +65,17 @@ export interface FootageScreenProps {
 
 type FootageFilter = "all" | "video" | "photo" | "skipped";
 
+function momentTime(ms: number) {
+  const tenths = Math.round(ms / 100);
+  return `${formatDurationMs(Math.floor(tenths / 10) * 1000)}.${tenths % 10}`;
+}
+
 function isSkippedAsset(desc: AssetDescription | undefined): boolean {
   if (!desc || desc.moments.length === 0) {
     return false;
   }
-  return desc.moments.every((m) => m.quality === "skip");
+  const visual = desc.moments.filter((m) => m.kind !== "sound" && m.kind !== "speech");
+  return visual.length > 0 && visual.every((m) => m.quality === "skip");
 }
 
 function JobProgressBar({
@@ -187,7 +193,8 @@ export function FootageScreen({
       return (
         item.filename.toLowerCase().includes(q) ||
         (desc?.summary.toLowerCase().includes(q) ?? false) ||
-        (desc?.details.toLowerCase().includes(q) ?? false)
+        (desc?.details.toLowerCase().includes(q) ?? false) ||
+        (desc?.moments.some((moment) => moment.summary.toLowerCase().includes(q)) ?? false)
       );
     });
   }, [assets, descriptions, filter, search]);
@@ -509,9 +516,14 @@ export function FootageScreen({
                         className="flex items-start justify-between gap-2 text-xs"
                       >
                         <span className="shrink-0 font-mono text-muted tabular-nums">
-                          {formatDurationMs(moment.startMs)}–{formatDurationMs(moment.endMs)}
+                          {momentTime(moment.startMs)}–{momentTime(moment.endMs)}
                         </span>
-                        <span className="min-w-0 flex-1 text-ink">{moment.summary}</span>
+                        <span className="min-w-0 flex-1 text-ink">
+                          <span className="block text-muted">
+                            {t.footage.momentKind[moment.kind ?? "scene"]}
+                          </span>
+                          {moment.summary}
+                        </span>
                         <span
                           className={
                             moment.quality === "strong"

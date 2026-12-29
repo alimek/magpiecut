@@ -11,6 +11,9 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     "at-ms": { default: [], multiple: true, type: "string" },
+    "start-ms": { type: "string" },
+    "length-ms": { type: "string" },
+    "interval-ms": { type: "string" },
     download: { type: "string" },
     folder: { default: "", type: "string" },
     "max-pixels": { type: "string" },
@@ -36,6 +39,9 @@ if (command === "access") {
 } else if (command === "preview") {
   copyFileSync(stillOf(file), values.output);
   answer({ ...picture, path: values.output, type: "image" });
+} else if (command === "sample") {
+  copyFileSync(stillOf(file), join(values.folder, "0.jpg"));
+  answer({ type: "sample", sheets: [[0]], changes: [], hasAudio: false });
 } else if (command === "frames") {
   for (const atMs of values["at-ms"]) {
     const path = join(values.folder, `${atMs}.jpg`);

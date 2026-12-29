@@ -83,6 +83,8 @@ export type Album = typeof Album.Type;
 /** A stretch of a video worth using, or worth avoiding. */
 export const Moment = Schema.Struct({
   endMs: Milliseconds,
+  /** Older descriptions contain scenes only. Speech holds the spoken word in summary. */
+  kind: Schema.optionalKey(Schema.Literals(["scene", "event", "speech", "sound"])),
   quality: Schema.Literals(["strong", "good", "skip"]),
   startMs: Milliseconds,
   summary: Schema.String,
@@ -104,8 +106,8 @@ export const AssetDescription = Schema.Struct({
   details: Schema.String,
   /** Missing for photos and for videos described before we kept it. */
   framesPerSecond: Schema.optionalKey(Schema.Finite),
-  /** `preview` was enough, or the AI was unsure and needed `high`. */
-  inputQuality: Schema.Literals(["preview", "high"]),
+  /** Quick samples videos sparsely. Preview and high use the same timing at different sizes. */
+  inputQuality: Schema.Literals(["quick", "preview", "high"]),
   model: Schema.String,
   /** Empty for still photos. */
   moments: Schema.Array(Moment),
@@ -115,17 +117,17 @@ export const AssetDescription = Schema.Struct({
 });
 export type AssetDescription = typeof AssetDescription.Type;
 
-export const DescriptionQuality = Schema.Literals(["automatic", "high"]);
+export const DescriptionQuality = Schema.Literals(["quick", "automatic", "high"]);
 export type DescriptionQuality = typeof DescriptionQuality.Type;
-export const DESCRIPTION_PROMPT_VERSION = 1;
+export const DESCRIPTION_PROMPT_VERSION = 2;
 export const needsDescription = (
   description: AssetDescription | undefined,
   quality: DescriptionQuality,
 ): boolean =>
   (description?.promptVersion ?? 0) < DESCRIPTION_PROMPT_VERSION ||
   (description?.promptVersion === DESCRIPTION_PROMPT_VERSION &&
-    quality === "high" &&
-    description.inputQuality === "preview");
+    ((quality !== "quick" && description.inputQuality === "quick") ||
+      (quality === "high" && description.inputQuality !== "high")));
 
 export function descriptionCounts(
   ids: Iterable<AssetId>,

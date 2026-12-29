@@ -126,6 +126,22 @@ export class MediaLibrary extends Context.Service<
       options: PreviewOptions,
     ) => Effect.Effect<ReadonlyArray<FrameImage>, MediaLibraryError>;
 
+    /** A short section with labels relative to its start. The caller owns the temporary folder. */
+    readonly sampleVideo: (
+      asset: MediaAsset,
+      part: { startMs: number; lengthMs: number; intervalMs: number },
+      folder: string,
+      options: PreviewOptions,
+    ) => Effect.Effect<
+      {
+        readonly frames: ReadonlyArray<{ path: string; timesMs: ReadonlyArray<number> }>;
+        readonly changesMs: ReadonlyArray<number>;
+        readonly framesPerSecond?: number;
+        readonly sound?: string;
+      },
+      MediaLibraryError
+    >;
+
     /**
      * Whether a video file breaks off before this position, for example because copying it was
      * stopped. Such a file still opens and gives its full length.
@@ -499,6 +515,31 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     openFiles,
     photosAccess: askAccess("access"),
     requestPhotosAccess: askAccess("request-access"),
+    sampleVideo: Effect.fn("MediaLibrary.sampleVideo")(function* (asset, part, folder, options) {
+      yield* createFolder(folder);
+      const [sample] = yield* ask("sample", [
+        "sample",
+        ...sourceArguments(asset),
+        ...previewArguments(options),
+        "--folder",
+        folder,
+        "--start-ms",
+        String(part.startMs),
+        "--length-ms",
+        String(part.lengthMs),
+        "--interval-ms",
+        String(part.intervalMs),
+      ]).pipe(Semaphore.withPermit(previewSlots));
+      if (!sample) {
+        return yield* new HelperFailed({ message: "magpie-photos returned no sheets" });
+      }
+      return {
+        frames: sample.sheets.map((timesMs, i) => ({ path: join(folder, `${i}.jpg`), timesMs })),
+        changesMs: sample.changes,
+        ...(sample.framesPerSecond && { framesPerSecond: sample.framesPerSecond }),
+        ...(sample.hasAudio && { sound: join(folder, "sound.caf") }),
+      };
+    }),
     withPicture,
     writeFrames,
     writePreview,

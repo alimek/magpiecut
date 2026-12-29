@@ -267,6 +267,7 @@ export interface Messages {
     readonly footerSelected: (selected: number, toDescribe: number, renew: number) => string;
     readonly footerDetails: (alreadyDescribed: number, cloudOnly: number) => string;
     readonly qualityLabel: string;
+    readonly qualityQuick: string;
     readonly qualityAuto: string;
     readonly qualityHigh: string;
     readonly qualityHint: string;
@@ -312,6 +313,7 @@ export interface Messages {
     readonly removeUsedInVersionsNote: (versions: ReadonlyArray<number>) => string;
     readonly removedToast: string;
     readonly momentsHeading: string;
+    readonly momentKind: Readonly<Record<"scene" | "event" | "speech" | "sound", string>>;
     readonly momentQuality: {
       readonly strong: string;
       readonly good: string;

@@ -6,5 +6,7 @@
 	<string>magpie-audio</string>
 	<key>CFBundleName</key>
 	<string>MagpieCut Audio</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>MagpieCut transcribes speech in the videos you choose on this Mac.</string>
 </dict>
 </plist>

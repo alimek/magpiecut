@@ -19,6 +19,7 @@ const entry = (item: string, changes: object = {}) => ({
 
 const moment = (startMs: number, endMs: number) => ({
   endMs,
+  kind: "scene",
   quality: "good",
   startMs,
   summary: "",
@@ -42,7 +43,7 @@ const collect = (
       loaded.push(`${id} ${quality}`);
       return id === options.unreadable || (quality === "high" && id === options.previewOnly)
         ? Effect.fail("unreadable")
-        : Effect.succeed([{ atMs: 0, path: `/frames/${id}-${quality}.jpg` }]);
+        : Effect.succeed({ frames: [{ atMs: 0, path: `/frames/${id}-${quality}.jpg` }] });
     },
     quality: "automatic",
   }).pipe(
@@ -78,6 +79,16 @@ describe("choosing what to describe", () => {
     expect(needsDescription(undefined, "automatic")).toBe(true);
     expect(needsDescription(description("road", { promptVersion: 0 }), "automatic")).toBe(true);
     expect(needsDescription(unversioned, "automatic")).toBe(true);
+  });
+
+  it("renews old scenes and upgrades Quick only when a denser pass is requested", () => {
+    const old = description("road", { promptVersion: 1, inputQuality: "high" });
+    const quick = description("road", { inputQuality: "quick" });
+    expect(needsDescription(old, "quick")).toBe(true);
+    expect(needsDescription(quick, "quick")).toBe(false);
+    expect(needsDescription(quick, "automatic")).toBe(true);
+    expect(needsDescription(quick, "high")).toBe(true);
+    expect(needsDescription(description("road"), "quick")).toBe(false);
   });
 
   it("describes a preview again when the user asks for high quality", () => {
@@ -163,7 +174,7 @@ describe("describing footage", () => {
       const [result] = yield* describeFootage(tool, {
         assets: [asset("road", 5000)],
         existing: new Map(),
-        loadFrames: () => Effect.succeed([{ atMs: 0, path: "/frames/road.jpg" }]),
+        loadFrames: () => Effect.succeed({ frames: [{ atMs: 0, path: "/frames/road.jpg" }] }),
         quality: "automatic",
       }).pipe(Stream.runCollect);
 
