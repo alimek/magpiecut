@@ -54,6 +54,15 @@ These states have no picture here:
 | Recording your own voice                  | [57:10100](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10100) |
 | No access to the microphone               | [57:10115](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-10115) |
 | Your own voice, every state of a line     | [58:11070](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=58-11070) |
+| The first recording, before macOS asks    | [63:13117](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13117) |
+| More for a line                           | [63:13132](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13132) |
+| Choosing a voice                          | [63:13147](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13147) |
+| Choosing a paid voice                     | [63:13162](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13162) |
+| Export, a film for private use            | [63:13177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13177) |
+| Export, a film with a credit              | [63:13194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13194) |
+| The lines that keep a film private        | [63:13211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13211) |
+| Exported, a film for private use          | [63:13226](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13226) |
+| Exported, a film with a credit            | [63:13243](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-13243) |
 | What stays native in macOS                | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
 ## Keeping Figma and code in step
@@ -73,7 +82,7 @@ An agent with the Figma tools can read and edit a frame by its node ID.
 
 ## Native macOS controls
 
-The menu bar, context menus, open and save panels, confirming a transfer to an AI tool or a destructive action, notifications, progress on the Dock icon and the About window come from macOS. They are listed in [one frame](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395). Don't draw or build them again.
+The menu bar, context menus, open and save panels, confirming a transfer to an AI tool, a paid voice or a destructive action, notifications, progress on the Dock icon and the About window come from macOS. They are listed in [one frame](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395). Don't draw or build them again.
 
 ## Components
 
@@ -177,6 +186,9 @@ Drawn first, not in the code yet:
 | ShotInspector              | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535) | “Fill” or “Show the whole picture” for the selected shot             | [`framing.ts`](../../packages/core/src/framing.ts)         |
 | FramedPicture              | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480) | How a picture of another shape sits in the frame                     | [`framing.ts`](../../packages/core/src/framing.ts)         |
 | VoiceLineSource            | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588) | Who speaks a line, and recording it yourself                         | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
+| VoiceOption                | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023) | One voice to choose: what it allows and its price                    | [`voice.ts`](../../packages/core/src/voice.ts)             |
+| CreditLine                 | [63:3158](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3158) | A credit to publish with the film, with “Copy”                       | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
+| LevelMeter                 | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user                               | `packages/ui`, to add                                      |
 | PanelNotice                | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494) | A short note in a narrow panel. Styled text in the app today         | `packages/ui`, to add                                      |
 | Select                     | [57:2605](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2605) | A closed list that opens the menu of macOS. A plain `<select>` today | `packages/ui`, to add                                      |
 | ExternalLinkIcon, StopIcon | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211) | Opens a page in the browser. Stops a recording                       | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add     |
@@ -187,4 +199,4 @@ Four components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, update notices, installation guides, picture framing, the user’s own voice and a tool for each job in Settings. The photo picker runs edge to edge and shows chosen albums one under another. Both export dialogs are wider. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, update notices, installation guides, picture framing, the user’s own voice, what each voice and the whole film may be used for, and a tool for each job in Settings. The photo picker runs edge to edge and shows chosen albums one under another. Both export dialogs are wider. The app doesn't do these yet.
