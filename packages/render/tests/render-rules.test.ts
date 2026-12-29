@@ -11,6 +11,7 @@ import {
   dbToLinearGain,
   needsStillConversion,
   resolveVideoMomentAtFrame,
+  titleMotion,
 } from "../src/rules.ts";
 
 const pal: FrameRate = { denominator: 1, numerator: 25 };
@@ -106,6 +107,38 @@ describe("resolving which source moment is on screen at a frame", () => {
   it("ends the film at the last video clip even when music runs longer", () => {
     const duration = computeCutDurationFrames({ video });
     expect(duration).toBe(90);
+  });
+});
+
+describe("title timing", () => {
+  it("counts the fades from the first and last visible frames", () => {
+    const clip = { style: "opening", durationFrames: 100 } as const;
+    const opening = (frame: number) => titleMotion(clip, frame, 25);
+    expect(opening(0)).toEqual({ opacity: 0, scale: 1.04 });
+    expect(opening(10).opacity).toBeCloseTo(0.5);
+    expect(opening(20)).toEqual({ opacity: 1, scale: 1 });
+    expect(opening(84).opacity).toBe(1);
+    expect(opening(99).opacity).toBe(0);
+  });
+
+  it("rounds a caption fade to whole frames and keeps the words still", () => {
+    const caption = { style: "subtitle", durationFrames: 60 } as const;
+    expect(titleMotion(caption, 3, 25).opacity).toBeCloseTo(0.5);
+    expect(titleMotion(caption, 3, 25).scale).toBe(1);
+    expect(titleMotion(caption, 6, 25).opacity).toBe(1);
+    expect(titleMotion(caption, 56, 25).opacity).toBeCloseTo(0.5);
+  });
+
+  it("leaves at least half of a short title fully visible, down to one frame", () => {
+    for (const durationFrames of [1, 2, 3, 4, 8, 15, 30]) {
+      const clip = { style: "closing", durationFrames } as const;
+      const frames = Array.from({ length: durationFrames }, (_, frame) =>
+        titleMotion(clip, frame, 30),
+      );
+      expect(frames.filter(({ opacity }) => opacity === 1).length).toBeGreaterThanOrEqual(
+        durationFrames / 2,
+      );
+    }
   });
 });
 
