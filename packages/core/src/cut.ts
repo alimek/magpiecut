@@ -160,6 +160,9 @@ export const Brief = Schema.Struct({
 export type Brief = typeof Brief.Type;
 
 export const Project = Schema.Struct({
+  /** Absent on older films with a fixed selection. Null searches all sources. */
+  sourceId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  automaticName: Schema.optionalKey(Schema.Boolean),
   conversation: Schema.optionalKey(Conversation),
   assetIds: Schema.Array(AssetId),
   brief: Brief,

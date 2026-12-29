@@ -342,6 +342,12 @@ export const desktopMethods = {
     S.Struct({ projects: S.Array(Project), damagedCount: S.Int, newerCount: S.Int }),
   ),
   getProject: method([ProjectId], Project),
+  createFilm: method(
+    [S.NonEmptyString.check(S.isMaxLength(4000)), S.NullOr(S.NonEmptyString)],
+    Project,
+  ),
+  renameFilm: method([ProjectId, S.NonEmptyString], Project),
+  deleteFilm: method([ProjectId], S.Void),
   createProject: method([S.String, Brief, ids], Project),
   updateProject: method([ProjectId, S.Struct({ name: S.String, brief: Brief })], Project),
   setFootage: method([ProjectId, ids], Project),
