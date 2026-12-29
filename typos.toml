@@ -10,3 +10,5 @@ extend-exclude = [
 seeked = "seeked"
 # Audio file extension for Core Audio Format.
 caf = "caf"
+# Polish for "dates", in the native dialogs.
+daty = "daty"
