@@ -38,6 +38,8 @@ These states have no picture here:
 | An error                                             | [39:5926](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=39-5926)   |
 | Footage only in iCloud, before describing            | [42:7672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7672)   |
 | Footage only in iCloud, while editing                | [40:8231](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8231)   |
+| A file can’t be found, while editing                 | [76:22956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=76-22956) |
+| A file can’t be found, in Footage                    | [76:22963](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=76-22963) |
 | Export in progress                                   | [40:8921](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=40-8921)   |
 | Voice-over and music                                 | [42:7715](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-7715)   |
 | Voice-over and music, the whole panel                | [42:10113](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10113) |
