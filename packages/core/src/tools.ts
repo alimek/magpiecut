@@ -67,6 +67,8 @@ const Job = S.Struct({
   preference: ToolChoice,
   selected: S.NullOr(ToolId),
   options: S.Array(Option),
+  /** What went wrong last time, until the job works again or the user chooses a tool. */
+  lastFailure: S.NullOr(S.Struct({ tool: ToolId, reason: ToolBlock })),
 });
 const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
 export const Tools = S.Struct({

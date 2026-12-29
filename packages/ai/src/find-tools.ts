@@ -11,7 +11,8 @@ import type { KnownTool } from "./catalog.ts";
 import { macVoices } from "./tools/macos.ts";
 import { temporaryFolder } from "./tools/shared.ts";
 
-const CHECK_TIMEOUT_MS = 3000;
+// Reading an allowance goes over the network. A slow answer must not look like a missing tool.
+const CHECK_TIMEOUT_MS = 15_000;
 const PICTURE_TIMEOUT_MS = 5 * 60_000;
 
 // Codex maintains this catalog for its model picker. A fresh install can lack it.

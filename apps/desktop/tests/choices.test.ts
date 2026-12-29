@@ -132,14 +132,16 @@ describe("permission to use a tool", () => {
     expect(tools.jobs.every((job) => job.selected === null)).toBe(true);
   });
 
-  it("keeps a failed job paused while offering another tool and leaves other jobs alone", () => {
-    const tools = assignments(
-      [codex, google],
-      {},
-      new Map([["describe", { tool: "codex", reason: "signedOut" }]]),
-    );
+  it("stays with the tool that failed, and never moves its job to another one", () => {
+    const failed = new Map([["describe", { tool: "codex", reason: "failed" }]] as const);
+    expect(assignments([codex, google], {}, failed).describe?.tool).toBe("codex");
+    // Another tool now comes first in the order of preference.
+    const claude = { ...available, id: "claude" as const };
+    expect(assignments([claude, codex], {}, failed).describe?.tool).toBe("codex");
+
+    const tools = assignments([{ ...codex, blocked: "signedOut" }, google], {}, failed);
     expect(tools.describe).toBeNull();
-    expect(tools.plan?.tool).toBe("codex");
+    expect(tools.plan?.tool).toBe("antigravity");
     expect(tools.jobs.find((job) => job.role === "describe")?.options).toContainEqual(
       expect.objectContaining({ id: "antigravity", blocked: null }),
     );

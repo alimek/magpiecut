@@ -56,17 +56,16 @@ export function assignments(
   const jobs = ToolRole.literals.map((role) => {
     const preference = preferences[role] === undefined ? "automatic" : preferences[role];
     const failure = failures.get(role);
-    const options = toolOptions(role, installed).map((option) =>
-      failure?.tool === option.id && !option.blocked
-        ? { ...option, blocked: failure.reason }
-        : option,
-    );
-    // Pause automatic after a failed transfer. Show other options, but wait for a new choice.
+    const options = toolOptions(role, installed);
+    // After a failure, automatic stays with the same tool. The user can try again, but nothing
+    // goes to another service until they choose it.
+    const wanted = preference === "automatic" && failure ? failure.tool : preference;
     return {
       role,
       preference,
       options,
-      selected: failure ? null : selectTool(options, preference),
+      selected: selectTool(options, wanted),
+      lastFailure: failure ?? null,
     };
   });
   const selected = (role: ToolRole) => jobs.find((job) => job.role === role)?.selected;
@@ -94,8 +93,19 @@ export function editing(
   audioHelper: string,
 ) {
   const failures = new Map<ToolRole, Failure>();
-  const inventory = Effect.gen(function* () {
-    const tools = yield* discoverTools(audioHelper);
+  let found: Effect.Success<ReturnType<typeof discoverTools>> | undefined;
+  const discover = discoverTools(audioHelper).pipe(
+    Effect.tap((tools) =>
+      Effect.sync(() => {
+        found = tools;
+      }),
+    ),
+  );
+  // Reading the remaining allowance takes seconds and a connection. Every return to the window
+  // looks again, so a click or a job uses what that found.
+  const known = Effect.suspend(() => (found ? Effect.succeed(found) : discover));
+  const withChoices = Effect.fnUntraced(function* (search: typeof discover) {
+    const tools = yield* search;
     const choices = assignments(
       tools.map((t) => t.info),
       yield* store.preferences,
@@ -105,7 +115,7 @@ export function editing(
   });
   // A background notification is not consent. The current screens may not be listening.
   let shown: typeof Tools.Type | undefined;
-  const refreshTools = inventory.pipe(Effect.map(({ choices }) => choices));
+  const refreshTools = withChoices(discover).pipe(Effect.map(({ choices }) => choices));
   const getTools = refreshTools.pipe(
     Effect.tap((choices) =>
       Effect.sync(() => {
@@ -114,7 +124,7 @@ export function editing(
     ),
   );
   const chooseTool = Effect.fnUntraced(function* (role: ToolRole, id: ToolChoice) {
-    const { tools } = yield* inventory;
+    const tools = yield* known;
     const installed = tools.map((t) => t.info);
     if (id && id !== "automatic") {
       if (selectTool(toolOptions(role, installed), id) !== id) {
@@ -128,7 +138,7 @@ export function editing(
     return shown;
   });
   const select = Effect.fnUntraced(function* (role: "describe" | "plan") {
-    const { tools, choices } = yield* inventory;
+    const { tools, choices } = yield* withChoices(known);
     const assignment = choices[role];
     const tool = tools.find((item) => item.info.id === assignment?.tool);
     if (!assignment || !tool || (shown && shown[role]?.tool !== assignment.tool)) {
@@ -211,6 +221,7 @@ export function editing(
           report("describing", ++done, total);
         }),
       ),
+      Effect.tap(() => Effect.sync(() => failures.delete("describe"))),
       Effect.tapErrorTag("ToolFailed", remember("describe")),
       Effect.tapErrorTag("ToolTimedOut", remember("describe")),
     );
@@ -256,9 +267,13 @@ export function editing(
         ? reviseCut(tool, { ...options, from, instruction: revision.instruction })
         : planCut(tool, options).pipe(Effect.map((cut) => ({ cut, changes: [] })));
     const { cut, changes } = yield* planning.pipe(
+      Effect.tap(() => Effect.sync(() => failures.delete("plan"))),
       Effect.tapErrorTag("ToolFailed", remember("plan")),
       Effect.tapErrorTag("ToolTimedOut", remember("plan")),
     );
+    if (!pictureSkipped && cut.graphics.length > (from?.graphics.length ?? 0)) {
+      failures.delete("pictures");
+    }
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
     publish({
       _tag: "CutReady",

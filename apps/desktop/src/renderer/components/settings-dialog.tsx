@@ -98,7 +98,7 @@ export function SettingsDialog({
                 <span className="text-md text-ink">{t.settings.describeRole}</span>
                 <SegmentedControl
                   ariaLabel={t.settings.describeRole}
-                  value={tools.describe?.tool ?? describeOptions[0]?.value ?? ""}
+                  value={tools.describe?.tool ?? ""}
                   onValueChange={(value) => handleRole("describe", value)}
                   options={describeOptions}
                 />
@@ -110,7 +110,7 @@ export function SettingsDialog({
                 <span className="text-md text-ink">{t.settings.planRole}</span>
                 <SegmentedControl
                   ariaLabel={t.settings.planRole}
-                  value={tools.plan?.tool ?? planOptions[0]?.value ?? ""}
+                  value={tools.plan?.tool ?? ""}
                   onValueChange={(value) => handleRole("plan", value)}
                   options={planOptions}
                 />
@@ -122,7 +122,7 @@ export function SettingsDialog({
                 <span className="text-md text-ink">{t.settings.picturesRole}</span>
                 <SegmentedControl
                   ariaLabel={t.settings.picturesRole}
-                  value={tools.pictures ?? pictureOptions[0]?.value ?? ""}
+                  value={tools.pictures ?? ""}
                   onValueChange={(value) => handleRole("pictures", value)}
                   options={pictureOptions}
                 />

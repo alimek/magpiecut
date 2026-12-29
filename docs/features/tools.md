@@ -5,7 +5,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 ## Rules
 
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
-- A failed tool does not send footage or prompts to a second service. The person can choose another tool, retry their choice or turn the job off. A change of tool never starts a job.
+- A failed tool does not send footage or prompts to a second service. The job stays with that tool, so the person can try again, choose another one or turn the job off. `lastFailure` says what went wrong. A change of tool never starts a job.
 - During planning or a correction, the editor asks for artwork only when requested. A picture has a description, a start time and a length within its scene. Up to three scenes can get one new picture each. A previous graphic follows its scene.
 - Only a running job can make new graphics. Cancelling stops the process group. If generation fails, the remaining pictures are skipped and the cut is saved with the successful ones. An opaque cutout, an empty image and a success message without a readable PNG all count as failures.
 - Codex and Antigravity retain copies. Antigravity retains conversations too. MagpieCut preserves original image bytes and saves the applicable terms with each graphic. The plan cannot name input or output files. Reference editing is available to the adapters. There is no reference picker yet.
