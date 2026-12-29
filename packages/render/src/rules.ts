@@ -5,6 +5,7 @@ import type {
   FrameRate,
   MusicClip,
   ResolvedMedia,
+  TitleClip,
   VideoClip,
   VoiceClip,
 } from "@magpiecut/core";
@@ -150,6 +151,25 @@ const smoothCosine = (t: number): number => {
   const clamped = Math.max(0, Math.min(1, t));
   return 0.5 - 0.5 * Math.cos(Math.PI * clamped);
 };
+
+/** Keep at least half the clip at full strength, even when trimmed at the end of the film. */
+export function titleMotion(
+  { style, durationFrames }: Pick<TitleClip, "style" | "durationFrames">,
+  frame: number,
+  fps: number,
+) {
+  const fade = (seconds: number, elapsed: number) => {
+    const frames = Math.min(Math.round(seconds * fps), Math.floor(durationFrames / 4));
+    return frames === 0 ? 1 : smoothCosine(elapsed / frames);
+  };
+  const caption = style === "subtitle";
+  const enter = fade(caption ? 0.25 : 0.8, frame);
+  const exit = fade(caption ? 0.25 : 0.6, durationFrames - 1 - frame);
+  return {
+    opacity: enter * exit,
+    scale: style === "opening" ? 1 + 0.04 * (1 - enter) : 1,
+  };
+}
 
 /**
  * Returns the ducking multiplier in `[duckLinear, 1]` at `timelineFrame`.
