@@ -434,6 +434,64 @@ const SAME_SHOT_GAP_MS = 1000;
 
 const seconds = (value: number) => `${Math.round(value * 10) / 10} s`;
 
+/** Plans number shots from one, while chat addresses the zero-based indices in read_film. */
+export function explainCutProblems(
+  problems: ReadonlyArray<CutProblem>,
+  { video, fadeInFrames, fadeOutFrames }: Pick<Cut, "video" | "fadeInFrames" | "fadeOutFrames">,
+  footage: Footage,
+  frameRate: FrameRate,
+  mode: "plan" | "chat",
+): Array<DraftProblem> {
+  const indices = new Map(video.map((shot, index) => [shot.id, index]));
+  const shot = (index: number) => (mode === "chat" ? `shot index ${index}` : `shot ${index + 1}`);
+  const at = (frame: number) => seconds(framesToMs(frame, frameRate) / 1000);
+  const explain = (problem: CutProblem): string => {
+    const index = "id" in problem ? (indices.get(problem.id) ?? -1) : -1;
+    switch (problem._tag) {
+      case "MissingHandle":
+        return `The transition needs ${problem.missingMs} ms more footage ${problem.side} ${shot(index)}. Shorten the transition or adjust the trim.`;
+      case "TransitionOnFirstShot":
+        return "The first shot cannot have an incoming transition. Use a film fade instead.";
+      case "TransitionsOverlap": {
+        const edges = [
+          index === 0
+            ? fadeInFrames && "opening fade"
+            : video[index]?.transitionIn && `transition into ${shot(index)}`,
+          index === video.length - 1
+            ? fadeOutFrames && "closing fade"
+            : video[index + 1]?.transitionIn && `transition into ${shot(index + 1)}`,
+        ].filter(Boolean);
+        return `The ${edges.join(" and ")} ${edges.length === 2 ? "overlap on" : "exceeds"} ${shot(index)} by ${Math.ceil(framesToMs(problem.excessFrames, frameRate))} ms. Shorten ${edges.length === 2 ? "one of them" : "it"}.`;
+      }
+      case "SoundFadesOverlap":
+        return `Sound fades overlap by ${Math.ceil(framesToMs(problem.excessFrames, frameRate))} ms on ${shot(index)}. Shorten them.`;
+      case "StillHasSound":
+        return `The still at ${shot(index)} has no sound. Set sound to null.`;
+      case "StillHasSpeed":
+        return `The still at ${shot(index)} has no playback speed. Set speedPercent to null and trim its duration instead.`;
+      case "EmptyFilm":
+        return "The film has no shots.";
+      case "GapInVideo":
+        return `Nothing is on screen at ${at(problem.atFrame)}.`;
+      case "OverlappingVideo":
+        return `Two shots overlap at ${at(problem.atFrame)}.`;
+      case "PastEndOfSource": {
+        const [ref, source] = [...footage].find(([, asset]) => asset.id === problem.assetId) ?? [];
+        return `A shot of ${ref} runs ${problem.overrunMs} ms past its end. startMs + durationMs × playback rate may be at most ${source?.durationMs}.`;
+      }
+      case "UnknownAsset":
+        return mode === "plan"
+          ? `There is no footage called "${problem.assetId}".`
+          : "Use a reference from the available footage.";
+    }
+  };
+  return problems.map((problem) => ({
+    blocking: true,
+    message: explain(problem),
+    ...(problem._tag === "MissingHandle" && { missingHandle: true }),
+  }));
+}
+
 export const findDraftProblems = (
   draft: Draft,
   cut: Cut,
@@ -445,39 +503,13 @@ export const findDraftProblems = (
   const refs = new Map([...footage].map(([ref, { id }]) => [id, ref]));
   const at = (frame: number) => seconds(framesToMs(frame, frameRate) / 1000);
 
-  const shotNumbers = new Map(cut.video.map((shot, index) => [shot.id, index + 1]));
-  const explain = (problem: CutProblem): string => {
-    switch (problem._tag) {
-      case "MissingHandle":
-        return `The transition needs ${problem.missingMs} ms more footage ${problem.side} shot ${shotNumbers.get(problem.id)}. Shorten the transition or adjust the trim.`;
-      case "TransitionOnFirstShot":
-        return "Use fadeInFrames on the film. The first shot cannot have a transitionIn.";
-      case "TransitionsOverlap":
-        return `Transitions or film fades overlap on ${shotNumbers.get(problem.id)}. Shorten them.`;
-      case "SoundFadesOverlap":
-        return `Sound fades exceed the duration of shot ${shotNumbers.get(problem.id)}.`;
-      case "StillHasSound":
-      case "StillHasSpeed":
-        return `The still shot ${shotNumbers.get(problem.id)} needs null sound and speedPercent.`;
-      case "EmptyFilm":
-        return "The film has no shots.";
-      case "GapInVideo":
-        return `Nothing is on screen at ${at(problem.atFrame)}.`;
-      case "OverlappingVideo":
-        return `Two shots overlap at ${at(problem.atFrame)}.`;
-      case "PastEndOfSource": {
-        const length = assets.get(problem.assetId)?.durationMs;
-        return `A shot of ${refs.get(problem.assetId)} runs ${problem.overrunMs} ms past its end. startMs + durationMs × playback rate may be at most ${length}.`;
-      }
-      case "UnknownAsset":
-        return `There is no footage called "${problem.assetId}".`;
-    }
-  };
-  const blocking: Array<DraftProblem> = findCutProblems(cut, assets, frameRate).map((problem) => ({
-    blocking: true,
-    message: explain(problem),
-    ...(problem._tag === "MissingHandle" && { missingHandle: true }),
-  }));
+  const blocking = explainCutProblems(
+    findCutProblems(cut, assets, frameRate),
+    cut,
+    footage,
+    frameRate,
+    "plan",
+  );
   for (const scene of draft.scenes) {
     if (scene.shots.length === 0) {
       blocking.push({ blocking: true, message: `Scene "${scene.name}" has no shots.` });

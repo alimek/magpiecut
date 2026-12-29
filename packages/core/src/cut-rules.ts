@@ -10,12 +10,12 @@ export type CutProblem =
       readonly missingMs: number;
     }
   | {
-      readonly _tag:
-        | "TransitionOnFirstShot"
-        | "TransitionsOverlap"
-        | "SoundFadesOverlap"
-        | "StillHasSound"
-        | "StillHasSpeed";
+      readonly _tag: "TransitionsOverlap" | "SoundFadesOverlap";
+      readonly excessFrames: number;
+      readonly id: ClipId;
+    }
+  | {
+      readonly _tag: "TransitionOnFirstShot" | "StillHasSound" | "StillHasSpeed";
       readonly id: ClipId;
     }
   | { readonly _tag: "EmptyFilm" }
@@ -121,10 +121,18 @@ export const findCutProblems = (
       problems.push({ _tag: "TransitionOnFirstShot", id });
     }
     if (enter + leave > durationFrames) {
-      problems.push({ _tag: "TransitionsOverlap", id });
+      problems.push({
+        _tag: "TransitionsOverlap",
+        id,
+        excessFrames: enter + leave - durationFrames,
+      });
     }
     if (sound && sound.fadeInFrames + sound.fadeOutFrames > durationFrames) {
-      problems.push({ _tag: "SoundFadesOverlap", id });
+      problems.push({
+        _tag: "SoundFadesOverlap",
+        id,
+        excessFrames: sound.fadeInFrames + sound.fadeOutFrames - durationFrames,
+      });
     }
     const asset = assets.get(clip.assetId);
     if (!asset) {

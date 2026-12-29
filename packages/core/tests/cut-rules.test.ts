@@ -112,8 +112,8 @@ it("keeps film fades and transitions apart even when both pictures are stills", 
   const video = [first, last];
   expect(findCutProblems({ video, fadeInFrames: 6, fadeOutFrames: 6 }, footage, pal)).toEqual([]);
   expect(findCutProblems({ video, fadeInFrames: 7, fadeOutFrames: 7 }, footage, pal)).toEqual([
-    { _tag: "TransitionsOverlap", id: first.id },
-    { _tag: "TransitionsOverlap", id: last.id },
+    { _tag: "TransitionsOverlap", excessFrames: 1, id: first.id },
+    { _tag: "TransitionsOverlap", excessFrames: 1, id: last.id },
   ]);
 });
 

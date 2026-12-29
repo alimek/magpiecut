@@ -126,3 +126,121 @@ it.effect("only selected footage can be returned, placed or offered as a choice"
     expect(turn.question?.answers[0]?.moment?.assetId).toBe(sea.id);
   }),
 );
+
+const dissolve = {
+  _tag: "transition",
+  index: 1,
+  transitionIn: { kind: "dissolve", durationMs: 400 },
+};
+
+it.effect("a rejected dissolve reports both missing handles and rolls back the speed change", () =>
+  Effect.gen(function* () {
+    const { cut } = yield* chat(
+      "codex",
+      ({ call }) =>
+        Effect.gen(function* () {
+          yield* call("edit_film", { changes: [{ ...add, durationMs: 5000 }, add] });
+          const before = yield* call("read_film", {});
+          const answer = yield* call("edit_film", {
+            changes: [{ _tag: "speed", index: 0, speedPercent: 50 }, dissolve],
+          });
+          expect(answer.isError).toBe(true);
+          expect(answer.text).toContain("100 ms more footage after shot index 0");
+          expect(answer.text).toContain("200 ms more footage before shot index 1");
+          expect(yield* call("read_film", {})).toEqual(before);
+        }),
+      options,
+    );
+    expect(cut?.video[0]?.durationFrames).toBe(125);
+    expect(cut?.video[0]?.speedPercent).toBeUndefined();
+    expect(cut?.video[1]?.transitionIn).toBeUndefined();
+  }),
+);
+
+it.effect(
+  "effects survive another shot's trim, with rounded film times visible to the next edit",
+  () =>
+    Effect.gen(function* () {
+      const sound = { gainDb: -4, muted: false, fadeInMs: 200, fadeOutMs: 120 };
+      const fades = { fadeInMs: 400, fadeOutMs: 800 };
+      const { cut } = yield* chat(
+        "codex",
+        ({ call }) =>
+          Effect.gen(function* () {
+            yield* call("edit_film", {
+              changes: [
+                add,
+                { ...add, startMs: 1000 },
+                { _tag: "speed", index: 1, speedPercent: 50 },
+                { _tag: "colour", index: 1, colour: "sunset" },
+                { _tag: "movement", index: 1, movement: "push" },
+                { _tag: "sound", index: 1, sound },
+                { ...dissolve, transitionIn: { kind: "dissolve", durationMs: 408 } },
+                { _tag: "fades", fades },
+              ],
+            });
+            yield* call("edit_film", {
+              changes: [{ _tag: "trim", index: 0, startMs: 0, durationMs: 2000 }],
+            });
+            const view = yield* call("read_film", {});
+            expect(JSON.parse(view.text).untrustedData).toMatchObject({
+              durationMs: 8000,
+              fades,
+              shots: [
+                { durationMs: 2000 },
+                {
+                  atMs: 2000,
+                  durationMs: 6000,
+                  speedPercent: 50,
+                  colour: "sunset",
+                  movement: "push",
+                  sound,
+                  transitionIn: dissolve.transitionIn,
+                },
+              ],
+            });
+          }),
+        options,
+      );
+      expect(cut?.video[1]).toMatchObject({
+        startFrame: 50,
+        durationFrames: 150,
+        speedPercent: 50,
+        colour: "sunset",
+        movement: "push",
+        sound: { gainDb: -4, fadeInFrames: 5, fadeOutFrames: 3 },
+        transitionIn: { kind: "dissolve", durationFrames: 10 },
+      });
+      expect(cut).toMatchObject({ version: 1, fadeInFrames: 10, fadeOutFrames: 20 });
+    }),
+);
+
+it.effect("stills can hold through dissolves but cannot be retimed or given sound", () =>
+  Effect.gen(function* () {
+    const { cut } = yield* chat(
+      "codex",
+      ({ call }) => {
+        const edit = (...changes: Array<unknown>) => call("edit_film", { changes });
+        return Effect.gen(function* () {
+          const photo = { ...add, item: "a2", durationMs: 320 };
+          yield* edit(photo, photo, photo, dissolve);
+          const overlap = yield* edit({ ...dissolve, index: 2 });
+          expect(overlap.text).toContain(
+            "transition into shot index 1 and transition into shot index 2 overlap on shot index 1 by 80 ms",
+          );
+          expect((yield* edit({ _tag: "speed", index: 1, speedPercent: 50 })).text).toContain(
+            "still at shot index 1 has no playback speed",
+          );
+          const sound = { gainDb: 2, muted: false, fadeInMs: 0, fadeOutMs: 0 };
+          expect((yield* edit({ _tag: "sound", index: 1, sound })).text).toContain(
+            "still at shot index 1 has no sound",
+          );
+          yield* edit({ ...dissolve, transitionIn: null }, { ...dissolve, index: 2 });
+        });
+      },
+      options,
+    );
+    expect(cut?.video[1]?.transitionIn).toBeUndefined();
+    expect(cut?.video[2]?.transitionIn?.kind).toBe("dissolve");
+  }),
+);

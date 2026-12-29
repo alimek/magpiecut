@@ -1,19 +1,16 @@
 import { Result, Schema } from "effect";
 import { findCutProblems } from "./cut-rules.ts";
 import type { CutProblem } from "./cut-rules.ts";
+import { Cut, ClipId, VideoClip } from "./cut.ts";
 import {
-  Cut,
-  ClipId,
-  VideoClip,
+  playbackRate,
   Colour,
   Movement,
   SpeedPercent,
   Transition,
   ShotSound,
   FadeFrames,
-} from "./cut.ts";
-
-import { playbackRate } from "./effects.ts";
+} from "./effects.ts";
 import { layMusic, musicOf } from "./music.ts";
 import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
 
@@ -61,6 +58,8 @@ export type EditError =
   | {
       readonly _tag: "InvalidVideo" | "MissingHandle";
       readonly problems: ReadonlyArray<CutProblem>;
+      /** Proposed order, so an error can identify a shot even after a move or insertion. */
+      readonly proposed: Pick<Cut, "video" | "fadeInFrames" | "fadeOutFrames">;
     };
 
 const end = (item: Placement) => item.startFrame + item.durationFrames;
@@ -233,11 +232,18 @@ export function editCut(
     edit._tag === "SetFilmFades"
       ? { fadeInFrames: edit.fadeInFrames, fadeOutFrames: edit.fadeOutFrames }
       : {};
-  const problems = findCutProblems({ ...cut, ...fades, video }, context.assets, context.frameRate);
+  const proposed = {
+    video,
+    fadeInFrames: cut.fadeInFrames ?? 0,
+    fadeOutFrames: cut.fadeOutFrames ?? 0,
+    ...fades,
+  };
+  const problems = findCutProblems(proposed, context.assets, context.frameRate);
   if (problems.length) {
     return Result.fail({
       _tag: problems.some((p) => p._tag === "MissingHandle") ? "MissingHandle" : "InvalidVideo",
       problems,
+      proposed,
     });
   }
   if (

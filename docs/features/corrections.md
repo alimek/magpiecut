@@ -28,4 +28,8 @@ A film keeps completed turns with the project. Changing tools preserves the conv
 
 Each edit checks a whole list of changes. Shots can be added, moved, trimmed, replaced or removed. Titles, voice lines and the music brief can be replaced. Failed lists leave the draft as it was. A successful turn saves its edits together as one version. Cancellation discards the turn until the final atomic save starts.
 
+Chat can change speed, colour, movement, shot sound, the transition into a shot and the film’s opening and closing fades. Set an effect to null to clear it. Chat reads and writes lengths in milliseconds. The app rounds them to film frames and reports the resulting times when the editor reads the draft again.
+
+If a transition needs more footage, the reply identifies each affected shot by its zero-based index and gives the missing milliseconds before or after it. Overlapping transitions and fades report the excess time. The editor can correct the list and try again without losing earlier accepted edits in the turn.
+
 Subscribe to `onJobEvent` before calling `chat(projectId, version, request, tool)`. Use null for a new film. The job reports searches, reads, frame requests, staged edits, text and questions through `Chat` events. Only `CutReady` announces a saved version. Read `getProject` for the conversation and use `cancelJob` to stop a turn.

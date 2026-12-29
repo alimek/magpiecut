@@ -1,3 +1,4 @@
+import { Colour, FadeFrames, Movement, ShotSound, SpeedPercent, Transition } from "./effects.ts";
 import { Conversation } from "./chat.ts";
 import { Schema } from "effect";
 import { UseTerms } from "./voice.ts";
@@ -18,30 +19,6 @@ const placement = {
   id: ClipId,
   startFrame: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 };
-
-export const FadeFrames = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-export const SpeedPercent = Schema.Int.check(Schema.isBetween({ minimum: 25, maximum: 400 }));
-export const Transition = Schema.Struct({
-  kind: Schema.Literals(["dissolve", "dipBlack", "dipWhite"]),
-  durationFrames: Schema.Int.check(Schema.isGreaterThanOrEqualTo(2)),
-});
-const correction = Schema.Finite.check(Schema.isBetween({ minimum: -100, maximum: 100 }));
-export const Colour = Schema.Union([
-  Schema.Literals(["sunset", "cool", "mono"]),
-  Schema.Struct({
-    brightness: correction,
-    contrast: correction,
-    saturation: correction,
-    warmth: correction,
-  }),
-]);
-export const Movement = Schema.Literals(["push", "pull", "panLeft", "panRight", "static"]);
-export const ShotSound = Schema.Struct({
-  gainDb: Schema.Finite.check(Schema.isBetween({ minimum: -60, maximum: 12 })),
-  muted: Schema.Boolean,
-  fadeInFrames: FadeFrames,
-  fadeOutFrames: FadeFrames,
-});
 
 export const VideoClip = Schema.Struct({
   ...placement,

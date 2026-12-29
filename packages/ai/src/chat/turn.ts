@@ -168,6 +168,7 @@ export const chat = Effect.fnUntraced(function* (
               height,
               durationMs,
               ...(kind === "livePhoto" && { movingItem: item + "-video" }),
+              framesPerSecond: note?.framesPerSecond,
               summary: note?.summary,
               details: note?.details,
               moments: note?.moments,
