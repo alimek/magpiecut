@@ -15,6 +15,8 @@ _Design mock-up with generated pictures._
 - To describe footage, MagpieCut sends small frames to the AI tool you choose. Nothing is sent before you pick what to describe.
 - The voice-over is spoken by a macOS voice on your Mac. Music is a file you choose and is copied into the film's folder. **You are responsible for having the rights to use it.**
 
+What works today is in [docs/features](docs/features/README.md).
+
 ## Requirements
 
 - macOS 14 or later
