@@ -29,6 +29,18 @@ export const ShotSound = Schema.Struct({
 export const playbackRate = (clip: Pick<VideoClip, "speedPercent">) =>
   (clip.speedPercent ?? 100) / 100;
 
+/** The sound a shot plays with. Live Photos and shots at a changed speed are silent
+ * until somebody chooses a level: their snippets of speech and music come out distorted. */
+export const soundOf = (
+  clip: Pick<VideoClip, "livePart" | "sound" | "speedPercent">,
+): typeof ShotSound.Type =>
+  clip.sound ?? {
+    gainDb: 0,
+    muted: clip.livePart === "video" || playbackRate(clip) !== 1,
+    fadeInFrames: 0,
+    fadeOutFrames: 0,
+  };
+
 /** Spare film frames before and after the edit. The incoming shot owns the odd frame. */
 export function handles(clip: VideoClip, next?: VideoClip) {
   return {

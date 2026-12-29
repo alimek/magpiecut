@@ -3,6 +3,7 @@ import {
   colourValues,
   handles,
   playbackRate,
+  soundOf,
   pictureLayout,
   titlePlacement,
 } from "@magpiecut/core";
@@ -128,7 +129,7 @@ const Picture: React.FC<PictureProps> = ({ clip, media, src, film, before, outgo
             <Img onImageFrame={onPicture} src={broken ? lost : src} style={style} />
           ) : (
             <OffthreadVideo
-              muted={!media.hasAudio || clip.sound?.muted === true}
+              muted={!media.hasAudio || soundOf(clip).muted}
               playbackRate={rate}
               useWebAudioApi={amplify}
               crossOrigin={amplify ? "anonymous" : undefined}

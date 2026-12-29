@@ -1,6 +1,6 @@
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { pictureLayout, titlePlacement, handles } from "@magpiecut/core";
+import { pictureLayout, titlePlacement, handles, soundOf } from "@magpiecut/core";
 import { Result } from "effect";
 import type {
   AssetId,
@@ -233,7 +233,7 @@ export function exportFcpxml(
     if (opacity) {
       children.push(tag("adjust-blend", {}, opacity));
     }
-    if (source.hasAudio && clip.sound && !clip.sound.muted) {
+    if (source.hasAudio && clip.sound && !soundOf(clip).muted) {
       const { gainDb, fadeInFrames, fadeOutFrames } = clip.sound;
       children.push(
         tag(
@@ -311,7 +311,7 @@ export function exportFcpxml(
         {
           ref,
           name: clip.label,
-          srcEnable: rate && clip.sound?.muted ? "video" : undefined,
+          srcEnable: rate && soundOf(clip).muted ? "video" : undefined,
           offset: time(clip.startFrame),
           start: local(clip.startFrame),
           duration: time(clip.durationFrames),

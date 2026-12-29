@@ -9,6 +9,7 @@ import {
   layVoice,
   msToFrames,
   musicOf,
+  soundOf,
   sourceSpanMs,
 } from "@magpiecut/core";
 import type {
@@ -56,7 +57,7 @@ export function trimmedIds(previous: Cut, cut: Cut, context: EditContext) {
 export function splitSpeech(cut: Cut, { descriptions, frameRate }: EditContext) {
   const warnings = [];
   for (const [index, shot] of cut.video.entries()) {
-    if (shot.sound?.muted || shot.livePart === "photo") {
+    if (soundOf(shot).muted || shot.livePart === "photo") {
       continue;
     }
     const start = shot.sourceInMs;
@@ -71,6 +72,13 @@ export function splitSpeech(cut: Cut, { descriptions, frameRate }: EditContext) 
     }
   }
   return warnings;
+}
+
+function shotSound(shot: Cut["video"][number], ms: (frames: number) => number) {
+  const { gainDb, muted, fadeInFrames, fadeOutFrames } = soundOf(shot);
+  return shot.sound || muted
+    ? { gainDb, muted, fadeInMs: ms(fadeInFrames), fadeOutMs: ms(fadeOutFrames) }
+    : null;
 }
 
 export function filmView(
@@ -101,14 +109,7 @@ export function filmView(
       transitionIn: shot.transitionIn
         ? { kind: shot.transitionIn.kind, durationMs: ms(shot.transitionIn.durationFrames) }
         : null,
-      sound: shot.sound
-        ? {
-            gainDb: shot.sound.gainDb,
-            muted: shot.sound.muted,
-            fadeInMs: ms(shot.sound.fadeInFrames),
-            fadeOutMs: ms(shot.sound.fadeOutFrames),
-          }
-        : null,
+      sound: shotSound(shot, ms),
       startMs: shot.sourceInMs,
       durationMs: ms(shot.durationFrames),
       atMs: ms(shot.startFrame),
