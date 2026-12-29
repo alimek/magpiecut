@@ -1,6 +1,8 @@
 import type {
   AssetId,
+  Cut,
   CutEdit,
+  ClipId,
   DescriptionQuality,
   DesktopApi,
   DesktopError,
@@ -27,13 +29,18 @@ import { useEditSession } from "./hooks/use-edit-session.ts";
 import { useLiveValue } from "./hooks/live-value.ts";
 import type { LiveValue } from "./hooks/live-value.ts";
 import { useJobs } from "./hooks/use-jobs.ts";
-import type { JobProgress } from "./hooks/use-jobs.ts";
+import { useOwnVoice } from "./hooks/use-own-voice.ts";
+import type { EndedJob, JobProgress } from "./hooks/use-jobs.ts";
 import { useProjects } from "./hooks/use-projects.ts";
 import { useUpdates } from "./hooks/use-updates.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
 import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
+import { carryDrafts, changeDraft, NO_LINE_DRAFTS } from "./rules/voice-drafts.ts";
+import type { VoiceDrafts } from "./rules/voice-drafts.ts";
 import { EditScreen } from "./screens/edit-screen.tsx";
+import type { LeftTab } from "./screens/edit-screen.tsx";
+import type { Narration } from "./screens/edit/audio-panel.tsx";
 import { ExportDialog } from "./screens/export-dialog.tsx";
 import type { ExportInfoState } from "./screens/export-dialog.tsx";
 import { ExportedDialog } from "./screens/exported-dialog.tsx";
@@ -101,6 +108,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const toaster = useMemo(() => createToastController(), []);
 
   const [activeTab, setActiveTab] = useState<ScreenTab>("film");
+  // Kept here, because the edit screen goes away when another tab opens.
+  const [editTab, setEditTab] = useState<LeftTab>("script");
+  // The lines that limit the film stay marked until the user leaves them.
+  const [limitsShownFrom, setLimitsShownFrom] = useState<ClipId | null>(null);
+  const [voiceDrafts, setVoiceDrafts] = useState<VoiceDrafts>(() => new Map());
+  const [filmUnsaved, setFilmUnsaved] = useState(false);
   const [pickPhotosOpen, setPickPhotosOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -157,6 +170,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     language,
     onError: showError,
     onWarning: showWarning,
+    onUnsavedChange: setFilmUnsaved,
     onProjectLoaded: useCallback((project) => {
       const latest = project.cuts.at(-1);
       setCutVersionRef.current(latest ? latest.version : null);
@@ -164,11 +178,23 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     t,
   });
 
+  const { appendCutToProject } = proj;
+  const showCut = useCallback(
+    (projectId: ProjectId, cut: Cut, from: Cut) => {
+      appendCutToProject(projectId, cut);
+      setVoiceDrafts((prev) => carryDrafts(prev, from.id, cut));
+    },
+    [appendCutToProject],
+  );
+  const showEditTab = useCallback((tab: LeftTab) => {
+    setEditTab(tab);
+    setLimitsShownFrom(null);
+  }, []);
   const edit = useEditSession({
     api,
     activeProject: proj.activeProject,
     voiceLanguage: proj.brief.voiceLanguage,
-    onCutCreated: proj.appendCutToProject,
+    onCutCreated: showCut,
     onError: showError,
   });
 
@@ -178,13 +204,29 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     activeProjectIdRef.current = proj.activeProjectId;
   }, [edit.setActiveCutVersion, edit.refreshPreview, proj.activeProjectId]);
 
+  const showJobError = useCallback(
+    (code: DesktopError) => {
+      showError(code);
+      if (code === "ToolFailed" || code === "ToolTimedOut" || code === "ToolMissing") {
+        void reloadTools();
+      }
+    },
+    [showError, reloadTools],
+  );
+  const voiceEndRef = useRef<(event: EndedJob) => boolean>(() => false);
   const jobs = useJobs({
     api,
     onDescribed: proj.mergeDescription,
     onCutReady: useCallback(
-      (cut, kind, jobProjectId) => {
+      (cut, kind, source) => {
         void proj.reloadProjects(false);
-        if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
+        const from = proj.projects
+          .find(({ id }) => id === source?.projectId)
+          ?.cuts.find(({ version }) => version === source?.version);
+        if (from) {
+          setVoiceDrafts((prev) => carryDrafts(prev, from.id, cut));
+        }
+        if (source && source.projectId !== activeProjectIdRef.current) {
           return;
         }
         edit.setActiveCutVersion(cut.version);
@@ -200,18 +242,21 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       }
       refreshPreviewRef.current();
     }, []),
-    onCancelled: useCallback(() => {
-      toaster.show(t.common.cancelled, { tone: "neutral" });
-    }, [toaster, t]),
-    onError: useCallback(
-      (code: DesktopError) => {
-        showError(code);
-        if (code === "ToolFailed" || code === "ToolTimedOut" || code === "ToolMissing") {
-          void reloadTools();
+    onEnded: (event) => {
+      if (voiceEndRef.current(event)) {
+        return;
+      }
+      if (event._tag === "Cancelled") {
+        toaster.show(t.common.cancelled, { tone: "neutral" });
+      } else if (event._tag === "Failed") {
+        if (event.error === "MusicUnusable" && event.reason === "tooShort") {
+          toaster.show(t.edit.audioPanel.musicTooShort, { tone: "error" });
+        } else {
+          showJobError(event.error);
         }
-      },
-      [showError, reloadTools],
-    ),
+      }
+    },
+    onError: showJobError,
   });
 
   const updates = useUpdates({
@@ -219,6 +264,80 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     busy: jobs.activeJob !== null,
     onError: showError,
   });
+
+  const { activeCut } = edit;
+  const lineDrafts = (activeCut && voiceDrafts.get(activeCut.id)) ?? NO_LINE_DRAFTS;
+  const findLine = (projectId: ProjectId, lineId: ClipId) =>
+    activeCut && projectId === proj.activeProjectId
+      ? { projectId, version: activeCut.version, lineId, text: lineDrafts.get(lineId) ?? null }
+      : null;
+  const ownVoice = useOwnVoice({
+    api,
+    findLine,
+    onStarted: (jobId, { projectId, version }) =>
+      jobs.trackJob(jobId, "voice", { stage: "recording", done: 0, total: 1 }, projectId, version),
+    onError: showError,
+    isShown: (projectId) =>
+      projectId === proj.activeProjectId && activeTab === "edit" && editTab === "audio",
+  });
+  useEffect(() => {
+    voiceEndRef.current = ownVoice.handleEnd;
+  }, [ownVoice.handleEnd]);
+
+  const withLine = (lineId: ClipId, run: typeof ownVoice.record) => {
+    const target = proj.activeProjectId && findLine(proj.activeProjectId, lineId);
+    if (target) {
+      void run(target);
+    }
+  };
+  const narration: Narration = {
+    drafts: lineDrafts,
+    // Lines of two films can have the same ID.
+    own: ownVoice.line?.projectId === proj.activeProjectId ? ownVoice : { ...ownVoice, line: null },
+    onDraftChange: (lineId, text) => {
+      if (activeCut) {
+        setVoiceDrafts((prev) => changeDraft(prev, activeCut, lineId, text));
+      }
+    },
+    onApplyLine: ({ id, recording }) => {
+      const text = lineDrafts.get(id);
+      if (!proj.activeProjectId || !activeCut || text === undefined) {
+        return;
+      }
+      // The voice that spoke the line speaks its new words. Nobody else can speak for the user.
+      if (recording && edit.voices.some((voice) => voice.id === recording.voiceId)) {
+        void jobs.startVoiceOver(proj.activeProjectId, activeCut.version, recording.voiceId, [
+          { id, text },
+        ]);
+      } else {
+        void edit.applyChange((project, version) =>
+          api.correctVoiceLine(project, version, id, text),
+        );
+      }
+    },
+    onRecordLine: (lineId) => withLine(lineId, ownVoice.record),
+    onContinueRecording: (lineId) => withLine(lineId, ownVoice.start),
+    onImportLine: (lineId) => withLine(lineId, ownVoice.importFile),
+    onRemoveRecording: (lineId) =>
+      void edit.applyChange((project, version) => api.removeRecording(project, version, lineId)),
+    getRecordingUrl: async (lineId) => {
+      if (!proj.activeProjectId || !activeCut) {
+        return null;
+      }
+      const reply = await api.getRecordingUrl(proj.activeProjectId, activeCut.version, lineId);
+      if (reply._tag === "Ok") {
+        return reply.value;
+      }
+      showError(reply.error);
+      return null;
+    },
+  };
+
+  // Words and recordings that only this window has.
+  const narrationUnsaved = voiceDrafts.size > 0 || ownVoice.unsaved;
+  useEffect(() => {
+    void api.setUnsaved(filmUnsaved || narrationUnsaved);
+  }, [api, filmUnsaved, narrationUnsaved]);
 
   // Bootstrap startup data (reads nothing from Photos on start)
   useEffect(() => {
@@ -304,9 +423,24 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       return;
     }
     setActiveTab("edit");
+    setLimitsShownFrom(null);
     setExportOpen(true);
     await fetchExportInfo(proj.activeProject.id, edit.activeCut.version);
   }, [proj.activeProject, edit.activeCut, fetchExportInfo]);
+
+  const closeExport = () => {
+    exportLookupSeqRef.current += 1;
+    setExportOpen(false);
+    setExportInfoState(null);
+    jobs.clearExportedResult();
+  };
+
+  const showLimitingLines = (first: ClipId) => {
+    closeExport();
+    setActiveTab("edit");
+    setEditTab("audio");
+    setLimitsShownFrom(first);
+  };
 
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
   const handleMenuAction = useEffectEvent((action: MenuAction) => {
@@ -327,8 +461,13 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   // The window waits with closing while something typed isn't saved.
   const { flushProjectUpdate } = proj;
+  const hasNarrationUnsaved = useEffectEvent(() => narrationUnsaved);
   useEffect(() => {
     let asking = false;
+    const agrees = async (question: typeof t.closeUnsaved) => {
+      const reply = await api.confirmAction({ ...question, destructive: true });
+      return reply._tag === "Ok" && reply.value;
+    };
     const saveOrAsk = async () => {
       const saved = await Promise.race([
         flushProjectUpdate(),
@@ -336,11 +475,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           setTimeout(resolve, SAVE_BEFORE_CLOSE_MS, false);
         }),
       ]);
-      if (saved) {
-        return true;
+      if (!saved) {
+        return agrees(t.closeUnsaved);
       }
-      const reply = await api.confirmAction({ ...t.closeUnsaved, destructive: true });
-      return reply._tag === "Ok" && reply.value;
+      return !hasNarrationUnsaved() || agrees(t.closeNarration);
     };
     return api.onCloseRequested(() => {
       if (asking) {
@@ -651,6 +789,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
             void openExportDialog();
           } else {
             setActiveTab(tab);
+            setLimitsShownFrom(null);
           }
         }}
         onOpenSettings={openSettings}
@@ -733,9 +872,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           soundLevels={edit.soundLevels}
           assets={proj.selectedAssets}
           changesByCutId={jobs.changesByCutId}
-          reportedVoiceProblems={
-            edit.activeCut ? (jobs.voiceProblemsByCutId.get(edit.activeCut.id) ?? []) : []
-          }
+          leftTab={editTab}
+          onLeftTabChange={showEditTab}
+          narration={narration}
+          limitsShownFrom={limitsShownFrom}
           voices={edit.voices}
           onlyBasicVoices={edit.onlyBasicVoices}
           selectedVoiceId={edit.selectedVoiceId}
@@ -743,7 +883,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           revising={jobs.activeJob?.kind === "revise"}
           revisingStartedAt={jobs.activeJob?.kind === "revise" ? jobs.activeJob.startedAt : null}
           preparingMedia={jobs.activeJob?.kind === "prepare"}
-          recordingVoice={jobs.activeJob?.kind === "voice"}
+          recordingVoice={jobs.activeJob?.kind === "voice" && ownVoice.line?.step._tag !== "Saving"}
           busyReason={busyReason}
           onSelectVersion={edit.setActiveCutVersion}
           onRevise={(instruction) => {
@@ -780,6 +920,9 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
               void jobs.startPickMusic(proj.activeProject.id, edit.activeCut.version);
             }
           }}
+          onRemoveMusic={() =>
+            void edit.applyChange((project, version) => api.removeMusic(project, version))
+          }
           onBackToFootage={() => setActiveTab("footage")}
           updateNotice={updateNoticeNode}
           t={t}
@@ -810,13 +953,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       {proj.activeProject && edit.activeCut && activeCutContents ? (
         <LiveExportDialog
           open={exportDialogOpen}
-          onOpenChange={(next) => {
-            setExportOpen(next);
-            if (!next) {
-              exportLookupSeqRef.current += 1;
-              setExportInfoState(null);
-            }
-          }}
+          onOpenChange={(next) => (next ? setExportOpen(true) : closeExport())}
           projectId={proj.activeProject.id}
           filmName={proj.activeProject.name}
           version={edit.activeCut.version}
@@ -838,6 +975,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           }}
           onCancelJob={() => void jobs.cancelJob()}
           onCopy={copyText}
+          onShowLines={showLimitingLines}
+          returnsFocus={limitsShownFrom === null}
           t={t}
         />
       ) : null}
@@ -847,8 +986,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           open
           onOpenChange={(open) => {
             if (!open) {
-              setExportOpen(false);
-              jobs.clearExportedResult();
+              closeExport();
             }
           }}
           folderPath={jobs.exportedResult.folderPath}
@@ -860,6 +998,8 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           folderId={jobs.exportedResult.folderId}
           use={jobs.exportedResult.use}
           onCopy={copyText}
+          onShowLines={showLimitingLines}
+          returnsFocus={limitsShownFrom === null}
           onShowInFinder={(folderId) => void api.showInFinder(folderId)}
           t={t}
         />

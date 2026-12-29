@@ -130,6 +130,9 @@ From the design system:
 | MenuItem               | [23:517](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-517)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
 | MenuGroupLabel         | [23:530](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-530)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
 | MenuSeparator          | [23:538](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-538)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
+| FramedPicture          | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480) | [`framed-picture.tsx`](../../packages/ui/src/components/framed-picture.tsx)       |
+| PanelNotice            | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494) | [`panel-notice.tsx`](../../packages/ui/src/components/panel-notice.tsx)           |
+| VoiceOption            | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023) | [`option-list.tsx`](../../packages/ui/src/components/option-list.tsx)             |
 | Progress               | [20:561](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-561)   | [`progress.tsx`](../../packages/ui/src/components/progress.tsx)                   |
 | ScrollArea             | [23:611](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-611)   | [`scroll-area.tsx`](../../packages/ui/src/components/scroll-area.tsx)             |
 | Select                 | [57:2605](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2605) | [`select.tsx`](../../packages/ui/src/components/select.tsx)                       |
@@ -165,55 +168,51 @@ The logo, on the Brand page:
 
 From the app's screens:
 
-| Component      | Figma                                                                             | Code                                                                                       |
-| -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| TopBar         | [32:858](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-858)     | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                    |
-| SettingsCard   | [33:1443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1443)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
-| SettingRow     | [33:1426](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1426)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
-| FilmSidebar    | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| EmptyState     | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)     | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| PageHeading    | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| BriefField     | [32:1037](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1037)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceCard     | [32:1136](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1136)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SourceRow      | [32:1086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1086)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ChoiceGroup    | [32:1152](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1152)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ToolStrip      | [32:1210](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1210)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ToolCell       | [32:1161](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1161)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| StepFooter     | [32:1227](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1227)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| SectionLabel   | [35:2388](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2388)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
-| AlbumHeading   | [33:1492](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1492)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
-| PickerFooter   | [35:2446](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2446)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
-| FootageCard    | [32:1256](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1256)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| FootageDetails | [32:1420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1420)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| MomentRow      | [32:1275](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1275)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| FactRow        | [32:1291](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1291)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| JobProgress    | [32:1344](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1344)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
-| EditWorkspace  | [34:3893](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=34-3893)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| EditSidebar    | [33:1034](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1034)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| FilmTitle      | [67:17252](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-17252) | [`TitleOverlay.tsx`](../../packages/render/src/composition/TitleOverlay.tsx)               |
-| VideoPreview   | [56:2545](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2545)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| PlayerBar      | [33:1278](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1278)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| AudioPanel     | [33:1230](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1230)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| VoiceLineCard  | [33:1109](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1109)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| InfoCard       | [33:1120](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1120)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
-| ExportOption   | [33:1358](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1358)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
-| TextList       | [33:1369](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1369)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
-| PathLabel      | [35:2395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2395)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
-| FileList       | [33:1400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1400)   | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
-| FileRow        | [33:1382](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1382)   | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
+| Component       | Figma                                                                             | Code                                                                                       |
+| --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| TopBar          | [32:858](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-858)     | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                    |
+| SettingsCard    | [33:1443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1443)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
+| SettingRow      | [33:1426](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1426)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
+| FilmSidebar     | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| EmptyState      | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)     | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| PageHeading     | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| BriefField      | [32:1037](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1037)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| SourceCard      | [32:1136](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1136)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| SourceRow       | [32:1086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1086)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| ChoiceGroup     | [32:1152](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1152)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| ToolStrip       | [32:1210](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1210)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| ToolCell        | [32:1161](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1161)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| StepFooter      | [32:1227](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1227)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| SectionLabel    | [35:2388](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2388)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
+| AlbumHeading    | [33:1492](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1492)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
+| PickerFooter    | [35:2446](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2446)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
+| FootageCard     | [32:1256](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1256)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
+| FootageDetails  | [32:1420](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1420)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
+| MomentRow       | [32:1275](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1275)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
+| FactRow         | [32:1291](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1291)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
+| JobProgress     | [32:1344](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1344)   | [`footage-screen.tsx`](../../apps/desktop/src/renderer/screens/footage-screen.tsx)         |
+| EditWorkspace   | [34:3893](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=34-3893)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
+| EditSidebar     | [33:1034](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1034)   | [`edit-screen.tsx`](../../apps/desktop/src/renderer/screens/edit-screen.tsx)               |
+| FilmTitle       | [67:17252](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-17252) | [`TitleOverlay.tsx`](../../packages/render/src/composition/TitleOverlay.tsx)               |
+| VideoPreview    | [56:2545](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2545)   | [`preview-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/preview-panel.tsx)      |
+| PlayerBar       | [33:1278](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1278)   | [`preview-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/preview-panel.tsx)      |
+| AudioPanel      | [33:1230](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1230)   | [`audio-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/audio-panel.tsx)          |
+| VoiceLineCard   | [33:1109](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1109)   | [`voice-line.tsx`](../../apps/desktop/src/renderer/screens/edit/voice-line.tsx)            |
+| ShotInspector   | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535)   | [`shot-inspector.tsx`](../../apps/desktop/src/renderer/screens/edit/shot-inspector.tsx)    |
+| VoiceLineSource | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588)   | [`voice-line.tsx`](../../apps/desktop/src/renderer/screens/edit/voice-line.tsx)            |
+| InfoCard        | [33:1120](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1120)   | [`audio-panel.tsx`](../../apps/desktop/src/renderer/screens/edit/audio-panel.tsx)          |
+| ExportOption    | [33:1358](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1358)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
+| TextList        | [33:1369](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1369)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
+| PathLabel       | [35:2395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2395)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
+| FileList        | [33:1400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1400)   | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
+| FileRow         | [33:1382](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1382)   | [`exported-dialog.tsx`](../../apps/desktop/src/renderer/screens/exported-dialog.tsx)       |
 
 Drawn first, not in the code yet:
 
-| Component       | Figma                                                                             | For                                                                | Data or place in code                                      |
-| --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------- |
-| ShotInspector   | [56:2535](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2535)   | “Fill” or “Show the whole picture” for the selected shot           | [`framing.ts`](../../packages/core/src/framing.ts)         |
-| FramedPicture   | [56:2480](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=56-2480)   | How a picture of another shape sits in the frame                   | [`framing.ts`](../../packages/core/src/framing.ts)         |
-| VoiceLineSource | [57:2588](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2588)   | Who speaks a line, and recording it yourself                       | [`desktop-api.ts`](../../packages/core/src/desktop-api.ts) |
-| VoiceOption     | [63:3023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=63-3023)   | One voice to choose: what it allows and its price                  | [`voice.ts`](../../packages/core/src/voice.ts)             |
-| LevelMeter      | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569)   | How loud the microphone hears the user                             | `packages/ui`, to add                                      |
-| ToolOption      | [67:16835](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-16835) | One tool in the list for a job: who pays, and why it can’t be used | [`tools.ts`](../../packages/core/src/tools.ts)             |
-| PanelNotice     | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494)   | A short note in a narrow panel. Styled text in the app today       | `packages/ui`, to add                                      |
-| StopIcon        | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211)   | Stops a recording                                                  | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add     |
+| Component  | Figma                                                                             | For                                                                | Data or place in code                          |
+| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------- |
+| LevelMeter | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569)   | How loud the microphone hears the user                             | `packages/ui`, to add                          |
+| ToolOption | [67:16835](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-16835) | One tool in the list for a job: who pays, and why it can’t be used | [`tools.ts`](../../packages/core/src/tools.ts) |
 
 Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.
 
@@ -221,5 +220,5 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. It also has a paused job with a choice of what comes next and a notice about a skipped picture. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. It also has a paused job with a choice of what comes next and a notice about a skipped picture. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
 - **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.

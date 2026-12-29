@@ -23,6 +23,8 @@ export interface DialogProps {
   readonly footer?: ReactNode;
   readonly closeLabel?: string;
   readonly size?: "sm" | "md" | "lg" | "xl";
+  /** False when what closes the dialog moves focus itself. Otherwise it goes back where it was. */
+  readonly returnsFocus?: boolean;
   readonly className?: string;
 }
 
@@ -45,6 +47,7 @@ export function Dialog({
   footer,
   closeLabel = "Close dialog",
   size = "md",
+  returnsFocus = true,
   className,
 }: DialogProps) {
   return (
@@ -56,6 +59,7 @@ export function Dialog({
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogBackdrop className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs" />
       <DialogContent
+        finalFocus={returnsFocus ? "trigger" : "none"}
         className={cx(
           "fixed inset-6 z-50 m-auto flex h-fit max-h-dialog-max flex-col gap-4 overflow-auto rounded-xl border border-border bg-panel p-6 text-ink shadow-lg",
           DIALOG_SIZES[size],

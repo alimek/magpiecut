@@ -26,6 +26,15 @@ it("keeps readable pictures still and honours an explicit crop", () => {
   expect(pictureLayout(photo, wide, { framing: "fit" }).mode).toBe("fit");
 });
 
+it("says why a picture fills the film or shows whole", () => {
+  expect(pictureLayout(photo, wide, {}).reason).toBe("similarShape");
+  expect(pictureLayout(portrait, wide, {}).reason).toBe("losesTooMuch");
+  expect(pictureLayout(portrait, wide, { readableText: true }).reason).toBe("readableText");
+  expect(pictureLayout(portrait, wide, { readableText: true, framing: "fill" }).reason).toBe(
+    "chosen",
+  );
+});
+
 it("centres a subject where possible and pins it during the zoom without showing edges", () => {
   for (const [source, canvas] of [
     [portrait, wide],

@@ -3,6 +3,7 @@ import type { Messages } from "./types.ts";
 
 const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 const joinEn = new Intl.ListFormat("en");
+const regionsEn = new Intl.DisplayNames("en", { type: "region" });
 
 export const en: Messages = {
   app: {
@@ -188,6 +189,12 @@ export const en: Messages = {
     },
     installGuideAction: "Install guide",
     voiceGuideAction: "Voice guide",
+  },
+  closeNarration: {
+    title: "Close and lose voice-over changes?",
+    message: "Some words or a recording of the voice-over aren't in the film yet.",
+    confirmLabel: "Close Anyway",
+    cancelLabel: "Keep Open",
   },
   closeUnsaved: {
     title: "Close without saving?",
@@ -398,7 +405,14 @@ export const en: Messages = {
       music: "Music",
     },
     timelineAriaLabel: "Film timeline",
-    manualChanges: { Move: "Move shot", Trim: "Trim shot", Remove: "Remove shot" },
+    manualChanges: {
+      Move: "Move shot",
+      Trim: "Trim shot",
+      Remove: "Remove shot",
+      Replace: "Change the framing of a shot",
+      voice: "Change the voice-over",
+      music: "Change the music",
+    },
     fitTimeline: "Fit",
     lastShot: "You can’t remove the last shot. A film needs at least one shot.",
     timeline: {
@@ -435,6 +449,88 @@ export const en: Messages = {
       noMusicSelected: "No music file chosen yet.",
       pickMusicFile: "Choose music file",
       suggestedKeywords: "Suggested search words",
+      ownVoiceNotice: "You speak every line, so the voice-over can be published.",
+      removeMusic: "Remove music",
+      musicTooShort: "This music is shorter than 3 seconds. Choose a longer file.",
+    },
+    voiceLine: {
+      lineLabel: (number) => `Line ${number}`,
+      fieldLabel: (number, time) => `Line ${number}, at ${time}`,
+      changed: "Changed",
+      changedOwnVoice: "Applying removes your recording of the old words.",
+      apply: "Apply",
+      discardWords: "Discard",
+      use: { private: "Private films only", nonCommercial: "Non-commercial only" },
+      noRecording: "No recording",
+      yourVoice: "Your voice",
+      anotherVoice: "Another voice",
+      record: "Record",
+      recordYourself: "Record it yourself",
+      recordAgain: "Record again",
+      listen: "Listen",
+      more: "More",
+      importFile: "Import file…",
+      removeRecording: "Remove recording",
+      askMicrophone: "macOS will ask for the microphone. The recording stays on this Mac.",
+      continue: "Continue",
+      notNow: "Not now",
+      microphoneDenied: "MagpieCut can't use the microphone. Turn it on in System Settings.",
+      openSettings: "Open Settings",
+      starting: "Waiting for the microphone…",
+      recording: "Recording",
+      stop: "Stop",
+      discardRecording: "Discard recording",
+      saving: "Preparing your recording…",
+      busy: "The app is busy",
+      notSaved: "Not saved yet",
+      rejected: (reason) => {
+        switch (reason) {
+          case "empty":
+          case "nothingSpoken":
+            return "We can't hear anything in this recording.";
+          case "tooLong":
+            return "A line can be up to 5 minutes long.";
+          case "unsupportedType":
+            return "Choose an mp3, m4a, wav, aiff or flac file.";
+          case "noMicrophone":
+            return "No microphone was found. Connect one and try again.";
+          case "unreadable":
+            return "This file can't be read.";
+          default:
+            return "This recording can't be used.";
+        }
+      },
+      cutOff: (seconds) => `The end of the film cuts off ${seconds}\u{A0}s`,
+      leftOut: "Starts after the end of the film",
+    },
+    voiceDialog: {
+      title: "Choose a voice",
+      description: "Lines you recorded yourself stay as they are.",
+      useVoice: "Use this voice",
+      region: (code) => regionsEn.of(code) ?? code,
+    },
+    framing: {
+      sectionLabel: (shot) => `Selected shot: ${shot}`,
+      heading: "Picture in the frame",
+      fill: "Fill",
+      whole: "Show the whole picture",
+      pictureFills: "The picture fills the frame",
+      pictureWhole: "The whole picture in the frame",
+      reason: (reason, mode) => {
+        switch (reason) {
+          case "chosen":
+            return mode === "fill"
+              ? "Chosen for this shot. The picture is cropped around its subject."
+              : "Chosen for this shot. Nothing is cropped.";
+          case "readableText":
+            return "Chosen by MagpieCut, because this picture has text to read.";
+          case "losesTooMuch":
+            return "Chosen by MagpieCut, because filling the frame would cut away too much of the picture.";
+          case "similarShape":
+            return "Chosen by MagpieCut, because the picture has nearly the shape of the film.";
+        }
+      },
+      letAppChoose: "Let MagpieCut choose",
     },
   },
   exportDialog: {
@@ -527,6 +623,7 @@ export const en: Messages = {
       }
       return sentences.join(" ");
     },
+    showLines: (count) => pluralEn(count, "Show the line", "Show the lines"),
     creditLabel: "Put this next to the film when you publish it",
   },
   exportedDialog: {

@@ -64,9 +64,12 @@ export function Button({
   title,
   "aria-label": ariaLabel,
   onClick,
+  ...triggerProps
 }: ButtonProps) {
   return (
     <SdkButton
+      // A menu passes its anchor, state and labels to the button that opens it.
+      {...triggerProps}
       type={type}
       disabled={disabled || loading}
       {...(loading ? { "aria-busy": true, "data-loading": "" } : null)}
@@ -121,9 +124,11 @@ export function IconButton({
   pressed,
   className,
   onClick,
+  ...triggerProps
 }: IconButtonProps) {
   return (
     <SdkButton
+      {...triggerProps}
       type={type}
       disabled={disabled || loading}
       {...(loading ? { "aria-busy": true, "data-loading": "" } : null)}

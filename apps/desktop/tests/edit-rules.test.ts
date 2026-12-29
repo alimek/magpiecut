@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { exportFileName } from "../src/main/film.ts";
 import {
   buildExtendLastShotEdit,
+  buildFramingEdit,
   buildRevisionSuggestions,
   computeChangedIds,
   describeCutContents,
@@ -12,6 +13,7 @@ import {
   extractMusicKeywords,
   findCutVoiceProblems,
   findFilmLimit,
+  findRegion,
   formatDurationMs,
   formatElapsedSeconds,
   pluralEn,
@@ -267,6 +269,32 @@ describe("cut diffing, voice overflow, and timeline edit translation", () => {
   });
 });
 
+describe("framing", () => {
+  const clip = { ...baseCut.video[1]!, framing: "fit" as const };
+
+  it("changes the framing and leaves the footage of the shot", () => {
+    expect(buildFramingEdit(clip, "fill")).toEqual({
+      _tag: "Replace",
+      id: "v2",
+      source: { assetId: "a2", framing: "fill", label: "Camp", sourceInMs: 1000 },
+    });
+  });
+
+  it("gives the choice back to the app", () => {
+    expect(buildFramingEdit(clip, null)).toEqual({
+      _tag: "Replace",
+      id: "v2",
+      source: { assetId: "a2", label: "Camp", sourceInMs: 1000 },
+    });
+  });
+});
+
+it("reads the region of a voice, and nothing from a tag that isn't one", () => {
+  expect(findRegion("en-GB")).toBe("GB");
+  expect(findRegion("en")).toBeNull();
+  expect(findRegion("not a language")).toBeNull();
+});
+
 const spoken = (id: string, use?: UseTerms) => ({
   id: asClip(id),
   startFrame: 0,
@@ -296,6 +324,7 @@ describe("what keeps a film from being published", () => {
     ).toEqual({
       allows: "private",
       everyLine: false,
+      lineIds: ["b"],
       lines: [2],
       macOSVoice: true,
       pictures: ["Map"],

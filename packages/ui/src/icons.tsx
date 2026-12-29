@@ -34,6 +34,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Sparkles,
+  Square,
   Trash2,
   Volume2,
   VolumeX,
@@ -111,6 +112,7 @@ export const SkipBackIcon = wrapIcon(SkipBack, "SkipBackIcon");
 export const SkipForwardIcon = wrapIcon(SkipForward, "SkipForwardIcon");
 export const SlidersIcon = wrapIcon(SlidersHorizontal, "SlidersIcon");
 export const SparklesIcon = wrapIcon(Sparkles, "SparklesIcon");
+export const StopIcon = wrapIcon(Square, "StopIcon");
 export const TrashIcon = wrapIcon(Trash2, "TrashIcon");
 export const VolumeIcon = wrapIcon(Volume2, "VolumeIcon");
 export const VolumeMuteIcon = wrapIcon(VolumeX, "VolumeMuteIcon");

@@ -20,6 +20,7 @@ import {
   FilmIcon,
   FilterChips,
   FolderOpenIcon,
+  FramedPicture,
   IconButton,
   ImageIcon,
   InfoIcon,
@@ -29,7 +30,10 @@ import {
   Menu,
   MinusIcon,
   MoreHorizontalIcon,
+  OptionList,
+  PanelNotice,
   PauseIcon,
+  PickerButton,
   PlayIcon,
   PlusIcon,
   Progress,
@@ -43,6 +47,7 @@ import {
   SkipForwardIcon,
   SlidersIcon,
   SparklesIcon,
+  StopIcon,
   Tabs,
   TextField,
   Timeline,
@@ -271,9 +276,14 @@ const MENU_ENTRIES: ReadonlyArray<MenuEntry> = [
   },
 ];
 
+const TALL_PICTURE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160" preserveAspectRatio="none"><rect width="90" height="160" fill="#567892"/><path d="M0 110 40 50l50 70v40H0z" fill="#1f354d"/><circle cx="62" cy="30" r="10" fill="#d99252"/></svg>',
+)}`;
+
 const GALLERY_ICONS = [
   ["Play", PlayIcon],
   ["Pause", PauseIcon],
+  ["Stop", StopIcon],
   ["SkipBack", SkipBackIcon],
   ["SkipForward", SkipForwardIcon],
   ["Scissors", ScissorsIcon],
@@ -352,6 +362,7 @@ export function App() {
   const [activeNavTab, setActiveNavTab] = useState("edit");
   const [lastMenuAction, setLastMenuAction] = useState<string>("None yet");
   const [exportOpen, setExportOpen] = useState(false);
+  const [pickedOption, setPickedOption] = useState("first");
   const [exportMp4, setExportMp4] = useState(true);
   const [exportResolve, setExportResolve] = useState(true);
   const [exportFcp, setExportFcp] = useState(false);
@@ -747,6 +758,45 @@ export function App() {
                   thumbnail={<SceneArt seed={3} />}
                 />
                 <SidebarRow title="" loading />
+              </div>
+            </div>
+
+            {/* Parts of a narrow panel */}
+            <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4">
+              <h3 className="m-0 text-xs font-semibold tracking-wider text-secondary uppercase">
+                Panel Notice, Picker, Option List & Framed Picture
+              </h3>
+              <PanelNotice>Voices of this kind are for private films.</PanelNotice>
+              <PanelNotice tone="positive">This voice-over can be published.</PanelNotice>
+              <PanelNotice tone="warning">Only basic voices are installed.</PanelNotice>
+              <PickerButton label="Voice" value="First voice" onClick={() => {}} />
+              <OptionList
+                ariaLabel="Voices"
+                value={pickedOption}
+                onValueChange={setPickedOption}
+                options={[
+                  { value: "first", title: "First voice", subtitle: "Enhanced" },
+                  {
+                    value: "second",
+                    title: "Second voice",
+                    subtitle: "Standard",
+                    trailing: <Badge>Private films only</Badge>,
+                  },
+                ]}
+              />
+              <div className="flex gap-3">
+                <FramedPicture
+                  label="The whole picture"
+                  src={TALL_PICTURE}
+                  ratio={16 / 9}
+                  place={{ left: 0.34, top: 0, width: 0.32, height: 1 }}
+                />
+                <FramedPicture
+                  label="The picture fills the frame"
+                  src={TALL_PICTURE}
+                  ratio={16 / 9}
+                  place={{ left: 0, top: -0.8, width: 1, height: 3.16 }}
+                />
               </div>
             </div>
           </div>

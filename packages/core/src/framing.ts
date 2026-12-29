@@ -7,6 +7,12 @@ type Picture = {
   readonly framing?: typeof Framing.Type;
 };
 
+/** Below this, filling the film would cut away too much of the picture. */
+const SMALLEST_FILLED_PART = 0.75;
+
+/** Why a picture fills the film or shows whole. `chosen` is somebody's choice, the rest are rules. */
+export type FramingReason = "chosen" | "readableText" | "losesTooMuch" | "similarShape";
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 // All distances are fractions of the canvas on the corresponding axis.
@@ -16,7 +22,14 @@ export function pictureLayout(source: Size, canvas: Size, picture: Picture) {
       ? (source.width * canvas.height) / (source.height * canvas.width)
       : 1;
   const retained = Math.min(ratio, 1 / ratio);
-  const mode = picture.framing ?? (picture.readableText || retained < 0.75 ? "fit" : "fill");
+  const reason: FramingReason = picture.framing
+    ? "chosen"
+    : picture.readableText
+      ? "readableText"
+      : retained < SMALLEST_FILLED_PART
+        ? "losesTooMuch"
+        : "similarShape";
+  const mode = picture.framing ?? (reason === "similarShape" ? "fill" : "fit");
   const fit = mode === "fit";
   const width = fit ? Math.min(1, ratio) : Math.max(1, ratio);
   const height = fit ? Math.min(1, 1 / ratio) : Math.max(1, 1 / ratio);
@@ -28,6 +41,7 @@ export function pictureLayout(source: Size, canvas: Size, picture: Picture) {
   const top = origin(height, y);
   return {
     mode,
+    reason,
     width,
     height,
     left,

@@ -1,4 +1,4 @@
-import type { Cut, FilmUse } from "@magpiecut/core";
+import type { ClipId, Cut, FilmUse } from "@magpiecut/core";
 import { Button, Dialog } from "@magpiecut/ui";
 import { FilmUseNotice } from "../components/film-use-notice.tsx";
 import type { Messages } from "../i18n/index.ts";
@@ -17,6 +17,8 @@ export interface ExportedDialogProps {
   readonly use: FilmUse;
   readonly onShowInFinder: (folderId: string) => void;
   readonly onCopy: (text: string) => Promise<boolean>;
+  readonly onShowLines: (first: ClipId) => void;
+  readonly returnsFocus: boolean;
   readonly t: Messages;
 }
 
@@ -33,6 +35,8 @@ export function ExportedDialog({
   use,
   onShowInFinder,
   onCopy,
+  onShowLines,
+  returnsFocus,
   t,
 }: ExportedDialogProps) {
   const rows: Array<{ readonly left: string; readonly right: string }> = [];
@@ -76,6 +80,7 @@ export function ExportedDialog({
 
   return (
     <Dialog
+      returnsFocus={returnsFocus}
       open={open}
       onOpenChange={onOpenChange}
       title={title}
@@ -105,7 +110,7 @@ export function ExportedDialog({
         ))}
       </div>
 
-      <FilmUseNotice cut={cut} use={use} onCopy={onCopy} t={t} />
+      <FilmUseNotice cut={cut} use={use} onCopy={onCopy} onShowLines={onShowLines} t={t} />
 
       {editors.map((editor) => (
         <div key={editor} className="flex flex-col gap-1 pt-1">

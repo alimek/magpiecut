@@ -250,16 +250,25 @@ export const desktopMethods = {
     [ProjectId, version, S.String, S.Array(S.Struct({ id: ClipId, text: S.String }))],
     S.String,
   ),
-  /** Gives a line the user's own recording, made with `RECORDING_TYPE`. A job like the voice-over. */
-  recordVoiceLine: method([ProjectId, version, ClipId, RecordedBytes], S.String),
+  /**
+   * Gives a line the user's own recording, made with `RECORDING_TYPE`. A job like the voice-over.
+   * The text is what the user has spoken, when it isn't the text of the line any more.
+   */
+  recordVoiceLine: method(
+    [ProjectId, version, ClipId, RecordedBytes, S.NullOr(S.String)],
+    S.String,
+  ),
   /** Lets the user pick a file for a line. Null when they close the window. */
-  importVoiceLine: method([ProjectId, version, ClipId], S.NullOr(S.String)),
+  importVoiceLine: method([ProjectId, version, ClipId, S.NullOr(S.String)], S.NullOr(S.String)),
+  /** Changes what a line says and records nothing. A changed line loses its recording. */
+  correctVoiceLine: method([ProjectId, version, ClipId, S.String], Cut),
   /** Takes the recording of a line away, so that a voice can speak it again. */
   removeRecording: method([ProjectId, version, ClipId], Cut),
   /** Never asks. macOS asks when the window starts recording for the first time. */
   microphoneAccess: method([], MicrophoneAccess),
   openMicrophoneSettings: method([], S.Void),
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
+  removeMusic: method([ProjectId, version], Cut),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),
   getToolGuides: method([], S.Array(ToolGuide)),
   /** Opens a verified tool's official guide from the main process allow-list. */

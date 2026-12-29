@@ -7,6 +7,7 @@ Plays a cut without rendering it. The preview and the MP4 use the same compositi
 - When Photos has no local preview of a cloud still, the player marks it as missing. Downloading the missing items also prepares stills.
 - The film is shown as the largest frame of its shape that fits between the notices and the controls, in the middle of the stage.
 - **Fit** shows the whole picture over a soft, blurred copy. The app chooses this for important text or when filling would remove more than a quarter of the picture.
+- The user can choose Fill or Fit for a shot in the Footage tab, which shows the result and why the app chose what it did, or give the choice back to the app.
 - **Fill** crops around the subject, or the centre if no subject is known. A filled photo zooms slowly around that point. Fitted photos and photos marked as containing important text stay still.
 - Opening titles sit in the lower third. Closing titles are smaller, and captions sit closer to the edge. The words move up when the subject is low or into spare space beside a tall picture. They stay put across a cut.
 - White letters and a soft shade from the nearest edge fade in and out together. An opening title also settles gently into place. Even a very short title stays fully visible for at least half its frames.
