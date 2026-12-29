@@ -9,10 +9,11 @@ A macOS desktop app that edits films from the user's own footage with AI.
 - `packages/ai`: describes footage and plans cuts by running the user's installed AI command-line tools.
 - `packages/fcpxml`: writes a cut as a timeline for DaVinci Resolve and Final Cut Pro.
 - `packages/render`: previews and renders a cut. The only package that may import Remotion.
+- `packages/ui`: our design system: tokens and React components built on [UI SDK](https://ui-sdk.dev). Knows nothing about films and imports no other package.
 - `apps/desktop`: Electron. `main` runs the packages, `preload` exposes `DesktopApi`, `renderer` is the React interface.
 - `docs/design`: the accepted screens. The interface follows them; its first language is English, then Polish.
 
-Packages depend on `core`, never on each other. `apps/desktop` joins them.
+Packages depend on `core` at most, never on each other. `apps/desktop` joins them.
 
 ## Commands
 
@@ -38,6 +39,14 @@ Dependency versions live in the catalog in `pnpm-workspace.yaml`.
 - Start processes with an argument list, never through a shell. Footage names and descriptions are untrusted text.
 - The renderer has no Node access. It uses `DesktopApi` only.
 - Fix lint findings in the code. Turning a rule off needs a reason in a comment.
+
+## Interface
+
+- Screens are built from `packages/ui`. When a screen needs a control that isn't there, add it to the design system first.
+- Behaviour (focus, keyboard, selection, dragging, popups) comes from UI SDK. Compose its behaviours before writing your own. It is in beta, so versions are pinned and only `packages/ui` imports it.
+- Read its docs before using it: [React](https://ui-sdk.dev/docs/react/llms.txt), [building a component](https://ui-sdk.dev/docs/core/llms.txt), [guides](https://ui-sdk.dev/docs/guides/llms.txt). The core file is large, so search it.
+- Colours, type, spacing, radii and motion come from tokens. No raw values in components or screens.
+- Everything works with the keyboard and VoiceOver, and respects reduced motion.
 
 ## Tests
 
