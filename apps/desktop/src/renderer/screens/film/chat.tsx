@@ -373,10 +373,10 @@ export function FilmConversation({
         <Button
           size="sm"
           variant="ghost"
-          className="min-w-0 px-0 text-md font-semibold"
+          className="-ml-3 min-w-0"
           trailingIcon={<ChevronDownIcon size={13} />}
         >
-          <span className="truncate">{project.name}</span>
+          <span className="block truncate">{project.name}</span>
         </Button>
       }
       items={[

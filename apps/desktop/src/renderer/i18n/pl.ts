@@ -331,7 +331,7 @@ export const pl: Messages = {
       livePhotos: "Live Photos",
       photos: "Zdjęcia",
     },
-    qualityQuick: "Szybka",
+    qualityQuick: "Szybko",
     emptyTitle: "Brak pasujących plików",
     accessNeededTitle: "Przyznaj dostęp do Zdjęć",
     allowPhotos: "Włącz dostęp do Zdjęć",
