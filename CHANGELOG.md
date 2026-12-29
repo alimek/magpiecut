@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/alimek/magpiecut/compare/v0.3.0...v0.3.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* stop the desktop window from scrolling past the app ([1f39383](https://github.com/alimek/magpiecut/commit/1f39383034652e7781dfb6ec3dc43560fba2878b))
+* use moving Live Photos that ffprobe can't read or that are too short ([#131](https://github.com/alimek/magpiecut/issues/131)) ([d2ab634](https://github.com/alimek/magpiecut/commit/d2ab634859169e0cbd4f9c078d5364bdfa209a38))
+
 ## [0.3.0](https://github.com/alimek/magpiecut/compare/v0.2.2...v0.3.0) (2026-12-29)
 
 
