@@ -531,7 +531,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
       {!clip.locked ? (
         <span
           data-span-edge="start"
-          className="absolute inset-y-0 left-0 z-10 flex w-2 cursor-ew-resize items-center justify-center"
+          className="absolute inset-y-0 left-0 z-10 flex w-2 max-w-1/4 cursor-ew-resize items-center justify-center"
           aria-hidden="true"
         >
           <span className="h-3/5 w-0.5 rounded-full bg-transparent transition-colors duration-100 group-hover/clip:bg-ink/60 group-focus-visible/clip:bg-ink/60 motion-reduce:transition-none" />
@@ -589,7 +589,7 @@ const TimelineClipItem = memo(function TimelineClipItem({
       {!clip.locked ? (
         <span
           data-span-edge="end"
-          className="absolute inset-y-0 right-0 z-10 flex w-2 cursor-ew-resize items-center justify-center"
+          className="absolute inset-y-0 right-0 z-10 flex w-2 max-w-1/4 cursor-ew-resize items-center justify-center"
           aria-hidden="true"
         >
           <span className="h-3/5 w-0.5 rounded-full bg-transparent transition-colors duration-100 group-hover/clip:bg-ink/60 group-focus-visible/clip:bg-ink/60 motion-reduce:transition-none" />
@@ -611,8 +611,6 @@ const SLICE_WIDTH = 600;
 /** The frames on screen and a slice around them. A long film only draws the clips in there. */
 function useFramesInView() {
   const [width, setWidth] = useState(0);
-  const [minWidth, setMinWidth] = useState(0);
-  const measure = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [slices, setSlices] = useState({ first: 0, last: 2 });
   const scrollerRef = useCallback((scroller: HTMLDivElement | null) => {
@@ -630,7 +628,6 @@ function useFramesInView() {
     };
     const resize = () => {
       setWidth(scroller.clientWidth);
-      setMinWidth(measure.current?.offsetWidth ?? 0);
       update();
     };
     const observer = new ResizeObserver(resize);
@@ -645,8 +642,6 @@ function useFramesInView() {
   }, []);
   return {
     width,
-    minWidth,
-    measure,
     viewport,
     slices,
     scrollerRef,
@@ -859,21 +854,10 @@ export function Timeline({
 }: TimelineProps) {
   const [uncontrolledPpf, setUncontrolledPpf] = useState(defaultPixelsPerFrame);
   const [draftSummary, setDraftSummary] = useState<DraftSummary | null>(null);
-  const { width, minWidth, measure, viewport, slices, scrollerRef } = useFramesInView();
-  // Keep a single time scale for every track. Very short clips can require scrolling even at Fit.
-  const minimum = useMemo(
-    () =>
-      clips.reduce(
-        (scale, clip) =>
-          clip.track === sequence?.track
-            ? Math.max(scale, minWidth / Math.max(1, clip.end - clip.start))
-            : scale,
-        0,
-      ),
-    [clips, minWidth, sequence?.track],
-  );
-  const fit = Math.max(minimum, (width || 1) / Math.max(1, totalFrames));
-  const ppf = Math.max(minimum, controlledPpf ?? uncontrolledPpf ?? fit);
+  const { width, viewport, slices, scrollerRef } = useFramesInView();
+  /** Shows the whole film, however short its shots get. Zooming out further would show nothing more. */
+  const fit = (width || 1) / Math.max(1, totalFrames);
+  const ppf = Math.max(fit, controlledPpf ?? uncontrolledPpf ?? fit);
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const scrubbingRef = useRef(false);
 
@@ -891,7 +875,7 @@ export function Timeline({
   );
 
   const setZoom = (next: number) => {
-    const clamped = clampZoom(next, minimum || Math.min(0.2, fit), Math.max(12, fit * 4));
+    const clamped = clampZoom(next, fit, Math.max(12, fit * 4));
     if (controlledPpf === undefined) {
       setUncontrolledPpf(clamped);
     }
@@ -1029,7 +1013,7 @@ export function Timeline({
             {fitLabel}
           </Button>
           <IconButton
-            disabled={ppf <= minimum}
+            disabled={ppf <= fit}
             icon={<ZoomOutIcon size={14} />}
             label={zoomOutLabel}
             size="sm"
@@ -1070,7 +1054,6 @@ export function Timeline({
           ref={scrollerRef}
           className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden bg-lane"
         >
-          <div ref={measure} className="invisible absolute w-16" aria-hidden="true" />
           <div
             className="relative min-w-full overflow-clip bg-lane"
             style={{ width: `${stageWidth}px` }}
