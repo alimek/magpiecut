@@ -31,6 +31,17 @@ The original is only read. Temporary audio stays on the Mac. The microphone is n
 - The picker and film screen count new and repeat requests. A description belongs to its item across films. Older notes still work, with unlabelled moments treated as scenes. They count toward the next refresh. High also refreshes descriptions made from previews.
 - Fast action between samples can be missed. Speech can be missed, especially at part boundaries or after a change of language. Sound labels and times are estimates. One unreadable item does not stop the rest.
 
+## Shared library
+
+Films now share one local SQLite database. On the first run the app imports existing description files in batches, leaving the old files as a recovery copy. If the import stops, the next run picks up missing notes without overwriting newer ones. Project files stay in place. If SQLite reports corruption, the app sets the damaged database aside and starts a fresh one. Only the original JSON notes can be recovered automatically.
+
+The following controls are built into `DesktopApi` for the [library screens](../design/README.md) in [#102](https://github.com/alimek/magpiecut/issues/102).
+
+- The queue starts paused. After confirmation it uses the chosen tool, quality and language, including for new items in [chosen sources](footage.md#shared-library). It runs alongside editing, preview and export. Restarting keeps the user's pause or resumes unfinished work.
+- Progress separates completed, waiting, failed and iCloud items. The current item counts as waiting until its note is saved. Each cloud-only Photos item needs approval for its own download. An approved download uses high quality.
+- A sign-out or usage limit pauses the queue with a reason. Resume after resolving the problem or choosing and confirming another tool. A failed item stays available to retry on resume.
+- Search matches word prefixes across the summary, details and individual moments, with or without Polish accents. Filters cover media and moment kind, capture dates, a geographic rectangle, item length, source and moment quality. Each hit gives the item, start and end in milliseconds, kind, quality and summary. Older moments count as scenes. A note with no moments matches as one scene covering the item, with both times zero for a still. Full notes can be read by item ID.
+
 ## Code
 
 See [describeFootage](../../packages/ai/src/describe.ts), the [prompt](../../packages/ai/src/prompts/describe-footage.ts), [sampling](../../native/photos-helper/Sources/PhotosHelper/Sample.swift) and [listening](../../native/audio-helper/Sources/AudioHelper/Listen.swift). See [screens 3 and 4](../design/README.md) for the details panel.

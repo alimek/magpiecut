@@ -1,0 +1,246 @@
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AssetId, DESCRIPTION_PROMPT_VERSION, ProjectId } from "@magpiecut/core";
+import type { AssetDescription, MediaAsset, Project } from "@magpiecut/core";
+import { Effect } from "effect";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { openLibrary } from "../src/main/library-db.ts";
+import type { LibraryDatabase } from "../src/main/library-db.ts";
+import { migrateDescriptions, opaque, storage } from "../src/main/storage.ts";
+
+const clip = (name: string, cloud = false): MediaAsset => ({
+  id: opaque("photos-local:" + name),
+  filename: name + ".mov",
+  source: { _tag: "Photos", localIdentifier: name },
+  kind: "video",
+  width: 800,
+  height: 600,
+  isFavorite: false,
+  availability: cloud ? "cloudOnly" : "local",
+  durationMs: 6000,
+  capturedAt: "2026-06-01T10:00:00Z",
+  location: { latitude: 52, longitude: 19 },
+});
+const boat = clip("boat");
+const note = (assetId = boat.id): AssetDescription => ({
+  assetId,
+  describedAt: "2026-06-02",
+  model: "example",
+  promptVersion: DESCRIPTION_PROMPT_VERSION,
+  summary: "Łódź na wodzie",
+  details: "Słońce wschodzi za drzewami",
+  inputQuality: "preview",
+  moments: [
+    { startMs: 100, endMs: 950, quality: "strong", summary: "Żółty żagiel" },
+    { startMs: 2000, endMs: 3500, quality: "skip", summary: "Zbliżenie" },
+  ],
+});
+const item = (asset: MediaAsset) => ({ asset, stamp: null });
+const options = { tool: "claude", quality: "automatic", language: "en" } as const;
+let root: string;
+let db: LibraryDatabase;
+const open = () => Effect.runPromise(openLibrary(root));
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "magpie-library-"));
+  db = await open();
+  db.add("all", { _tag: "Photos" }, "Photos");
+});
+afterEach(async () => {
+  db.close();
+  await rm(root, { recursive: true, force: true });
+});
+
+describe("library choices", () => {
+  it("counts an item once, forgets removed choices and reuses their notes when chosen again", () => {
+    db.add("second", { _tag: "Photos" }, "Photos");
+    db.reconcile("all", [item(boat)]);
+    db.reconcile("second", [item(boat)]);
+    db.save(note());
+    expect(db.state(null).done).toBe(1);
+    db.reconcile("all", [item(clip("new"))]);
+    expect(db.list({ sourceId: "all" }).map((entry) => entry.item.filename)).toEqual(["new.mov"]);
+    expect(db.search({ sourceId: "all" })).toEqual([]);
+    expect(db.search({ sourceId: "second" })).toHaveLength(2);
+    db.remove("second");
+    expect(db.read([boat.id])).toEqual([]);
+    expect(db.search({})).toEqual([]);
+    db.reconcile("all", [item(boat)]);
+    expect(db.read([boat.id])[0]?.description).toEqual(note());
+    db.unavailable("all");
+    expect(db.list({})).toEqual([]);
+    db.reconcile("all", [item(boat)]);
+    expect(db.state(null).done).toBe(1);
+  });
+
+  it("keeps a paused queue, unfinished work, and consent only for the chosen cloud item", async () => {
+    const first = clip("first", true),
+      second = clip("second", true);
+    db.reconcile("all", [boat, first, second, clip("damaged")].map(item));
+    expect(db.state(null)).toMatchObject({ paused: "paused", waiting: 2, cloud: 2 });
+    db.resume(options);
+    db.approve([first.id]);
+    db.fail(clip("damaged").id);
+    db.save(note());
+    db.pause("limitReached");
+    db.close();
+    db = await open();
+    expect(db.state(null)).toMatchObject({
+      paused: "limitReached",
+      waiting: 1,
+      cloud: 1,
+      done: 1,
+      failed: 1,
+      options,
+    });
+    expect(db.waiting(first.id)).toBe(true);
+    expect(db.waiting(second.id)).toBe(false);
+    db.resume({ ...options, quality: "high" });
+    expect(db.state(null)).toMatchObject({ waiting: 3, cloud: 1, paused: null });
+    db.reconcile("all", [item(second)]);
+    db.reconcile("all", [item(first), item(clip("second"))]);
+    expect(db.waiting(first.id)).toBe(false);
+    expect(db.waiting(second.id)).toBe(true);
+    db.close();
+    db = await open();
+    expect(db.state(null)).toMatchObject({ paused: null, waiting: 1, cloud: 1 });
+  });
+});
+
+describe("finding the exact moment", () => {
+  it("matches words across fields and folds accents in either direction without interpreting syntax", () => {
+    db.reconcile("all", [item(boat)]);
+    db.save(note());
+    const query = {
+      text: 'lodz "slon" zol zag',
+      kind: "scene",
+      quality: "strong",
+      mediaKind: "video",
+      sourceId: "all",
+      from: "2026-06",
+      until: "2026-07",
+      minDurationMs: 6000,
+      maxDurationMs: 6000,
+      place: { south: 51, north: 53, west: 18, east: 20 },
+    } as const;
+    expect(db.search(query)).toEqual([{ item: boat.id, kind: "scene", ...note().moments[0] }]);
+    for (const filter of [
+      { quality: "skip" },
+      { kind: "speech" },
+      { mediaKind: "photo" },
+      { until: "2026-06" },
+      { from: "2027" },
+      { minDurationMs: 6001 },
+      { maxDurationMs: 5999 },
+      { place: { ...query.place, east: 18 } },
+      { sourceId: "other" },
+    ] as const) {
+      expect(db.search({ ...query, ...filter })).toEqual([]);
+    }
+    const spoken = {
+      ...note(),
+      summary: "Lodz",
+      details: "",
+      moments: [{ startMs: 10, endMs: 700, summary: "Witaj", quality: "good", kind: "speech" }],
+    } as const;
+    db.save(spoken);
+    expect(db.read([boat.id])[0]?.description).toEqual(spoken);
+    expect(db.search({ text: "żół" })).toEqual([]);
+    expect(db.search({ text: "Łódź wit", kind: "speech" })[0]).toMatchObject(spoken.moments[0]);
+    expect(db.search({ text: '" * ?' })).toEqual([]);
+  });
+  it("gives a film only the chosen IDs and their full notes across result pages", async () => {
+    const store = storage(root, db);
+    const assets = Array.from({ length: 260 }, (_, i) => clip("clip" + i));
+    db.reconcile("all", assets.map(item));
+    db.importNotes(assets.map((asset) => note(asset.id)));
+    const hits = await Effect.runPromise(store.search("lodz"));
+    expect(hits).toHaveLength(520);
+    const [first] = assets;
+    if (!first) {
+      throw new Error("Missing clip");
+    }
+    expect(await Effect.runPromise(store.read([first.id, boat.id]))).toEqual([note(first.id)]);
+    expect(db.search({ text: "lodz" })).toHaveLength(50);
+    const page = db.list({ limit: 1 });
+    expect(db.list({ afterId: page[0]?.item.id ?? boat.id, limit: 1 })).not.toEqual(page);
+  });
+
+  it("finds stills and old notes with no timed moments", () => {
+    const still = { ...boat, kind: "photo", durationMs: 0 } as const;
+    db.reconcile("all", [item(still)]);
+    db.save({ ...note(), moments: [] });
+    expect(db.search({ text: "wsch" })[0]).toMatchObject({
+      startMs: 0,
+      endMs: 0,
+      summary: note().summary,
+    });
+  });
+});
+
+describe("moving existing films and notes", () => {
+  it("resumes a partial import, leaves newer notes alone and reopens the unchanged project", async () => {
+    const dir = join(root, "descriptions");
+    const id = ProjectId.make("old");
+    const project: Project = {
+      schemaVersion: 1,
+      id,
+      name: "Trip",
+      assetIds: [boat.id],
+      cuts: [],
+      frameRate: { numerator: 25, denominator: 1 },
+      width: 1920,
+      height: 1080,
+      brief: { prompt: "Water", pace: "calm", aspectRatio: "16:9", voiceLanguage: "none" },
+    };
+    const folder = join(root, "projects", opaque(id));
+    await mkdir(folder, { recursive: true });
+    const path = join(folder, "project.json");
+    const original = JSON.stringify({
+      version: 1,
+      project,
+      sources: [AssetId.make("photos-local:boat")],
+    });
+    await writeFile(path, original);
+    await mkdir(dir);
+    const notes = [note(), ...Array.from({ length: 100 }, (_, i) => note(opaque("item" + i)))];
+    await Promise.all(
+      notes.map((description) =>
+        writeFile(
+          join(dir, opaque(description.assetId) + ".json"),
+          JSON.stringify({ version: 1, description }),
+        ),
+      ),
+    );
+    // Make a read fail in the second batch, then reopen the database in a new session.
+    const unreadable = join(dir, "f".repeat(64) + ".json");
+    await mkdir(unreadable);
+    const interrupted = await Effect.runPromise(Effect.result(migrateDescriptions(root, db)));
+    expect(interrupted._tag).toBe("Failure");
+    expect(db.migrated()).toBe(false);
+    expect(notes.filter((n) => db.description(n.assetId))).toHaveLength(64);
+    await rm(unreadable, { recursive: true });
+    const updated = { ...note(), summary: "An updated description" };
+    db.save(updated);
+    db.close();
+    db = await open();
+    await Effect.runPromise(migrateDescriptions(root, db));
+    expect(notes.map((n) => db.description(n.assetId))).toEqual([updated, ...notes.slice(1)]);
+    const store = storage(root, db);
+    expect(await Effect.runPromise(store.get(id))).toMatchObject(project);
+    expect((await Effect.runPromise(store.descriptions([boat.id]))).get(boat.id)).toEqual(updated);
+    expect(await readFile(path, "utf8")).toBe(original);
+    expect(await readdir(dir)).toHaveLength(notes.length);
+    expect(db.migrated()).toBe(true);
+  });
+
+  it("sets a damaged database aside byte for byte", async () => {
+    db.close();
+    const damaged = "unreadable".repeat(200);
+    await writeFile(join(root, "library.sqlite"), damaged);
+    db = await open();
+    const [backup] = (await readdir(root)).filter((name) => name.endsWith(".damaged"));
+    expect(await readFile(join(root, backup ?? ""), "utf8")).toBe(damaged);
+    expect(db.list({})).toEqual([]);
+  });
+});

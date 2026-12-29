@@ -26,7 +26,7 @@ import {
 } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { closing } from "./closing";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   Cut,
@@ -65,7 +65,9 @@ import {
   showNativeContextMenu,
   updateDockProgress,
 } from "./native-ui";
-import { io, publicCut, publicProject, storage, usedIds } from "./storage";
+import { openLibrary, database } from "./library-db";
+import { libraryService } from "./library";
+import { io, migrateDescriptions, publicCut, publicProject, storage, usedIds } from "./storage";
 
 type Calls = Pick<DesktopApi, keyof typeof desktopMethods>;
 type Handlers = {
@@ -115,7 +117,9 @@ export async function desktop(
   const probe = ffprobePath().replace("/app.asar/", "/app.asar.unpacked/");
   const runtime = ManagedRuntime.make(MediaLibrary.layer({ ffprobePath: probe, helperPath }));
   const library = await runtime.runPromise(MediaLibrary);
-  const store = storage(home);
+  const db = await Effect.runPromise(openLibrary(home));
+  await Effect.runPromise(migrateDescriptions(home, db));
+  const store = storage(home, db);
   const source = media(store, library, scratch);
   const audioHelper = app.isPackaged
     ? join(resources, "magpie-audio")
@@ -131,6 +135,7 @@ export async function desktop(
     });
   const servers = modelServers(store, modelKeys, ask);
   const ai = editing(store, library, scratch, audioHelper, servers, ask);
+  const shared = libraryService(store, library, ai);
   const folder = exportFolder(home, app.getPath("videos"));
   const film = films(
     library,
@@ -279,6 +284,34 @@ export async function desktop(
     checkModel: (model) => servers.check(model).pipe(Semaphore.withPermit(lock)),
     chooseModel: (role, tool, model) =>
       ai.chooseTool(role, tool, model).pipe(Semaphore.withPermit(lock)),
+    listSources: () => database(() => db.sources().map(({ info }) => info)),
+    addPhotosSource: (source) => shared.add([source]),
+    pickDiskSources: () =>
+      Effect.gen(function* () {
+        const picked = yield* io(() =>
+          dialog.showOpenDialog({ properties: ["openFile", "openDirectory", "multiSelections"] }),
+        );
+        if (!picked.canceled) {
+          const sources = yield* io(() =>
+            Promise.all(
+              picked.filePaths.map(async (path) => ({
+                _tag: (await stat(path)).isDirectory() ? ("Folder" as const) : ("File" as const),
+                path,
+              })),
+            ),
+          );
+          yield* shared.add(sources);
+        }
+      }),
+    removeSource: shared.remove,
+    listLibrary: (page) => database(() => db.list(page)),
+    search: (query) => database(() => db.search(query)),
+    read: (ids) => database(() => db.read(ids)),
+    describingState: () => shared.state,
+    pauseDescribing: () => shared.pause,
+    resumeDescribing: (options) =>
+      ai.refreshTools.pipe(Effect.andThen(shared.resume(options).pipe(Semaphore.withPermit(lock)))),
+    approveDownloads: shared.approve,
     requestAiConsent: (role, tool) =>
       ai.requestConsent(role, tool).pipe(Semaphore.withPermit(lock)),
     chooseTool: (role, id) => ai.chooseTool(role, id).pipe(Semaphore.withPermit(lock)),
@@ -721,14 +754,19 @@ export async function desktop(
     close,
     start: () => {
       app.on("browser-window-focus", refreshTools);
+      app.on("browser-window-focus", shared.refresh);
+      shared.refresh();
       updater.start();
     },
     stop: async () => {
       app.off("browser-window-focus", refreshTools);
+      app.off("browser-window-focus", shared.refresh);
       updater.stop();
       controller.abort();
       await Promise.allSettled(pending);
       await Effect.runPromise(job.stop());
+      await Effect.runPromise(shared.stop);
+      db.close();
       await runtime.dispose();
       await rm(scratch, { recursive: true, force: true });
     },

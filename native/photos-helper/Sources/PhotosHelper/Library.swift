@@ -189,3 +189,26 @@ private func localIdentifiers(for cloud: [String]) -> [String: String] {
   }
   return found
 }
+
+func listLibrary() async throws {
+  try requireAccess()
+  await emitAssets(all(PHAsset.fetchAssets(with: mediaOptions())))
+}
+
+private final class Observer: NSObject, PHPhotoLibraryChangeObserver {
+  func photoLibraryDidChange(_ change: PHChange) {
+    emit(ChangeMessage())
+  }
+}
+
+func watchPhotos() async throws {
+  try requireAccess()
+  let observer = Observer()
+  let library = PHPhotoLibrary.shared()
+  library.register(observer)
+  defer { library.unregisterChangeObserver(observer) }
+  // Also exit if the app crashed and nobody is reading our output any more.
+  while getppid() != 1 {
+    try await Task.sleep(for: .seconds(5))
+  }
+}

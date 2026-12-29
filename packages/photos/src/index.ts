@@ -1,3 +1,4 @@
+export { assetIdOf } from "./asset-id.ts";
 export * from "./errors.ts";
 export { MediaLibrary } from "./media-library.ts";
 export type {

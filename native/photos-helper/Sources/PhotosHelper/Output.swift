@@ -120,3 +120,13 @@ func emit(_ message: some Encodable) {
     exit(2)
   }
 }
+
+struct ChangeMessage: Encodable {
+  let type = "change"
+}
+
+struct FileMessage: Encodable {
+  let type = "file"
+  let path: String
+  let stamp: String
+}
