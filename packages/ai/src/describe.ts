@@ -44,23 +44,26 @@ export const needsDescription = (
   description?.promptVersion !== describeFootagePrompt.version ||
   (quality === "high" && description.inputQuality === "preview");
 
+const text = Schema.String.check(Schema.isMaxLength(4000));
 const DescribedItem = Schema.Struct({
-  details: Schema.String,
-  item: Schema.String,
+  details: text,
+  item: text,
   moments: Schema.Array(
     Schema.Struct({
       endMs: Schema.Finite,
       quality: Schema.Literals(["strong", "good", "skip"]),
       startMs: Schema.Finite,
-      summary: Schema.String,
+      summary: text,
     }),
-  ),
-  summary: Schema.String,
+  ).check(Schema.isMaxLength(100)),
+  summary: text,
   subject: Schema.NullOr(Subject),
   readableText: Schema.Boolean,
   sure: Schema.Boolean,
 });
-const Answer = Schema.Struct({ items: Schema.Array(DescribedItem) });
+const Answer = Schema.Struct({
+  items: Schema.Array(DescribedItem).check(Schema.isMaxLength(BATCH_SIZE)),
+});
 
 /** Keeps moments inside the video, because the AI only estimates times between frames. */
 const fitMoments = (

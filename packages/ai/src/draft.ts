@@ -28,19 +28,24 @@ import { Schema, Effect, Option } from "effect";
  * The form in which AI writes a film. It lists shots in order with lengths in milliseconds, and we
  * place them on the timeline, so it can't leave gaps or get frame numbers wrong.
  */
+const text = Schema.String.check(Schema.isMaxLength(4000));
+const offset = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 86_400_000 }));
 const draftFields = {
   music: Schema.NullOr(
-    Schema.Struct({ description: Schema.String, tempoBpm: Schema.NullOr(Schema.Finite) }),
+    Schema.Struct({
+      description: text,
+      tempoBpm: Schema.NullOr(Schema.Finite.check(Schema.isLessThanOrEqualTo(1000))),
+    }),
   ),
   scenes: Schema.Array(
     Schema.Struct({
-      id: Schema.String,
-      name: Schema.String,
-      note: Schema.String,
+      id: text,
+      name: text,
+      note: text,
       picture: Schema.NullOr(
         Schema.Struct({
-          description: Schema.String,
-          startMs: Schema.Finite,
+          description: text,
+          startMs: offset,
           durationMs: Schema.Finite,
           transparent: Schema.Boolean,
         }),
@@ -48,21 +53,21 @@ const draftFields = {
       shots: Schema.Array(
         Schema.Struct({
           durationMs: Schema.Finite,
-          item: Schema.String,
+          item: text,
           framing: Schema.NullOr(Framing),
-          label: Schema.String,
-          startMs: Schema.Finite,
+          label: text,
+          startMs: offset,
         }),
       ),
       titles: Schema.Array(
         Schema.Struct({
           durationMs: Schema.Finite,
-          startMs: Schema.Finite,
+          startMs: offset,
           style: Schema.Literals(["opening", "subtitle", "closing"]),
-          text: Schema.String,
+          text,
         }),
       ),
-      voice: Schema.Array(Schema.Struct({ startMs: Schema.Finite, text: Schema.String })),
+      voice: Schema.Array(Schema.Struct({ startMs: offset, text })),
     }),
   ),
 };
@@ -71,7 +76,7 @@ export type Draft = typeof Draft.Type;
 
 export const RevisedDraft = Schema.Struct({
   ...draftFields,
-  changes: Schema.Array(Schema.String),
+  changes: Schema.Array(text).check(Schema.isMaxLength(6)),
 });
 
 /** AI sees short references instead of our identifiers. */
@@ -95,6 +100,31 @@ const SPOKEN_CHARACTERS_PER_SECOND = 15;
 
 const endOf = ({ durationFrames, startFrame }: Pick<VideoClip, "durationFrames" | "startFrame">) =>
   startFrame + durationFrames;
+
+// Check before building any track. In particular, music repeats to the end of the film.
+export function draftLimit(draft: Draft, rate: FrameRate): string | undefined {
+  if (draft.scenes.length > 300) {
+    return "Use at most 300 scenes.";
+  }
+  let clips = 0;
+  let frames = 0;
+  for (const scene of draft.scenes) {
+    clips += scene.shots.length + scene.voice.length + scene.titles.length;
+    if (clips > 3000) {
+      return "Use at most 3000 shots, titles and voice lines in total.";
+    }
+    for (const shot of scene.shots) {
+      if (shot.durationMs < 1 || shot.durationMs > 600_000) {
+        return "Each shot must last between 1 ms and 10 minutes.";
+      }
+      frames += Math.max(1, msToFrames(shot.durationMs, rate));
+    }
+    if (frames > msToFrames(3_600_000, rate)) {
+      return "The film must be at most one hour long.";
+    }
+  }
+  return undefined;
+}
 
 export const nextVersion = (cuts: ReadonlyArray<Cut>): number =>
   Math.max(0, ...cuts.map(({ version }) => version)) + 1;
@@ -213,7 +243,17 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
   );
   const spokenLines =
     context.voiceLanguage === "none" ? [] : lines.filter(({ text }) => text.trim() !== "");
-  const oldScript = previous?.voiceScript ?? [];
+  const oldScript: ReadonlyArray<VoiceLine> =
+    previous?.voiceScript ??
+    previous?.voice.map(({ path, ...line }) => ({
+      ...line,
+      recording: {
+        path,
+        voiceId: "legacy",
+        durationMs: Math.max(1, Math.floor(framesToMs(line.durationFrames, frameRate))),
+      },
+    })) ??
+    [];
   // Two lines can have the same text, so a recording is found by the ID of its line.
   const recordings = new Map(oldScript.map(({ id, recording }) => [id, recording]));
   const voiceScript = keepIds(

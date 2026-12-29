@@ -208,9 +208,11 @@ export function useProjects({
       }
       if (descReply._tag === "Ok") {
         mergeDescriptions(descReply.value);
+      } else {
+        onError(descReply.error);
       }
     },
-    [api, mergeDescriptions, onProjectLoaded],
+    [api, mergeDescriptions, onProjectLoaded, onError],
   );
 
   const reloadProjects = useCallback(
@@ -222,6 +224,9 @@ export function useProjects({
       }
       setProjects(reply.value.projects);
       setDamagedCount(reply.value.damagedCount);
+      if (reply.value.newerCount) {
+        onError("NewerFile");
+      }
       if (selectFirstIfNone) {
         const first = reply.value.projects[0];
         if (first) {
@@ -352,10 +357,16 @@ export function useProjects({
       return;
     }
 
-    const merged = [...new Set([...selectedAssetIds, ...reply.value.assets.map((a) => a.id)])];
+    const replaced = new Set(reply.value.replaced);
+    const merged = [
+      ...new Set([
+        ...selectedAssetIds.filter((id) => !replaced.has(id)),
+        ...reply.value.assets.map((a) => a.id),
+      ]),
+    ];
     setSelectedAssetIds(merged);
     setSelectedAssets((prev) => {
-      const byId = new Map(prev.map((a) => [a.id, a]));
+      const byId = new Map(prev.filter((a) => !replaced.has(a.id)).map((a) => [a.id, a]));
       for (const item of reply.value.assets) {
         byId.set(item.id, item);
       }

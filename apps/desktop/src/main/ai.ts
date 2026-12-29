@@ -2,6 +2,7 @@ import { findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
+  setToolTemporaryRoot,
   describeFootage,
   discoverTools,
   toolOptions,
@@ -92,6 +93,7 @@ export function editing(
   scratch: string,
   audioHelper: string,
 ) {
+  setToolTemporaryRoot(scratch);
   const failures = new Map<ToolRole, Failure>();
   let found: Effect.Success<ReturnType<typeof discoverTools>> | undefined;
   const discover = discoverTools(audioHelper).pipe(
@@ -179,15 +181,18 @@ export function editing(
       };
       const duration = asset.durationMs;
       if (asset.kind !== "video" || !duration) {
-        return library
-          .writePreview(asset, join(folder, "image.jpg"), options)
-          .pipe(Effect.map((frame) => [frame]));
+        return library.writePreview(asset, join(folder, "image.jpg"), options).pipe(
+          Effect.tap(() => store.checkFile(asset.id)),
+          Effect.map((frame) => [frame]),
+        );
       }
       const count = Math.min(quality === "high" ? 12 : 6, Math.ceil(duration / 500));
       const times = Array.from({ length: count }, (_, i) =>
         Math.floor((duration * (i + 0.5)) / count),
       );
-      return library.writeFrames(asset, times, folder, options);
+      return library
+        .writeFrames(asset, times, folder, options)
+        .pipe(Effect.tap(() => store.checkFile(asset.id)));
     };
   const describe = Effect.fnUntraced(function* (
     assets: ReadonlyArray<MediaAsset>,

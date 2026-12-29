@@ -12,6 +12,7 @@ import type {
 import { DateTime, Effect } from "effect";
 import type { Schema } from "effect";
 import {
+  draftLimit,
   cutFromDraft,
   Draft,
   draftFromCut,
@@ -135,6 +136,12 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
 
     if ("value" in answer) {
       const draft = answer.value;
+      const limit = draftLimit(draft, frameRate);
+      if (limit) {
+        problems = [{ blocking: true, message: limit }];
+        correction = "\n\nCorrect your previous answer. " + limit;
+        continue;
+      }
       const cut = cutFromDraft(draft, context);
       problems = findDraftProblems(draft, cut, request.footage, frameRate, request.lengthSeconds);
       if (problems.length === 0) {
@@ -148,7 +155,12 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
       }
       correction = `\n\nYour previous answer:\n${JSON.stringify(draft)}`;
     } else {
-      problems = [{ blocking: true, message: `The answer had the wrong form. ${answer.message}` }];
+      problems = [
+        {
+          blocking: true,
+          message: `The answer had the wrong form. ${answer.message.slice(0, 500)}`,
+        },
+      ];
       correction = "";
     }
     correction += `\n\nYour previous answer had these problems. Correct them, keep the rest, and return the whole film again:\n${problems

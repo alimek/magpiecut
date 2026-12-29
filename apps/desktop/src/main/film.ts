@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, rename, rm, realpath, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
 import type { Cut, ExportOptions, Project, MediaAsset, ResolvedMedia } from "@magpiecut/core";
 import { exportFcpxml } from "@magpiecut/fcpxml";
@@ -69,7 +69,8 @@ export function films(
   resources: string,
   movies: string,
   binariesDirectory: string,
-  url: (file: string) => string,
+  url: (file: string, diskId?: AssetId) => string,
+  checkFile: (id: AssetId) => Effect.Effect<void, "MediaGone" | "MediaChanged">,
 ) {
   const prepared = new Map<AssetId, ResolvedMedia>();
   const folders = new Map<string, string>();
@@ -78,7 +79,7 @@ export function films(
     const { cut } = prepareCut(film.cut);
     const used = new Set(cut.video.map((clip) => clip.assetId));
     const media: Array<ResolvedMedia> = [];
-    const missingAssetIds: Array<AssetId> = [];
+    const missingAssetIds = new Set<AssetId>();
     const preparing = !output && report !== undefined;
     const stage = preparing ? "downloading" : "copying";
     for (const [index, asset] of assets.entries()) {
@@ -99,17 +100,25 @@ export function films(
           continue;
         }
         if (asset.kind !== "video" && used.has(id)) {
+          const downloaded = prepared.get(id);
           const preview = yield* library
-            .writePreview(asset, join(scratch, randomUUID() + ".jpg"), {
-              maxPixels: 1920,
-            })
+            .writePreview(
+              downloaded ? { ...asset, source: { _tag: "Disk", path: downloaded.path } } : asset,
+              join(scratch, randomUUID() + ".jpg"),
+              {
+                maxPixels: 1920,
+              },
+            )
             .pipe(
               Effect.catch((error) =>
-                asset.availability === "cloudOnly"
+                asset.availability === "cloudOnly" && !downloaded && error._tag === "NotOnThisMac"
                   ? Effect.succeed({ width, height, path: "" })
                   : Effect.fail(error),
               ),
             );
+          if (!preview.path) {
+            missingAssetIds.add(id);
+          }
           media.push({ ...preview, assetId: id, hasAudio: false });
           if (!used.has(moving)) {
             continue;
@@ -121,7 +130,7 @@ export function films(
           continue;
         }
         if (asset.availability === "cloudOnly") {
-          missingAssetIds.push(id);
+          missingAssetIds.add(id);
           const poster = yield* library
             .writePreview(asset, join(scratch, randomUUID() + ".jpg"), { maxPixels: 1920 })
             .pipe(Effect.orElseSucceed(() => ({ width, height, path: "" })));
@@ -151,6 +160,7 @@ export function films(
       if (Option.isNone(last) || last.value._tag !== "Copied") {
         return yield* Effect.fail("MediaGone" as const);
       }
+      yield* checkFile(id);
       if (needStill) {
         media.push(last.value.media);
       }
@@ -182,7 +192,7 @@ export function films(
       }
       generated.set(clip.path, actual);
     }
-    return { cut, media, generated, missingAssetIds };
+    return { cut, media, generated, missingAssetIds: [...missingAssetIds] };
   });
   const preview = Effect.fnUntraced(function* (film: Film) {
     const { cut, media, generated, missingAssetIds } = yield* resolve(film);
@@ -193,7 +203,10 @@ export function films(
       media: media.map((item) => ({ ...item, path: item.assetId })),
       mediaUrls: {
         assets: Object.fromEntries(
-          media.map((item) => [item.assetId, item.path ? url(item.path) : urlPlaceholder]),
+          media.map((item) => [
+            item.assetId,
+            item.path ? url(item.path, item.assetId) : urlPlaceholder,
+          ]),
         ),
         generated: Object.fromEntries(
           [...generated].map(([key, path]) => [opaque(key), url(path)]),
@@ -214,15 +227,19 @@ export function films(
       height: film.project.height * scale,
     };
     const destination = join(movies, "MagpieCut", safeName(project.name));
-    const output = yield* io(async () => {
-      for (const folder of [dirname(destination), destination]) {
-        await mkdir(folder, { recursive: true });
-        if (!(await lstat(folder)).isDirectory()) {
-          throw new Error("Invalid destination");
+    const finalFolder = join(destination, "Export-v" + film.cut.version + "-" + randomUUID());
+    const output = yield* Effect.acquireRelease(
+      io(async () => {
+        for (const folder of [dirname(destination), destination]) {
+          await mkdir(folder, { recursive: true });
+          if (!(await lstat(folder)).isDirectory()) {
+            throw new Error("Invalid destination");
+          }
         }
-      }
-      return mkdtemp(join(destination, "Export-v" + film.cut.version + "-"));
-    });
+        return mkdtemp(join(destination, ".export-"));
+      }),
+      (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
+    );
     report("copying", 0, film.assets.length);
     const { cut, media, generated } = yield* resolve(film, join(output, "Media"), report);
     for (const [key, path] of generated) {
@@ -259,7 +276,12 @@ export function films(
           .pipe(Effect.mapError(() => "RenderFailed" as const));
       } else {
         report("timeline", 0, 1);
-        const xml = exportFcpxml(project, cut, media, { target, projectFolder: output });
+        // Timelines must point to the published paths, never the temporary folder.
+        const published = media.map((item) => ({
+          ...item,
+          path: join(finalFolder, relative(output, item.path)),
+        }));
+        const xml = exportFcpxml(project, cut, published, { target, projectFolder: finalFolder });
         if (Result.isFailure(xml)) {
           return yield* Effect.fail("TimelineFailed" as const);
         }
@@ -268,10 +290,13 @@ export function films(
       }
       files.push(name);
     }
+    yield* Effect.uninterruptible(io(() => rename(output, finalFolder)));
     const folderId = randomUUID();
-    folders.set(folderId, output);
+    folders.set(folderId, finalFolder);
     const home = homedir();
-    const folderPath = output.startsWith(home + sep) ? "~" + output.slice(home.length) : output;
+    const folderPath = finalFolder.startsWith(home + sep)
+      ? "~" + finalFolder.slice(home.length)
+      : finalFolder;
     publish({
       _tag: "Exported",
       folderId,
@@ -280,7 +305,7 @@ export function films(
       narration: narrationUse(cut),
       use: filmUse(cut),
     });
-  });
+  }, Effect.scoped);
   const prepare = Effect.fnUntraced(function* (film: Film, report: Report) {
     const assets = film.assets.filter((item) => item.availability === "cloudOnly");
     report("downloading", 0, assets.length);

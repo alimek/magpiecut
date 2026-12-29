@@ -1,3 +1,4 @@
+export { setToolTemporaryRoot } from "./tools/shared.ts";
 export { describeFootage, needsDescription } from "./describe.ts";
 export type { DescribeOptions, Frame } from "./describe.ts";
 export {

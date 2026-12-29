@@ -4,6 +4,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Rules
 
+- The app removes each temporary tool folder after use and clears any left by a crash the next time it starts.
 - Automatic uses the first compatible, signed-in tool with an account allowance, or a free local voice. A charge per use is never automatic. A missing explicit choice stays unassigned.
 - A failed tool does not send footage or prompts to a second service. The job stays with that tool, so the person can try again, choose another one or turn the job off. `lastFailure` says what went wrong. A change of tool never starts a job.
 - During planning or a correction, the editor asks for artwork only when requested. A picture has a description, a start time and a length within its scene. Up to three scenes can get one new picture each. A previous graphic follows its scene.

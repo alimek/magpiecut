@@ -5,6 +5,7 @@
 
 ## Rules
 
+- Each export gets its own folder. The app builds everything in a private folder on the destination disk, removes it on failure or cancellation and publishes the finished folder in one rename.
 - Originals of the clips used are copied into the film's folder first. Those in iCloud have to be downloaded.
 - The timeline stores the full paths to those copies. If you move the film, keep the folder together and point Resolve to the new media folder when importing.
 - In Resolve, use the Text clips to edit the words. Resolve ignored the title markers in our test.

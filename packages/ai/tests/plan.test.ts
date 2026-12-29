@@ -115,6 +115,46 @@ describe("planning a cut", () => {
     }),
   );
 
+  it.effect("asks again before placing unbounded shots, films, scenes or text", () =>
+    Effect.gen(function* () {
+      const long = scene("s", [shot("a2", 0, 600_000)]);
+      for (const unsafe of [
+        film(scene("s", [shot("a2", 0, 86_400_000)])),
+        film(...Array.from({ length: 7 }, () => long)),
+        film(...Array.from({ length: 301 }, () => scene("s", [shot("a2", 0, 40)]))),
+        film(scene("s", [shot("a2", 0, 6000)], { note: "x".repeat(4001) })),
+      ]) {
+        const { cut, requests } = yield* plan(unsafe, good);
+        expect(requests).toHaveLength(2);
+        expect(cut.video).toHaveLength(2);
+      }
+    }),
+  );
+
+  it.effect("keeps a legacy voice clip when its words stay", () =>
+    Effect.gen(function* () {
+      const { cut } = yield* plan(good);
+      const { voiceScript: _script, ...rest } = cut;
+      const voice = {
+        id: ClipId.make("old"),
+        path: "voice/old.wav",
+        text: "Hello",
+        durationFrames: 10,
+        startFrame: 0,
+      };
+      const old = { ...rest, voice: [voice] };
+      const revised = yield* revise(
+        old,
+        [old],
+        film(
+          scene("s1", [shot("a1", 1000, 3000)], { voice: [line("Hello", 0)] }),
+          scene("s2", [shot("a2", 0, 3000)]),
+        ),
+      );
+      expect(revised.cut.voice).toEqual([voice]);
+    }),
+  );
+
   it.effect("sends problems back and takes the corrected plan", () =>
     Effect.gen(function* () {
       const tooLong = film(scene("s1", [shot("a1", 8000, 3000), shot("a7", 0, 3000)]));

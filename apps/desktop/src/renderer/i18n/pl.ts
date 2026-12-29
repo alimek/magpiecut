@@ -454,6 +454,11 @@ export const pl: Messages = {
     MusicUnusable: "Nie udało się użyć tego pliku muzycznego. Wybierz MP3, M4A, WAV lub AIFF.",
     Busy: "Inne zadanie już trwa. Poczekaj aż się zakończy lub je anuluj.",
     StorageFailed: "Nie udało się zapisać danych projektu na dysku.",
+    NewerFile:
+      "Ten plik zapisano w nowszej wersji MagpieCut. Uaktualnij aplikację, aby go otworzyć.",
+    MediaChanged:
+      "Plik się zmienił. Wybierz go ponownie do nowej wersji filmu lub przywróć oryginał.",
+    ShapeLocked: "Po pierwszym montażu możesz zmienić format obrazu tylko w nowym filmie.",
     DamagedFile: "Plik projektu lub opisu jest uszkodzony i nie można go odczytać.",
     ProjectMissing: "Nie znaleziono tego filmu.",
     CutMissing: "Nie znaleziono wskazanej wersji montażu.",

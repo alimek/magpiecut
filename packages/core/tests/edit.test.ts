@@ -78,6 +78,14 @@ function edit(operation: CutEdit) {
   expect(findCutProblems(result, context.assets, context.frameRate)).toEqual([]);
   return result;
 }
+it("holds the same still when its left edge is trimmed", () => {
+  const still = { ...cut, video: [{ ...shot, assetId: photo }] };
+  const next = Result.getOrThrow(
+    editCut(still, { _tag: "Trim", id: first, sourceInMs: 400, durationFrames: 15 }, context),
+  );
+  expect(next.video[0]).toMatchObject({ sourceInMs: 0, durationFrames: 15 });
+});
+
 it("trims and ripples following shots and their connections", () => {
   const next = edit({ _tag: "Trim", id: first, sourceInMs: 500, durationFrames: 10 });
   expect(next.video[0]?.sourceInMs).toBe(500);
