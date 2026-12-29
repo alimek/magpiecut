@@ -8,6 +8,8 @@ export interface ToolGuideRowProps {
   readonly description: string;
   readonly actionLabel: string;
   readonly onAction: () => void;
+  /** The action stays in the app instead of opening a web page. */
+  readonly inApp?: boolean;
   readonly className?: string;
 }
 
@@ -16,6 +18,7 @@ export function ToolGuideRow({
   description,
   actionLabel,
   onAction,
+  inApp = false,
   className,
 }: ToolGuideRowProps) {
   return (
@@ -30,7 +33,7 @@ export function ToolGuideRow({
       <Button
         size="sm"
         variant="secondary"
-        trailingIcon={<ExternalLinkIcon size={13} />}
+        trailingIcon={inApp ? undefined : <ExternalLinkIcon size={13} />}
         aria-label={`${actionLabel}: ${name}`}
         onClick={onAction}
         className="shrink-0"

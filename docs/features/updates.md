@@ -16,7 +16,7 @@ Reconnect if offline. If the app is on the disk image or in a read-only folder, 
 
 ## First launch
 
-The app can open local footage without a separate installation of Node, Homebrew or FFmpeg. For AI editing, install and sign in to a supported command-line tool. When no AI tool is found, the first-start screen lists Claude Code, Codex and Antigravity with what each does and an **Install guide** button that opens the official page from an allow-list in the desktop process. It looks for tools again when the window regains focus.
+The app can open local footage without a separate installation of Node, Homebrew or FFmpeg. For AI editing, install and sign in to a supported command-line tool. When no AI tool is found, the first-start screen lists Claude Code, Codex and Antigravity with what each does and an **Install guide** button that opens the official page from an allow-list in the desktop process. **Your model** opens Settings. It looks for tools again when the window regains focus.
 
 ## Limits
 

@@ -115,13 +115,6 @@ export const pl: Messages = {
       "Zainstaluj jedno z tych narzędzi i zaloguj się, aby MagpieCut mógł opisywać materiały i układać montaż.",
     guideFooterNote: "Po instalacji wróć do okna MagpieCut. Narzędzia wykryją się same.",
     installGuide: "Instrukcja instalacji",
-    oneToolReadyTitle: (toolName) => `${toolName} jest gotowy`,
-    oneToolReadyWithPictures: "Obsługuje opisy materiałów, montaż i generowanie obrazów.",
-    oneToolReadyNoPictures:
-      "Obsługuje opisy materiałów i montaż. Zainstaluj Codex lub Antigravity, aby generować także obrazy.",
-    needsAttentionTitle: "Narzędzie AI wymaga uwagi",
-    needsAttentionDescription:
-      "Zainstalowane narzędzie AI nie może teraz pracować. Otwórz Ustawienia, aby zobaczyć przyczynę.",
     blockReasons: {
       turnedOff: (role) =>
         role === "describe"

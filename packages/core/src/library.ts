@@ -30,6 +30,8 @@ export const LibrarySource = S.Struct({
   albumId: S.optionalKey(AlbumId),
   covers: S.Array(AssetId),
   cloud: S.Int,
+  /** Its files are being listed for the first time, so the counts mean nothing yet. */
+  reading: S.optionalKey(S.Boolean),
 });
 export type LibrarySource = typeof LibrarySource.Type;
 

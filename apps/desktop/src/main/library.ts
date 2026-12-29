@@ -59,6 +59,7 @@ export function libraryService(
   let stopped = false;
   let rescan = false;
   let again = false;
+  const listed = new Set<string>();
   const watchers = new Map<string, Fiber.Fiber<void, unknown>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -253,6 +254,7 @@ export function libraryService(
         } else {
           db.unavailable(info.id);
         }
+        listed.add(info.id);
       });
       notify();
       if (current.some((id) => !db.waiting(id))) {
@@ -300,6 +302,7 @@ export function libraryService(
     });
   const remove = Effect.fnUntraced(function* (id: string) {
     yield* database(() => db.remove(id));
+    listed.delete(id);
     notify();
     if (current.some((id) => !db.waiting(id))) {
       yield* cancel;
@@ -318,6 +321,12 @@ export function libraryService(
     kick();
   });
   return {
+    sources: database(() =>
+      db.sources().map(({ info }) => ({
+        ...info,
+        ...(!info.count && !info.unavailable && !listed.has(info.id) ? { reading: true } : null),
+      })),
+    ),
     add,
     remove,
     refresh,

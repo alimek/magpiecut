@@ -25,9 +25,20 @@ func contentResources(of asset: PHAsset) -> [(ResourceRole, PHAssetResource)] {
   }
 }
 
-/// PhotoKit has no property for this. Asking for the data without network access answers it: the
-/// first bytes mean the file is here, and the request stops there.
+/// PhotoKit knows this about every resource it lists but leaves it out of its public interface.
+/// Asking for the data instead takes seconds for every hundred items that are only in iCloud, so
+/// that is left for a macOS without the property.
 func isOnThisMac(_ resource: PHAssetResource) async -> Bool {
+  if resource.responds(to: NSSelectorFromString("isLocallyAvailable")),
+    let isLocal = resource.value(forKey: "locallyAvailable") as? Bool
+  {
+    return isLocal
+  }
+  return await sendsData(resource)
+}
+
+/// The first bytes without network access mean the file is here, and the request stops there.
+private func sendsData(_ resource: PHAssetResource) async -> Bool {
   let options = PHAssetResourceRequestOptions()
   options.isNetworkAccessAllowed = false
   return await withCheckedContinuation { continuation in

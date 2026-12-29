@@ -81,7 +81,7 @@ export function ChatColumn({
       <div
         ref={connect}
         className={cx(
-          "@container flex min-h-0 flex-1 flex-col overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+          "@container relative flex min-h-0 flex-1 flex-col overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
           "gap-4.5",
         )}
         aria-label={title}
