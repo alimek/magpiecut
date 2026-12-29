@@ -9,9 +9,9 @@ The design lives in [Figma](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d)
 | [Foundations](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-876) | Colours, type, spacing, sizes, radii and shadows from `packages/ui/src/theme.css`   |
 | [Components](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=15-734)  | Every component with its variants. The description of each has the path of its code |
 | [Screens](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=16-877)     | The screens and their states, made only of components                               |
-| [Archive](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=0-1)        | The first prototype. Don't copy from it                                             |
+| [Archive](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=0-1)        | The first prototype and screens the app no longer has. Don't copy from it           |
 
-The files of the logo and the app icon are in [docs/brand](../brand/README.md). Pictures of the components as the code draws them are in [system](system).
+The files of the logo and the app icon are in [docs/brand](../brand/README.md). The gallery in [`packages/ui/gallery`](../../packages/ui/gallery) shows the components as the code draws them.
 
 ## Screens
 
@@ -76,6 +76,14 @@ These states have no picture here:
 | Editing, every notice above the film                 | [67:26847](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-26847) |
 | Tools, notices and reasons in Polish                 | [67:27023](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27023) |
 | Opened outside the app                               | [67:27012](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=67-27012) |
+| New film, after the first cut                        | [73:20945](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-20945) |
+| Editing a 9:16 film                                  | [73:21001](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21001) |
+| Editing a 9:16 film, the opening title               | [73:21015](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21015) |
+| Editing a 9:16 film, with a notice                   | [73:21058](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21058) |
+| Editing a 1:1 film                                   | [73:21044](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21044) |
+| Editing in a large window                            | [73:21065](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21065) |
+| Editing a 9:16 film in a large window                | [73:21079](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-21079) |
+| Words in 9:16 and 1:1 films                          | [73:23329](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=73-23329) |
 | What stays native in macOS                           | [42:10395](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=42-10395) |
 
 ## Keeping Figma and code in step
@@ -207,10 +215,11 @@ Drawn first, not in the code yet:
 | PanelNotice     | [57:2494](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-2494)   | A short note in a narrow panel. Styled text in the app today       | `packages/ui`, to add                                      |
 | StopIcon        | [43:9211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=43-9211)   | Stops a recording                                                  | [`icons.tsx`](../../packages/ui/src/icons.tsx), to add     |
 
-Four components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, and SheetHeading titles the explaining frames.
+Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.
 
 ## Where Figma and the app differ
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
 - **Ahead of the code.** Figma has the first start with the logo, a voice line marked as too long, picture framing, the user’s own voice, what each voice may be used for, and the way from an export to the lines that limit it. It also has a paused job with a choice of what comes next and a notice about a skipped picture. The photo picker runs edge to edge and shows chosen albums one under another. The app doesn't do these yet.
+- **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.
