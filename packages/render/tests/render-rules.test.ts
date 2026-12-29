@@ -1,0 +1,265 @@
+import { AssetId, ClipId } from "@magpiecut/core";
+import type { FrameRate, MusicClip, ResolvedMedia, VideoClip, VoiceClip } from "@magpiecut/core";
+import { Effect } from "effect";
+import { describe, expect, it } from "vite-plus/test";
+import { resolveGeneratedMediaPath } from "../src/render/paths.ts";
+import {
+  DEFAULT_DUCKING_CONFIG,
+  computeCropLayout,
+  computeCutDurationFrames,
+  computeKenBurnsTransform,
+  computeMusicDuckingFactor,
+  computeMusicVolumeAtFrame,
+  dbToLinearGain,
+  resolveVideoMomentAtFrame,
+} from "../src/rules.ts";
+
+const pal: FrameRate = { denominator: 1, numerator: 25 };
+const ntsc: FrameRate = { denominator: 1001, numerator: 30_000 };
+
+const clipA = AssetId.make("clip-a");
+const photoB = AssetId.make("photo-b");
+
+const videoMedia: ResolvedMedia = {
+  assetId: clipA,
+  durationMs: 10_000,
+  frameRate: { denominator: 1, numerator: 60 },
+  hasAudio: true,
+  height: 1080,
+  path: "/project/media/clip-a.mov",
+  width: 1920,
+};
+
+const stillMedia: ResolvedMedia = {
+  assetId: photoB,
+  hasAudio: false,
+  height: 3000,
+  path: "/project/media/photo-b.jpg",
+  width: 2000,
+};
+
+const mediaMap = new Map<AssetId, ResolvedMedia>([
+  [clipA, videoMedia],
+  [photoB, stillMedia],
+]);
+
+describe("resolving which source moment is on screen at a frame", () => {
+  const video: ReadonlyArray<VideoClip> = [
+    {
+      assetId: clipA,
+      durationFrames: 50,
+      id: ClipId.make("v1"),
+      label: "Opening shot",
+      sourceInMs: 2000,
+      startFrame: 0,
+    },
+    {
+      assetId: photoB,
+      durationFrames: 40,
+      id: ClipId.make("v2"),
+      label: "Still photo",
+      sourceInMs: 0,
+      startFrame: 50,
+    },
+  ];
+
+  it("maps a timeline frame into the video clip's source time using sourceInMs", () => {
+    const start = resolveVideoMomentAtFrame({ video }, mediaMap, pal, 0);
+    expect(start).toMatchObject({
+      clipFrame: 0,
+      kind: "video",
+      sourceTimeMs: 2000,
+      trimBeforeFrames: 50,
+    });
+
+    // 25 frames into a 25fps clip = +1000ms from sourceInMs (2000ms -> 3000ms).
+    const mid = resolveVideoMomentAtFrame({ video }, mediaMap, pal, 25);
+    expect(mid).toMatchObject({
+      clipFrame: 25,
+      kind: "video",
+      sourceTimeMs: 3000,
+      trimBeforeFrames: 50,
+    });
+  });
+
+  it("handles fractional NTSC frame rates accurately", () => {
+    const moment = resolveVideoMomentAtFrame({ video }, mediaMap, ntsc, 30);
+    expect(moment?.kind).toBe("video");
+    expect(moment?.sourceTimeMs).toBeCloseTo(3001, 2);
+    expect(moment?.trimBeforeFrames).toBe(60);
+  });
+
+  it("identifies still photos with sourceTimeMs 0", () => {
+    const still = resolveVideoMomentAtFrame({ video }, mediaMap, pal, 60);
+    expect(still).toMatchObject({
+      clipFrame: 10,
+      kind: "still",
+      sourceTimeMs: 0,
+      trimBeforeFrames: 0,
+    });
+  });
+
+  it("returns undefined outside the cut's range", () => {
+    expect(resolveVideoMomentAtFrame({ video }, mediaMap, pal, -1)).toBeUndefined();
+    expect(resolveVideoMomentAtFrame({ video }, mediaMap, pal, 90)).toBeUndefined();
+  });
+
+  it("computes total cut duration across all tracks", () => {
+    const duration = computeCutDurationFrames({
+      graphics: [],
+      music: [
+        {
+          durationFrames: 120,
+          gainDb: -6,
+          id: ClipId.make("m1"),
+          path: "music/bed.mp3",
+          startFrame: 0,
+          title: "Bed",
+        },
+      ],
+      titles: [],
+      video,
+      voice: [],
+    });
+    expect(duration).toBe(120);
+  });
+});
+
+describe("ducking music under voice", () => {
+  const voice: ReadonlyArray<VoiceClip> = [
+    {
+      durationFrames: 50,
+      id: ClipId.make("vo1"),
+      path: "voice/line1.wav",
+      startFrame: 50,
+      text: "Hello world",
+    },
+  ];
+
+  const musicClip: MusicClip = {
+    durationFrames: 200,
+    gainDb: -6,
+    id: ClipId.make("m1"),
+    path: "music/theme.mp3",
+    startFrame: 0,
+    title: "Theme",
+  };
+
+  it("keeps music at full level away from voice and drops it during voice", () => {
+    const fullFactor = computeMusicDuckingFactor(10, voice, pal);
+    const duckedFactor = computeMusicDuckingFactor(75, voice, pal);
+    const expectedDuck = dbToLinearGain(DEFAULT_DUCKING_CONFIG.duckGainDb);
+
+    expect(fullFactor).toBe(1);
+    expect(duckedFactor).toBeCloseTo(expectedDuck, 6);
+
+    const fullVol = computeMusicVolumeAtFrame(musicClip, 20, voice, pal);
+    const duckedVol = computeMusicVolumeAtFrame(musicClip, 75, voice, pal);
+    expect(fullVol).toBeCloseTo(dbToLinearGain(-6), 6);
+    expect(duckedVol).toBeCloseTo(dbToLinearGain(-6 + DEFAULT_DUCKING_CONFIG.duckGainDb), 6);
+  });
+
+  it("ramps smoothly down before voice starts and smoothly back up after voice ends", () => {
+    // At 25fps, attack is ~6 frames (frames 44..49), release is ~15 frames (frames 100..114).
+    const attackSamples = [43, 45, 47, 49, 50].map((f) => computeMusicDuckingFactor(f, voice, pal));
+    for (let i = 1; i < attackSamples.length; i += 1) {
+      expect(attackSamples[i]).toBeLessThanOrEqual(attackSamples[i - 1]!);
+    }
+    expect(attackSamples[0]).toBe(1);
+    expect(attackSamples.at(-1)).toBeCloseTo(dbToLinearGain(DEFAULT_DUCKING_CONFIG.duckGainDb), 6);
+
+    const releaseSamples = [99, 102, 106, 110, 116].map((f) =>
+      computeMusicDuckingFactor(f, voice, pal),
+    );
+    for (let i = 1; i < releaseSamples.length; i += 1) {
+      expect(releaseSamples[i]).toBeGreaterThanOrEqual(releaseSamples[i - 1]!);
+    }
+    expect(releaseSamples.at(-1)).toBe(1);
+  });
+
+  it("avoids pumping back to full volume during a short gap between two voice clips", () => {
+    const twoLines: ReadonlyArray<VoiceClip> = [
+      {
+        durationFrames: 30,
+        id: ClipId.make("vo1"),
+        path: "voice/1.wav",
+        startFrame: 40,
+        text: "First line",
+      },
+      {
+        durationFrames: 30,
+        id: ClipId.make("vo2"),
+        path: "voice/2.wav",
+        startFrame: 78,
+        text: "Second line",
+      },
+    ];
+
+    // Gap is only 8 frames (70..77), shorter than release + attack.
+    for (let f = 70; f < 78; f += 1) {
+      expect(computeMusicDuckingFactor(f, twoLines, pal)).toBeLessThan(0.9);
+    }
+  });
+});
+
+describe("considered crop for 16:9, 9:16 and 1:1", () => {
+  it("keeps matching aspect ratios centered with no crop", () => {
+    expect(computeCropLayout(1920, 1080, 1280, 720)).toEqual({
+      cropAxis: "none",
+      objectPositionX: 0.5,
+      objectPositionY: 0.5,
+      visibleFraction: 1,
+    });
+  });
+
+  it("biases vertical framing toward the upper third when cropping portrait into 16:9 or 1:1", () => {
+    const portraitInLandscape = computeCropLayout(1080, 1920, 1920, 1080);
+    expect(portraitInLandscape.cropAxis).toBe("vertical");
+    expect(portraitInLandscape.objectPositionX).toBe(0.5);
+    expect(portraitInLandscape.objectPositionY).toBeCloseTo(0.35, 2);
+
+    const portraitInSquare = computeCropLayout(1080, 1920, 1080, 1080);
+    expect(portraitInSquare.cropAxis).toBe("vertical");
+    expect(portraitInSquare.objectPositionY).toBeLessThan(0.42);
+  });
+
+  it("centers horizontal crop when placing landscape footage into 9:16 or 1:1", () => {
+    const landscapeInPortrait = computeCropLayout(1920, 1080, 1080, 1920);
+    expect(landscapeInPortrait.cropAxis).toBe("horizontal");
+    expect(landscapeInPortrait.objectPositionX).toBe(0.5);
+    expect(landscapeInPortrait.objectPositionY).toBe(0.5);
+    expect(landscapeInPortrait.visibleFraction).toBeCloseTo(9 / 16 / (16 / 9), 4);
+  });
+});
+
+describe("Ken Burns still photo motion", () => {
+  it("stays deterministic and keeps pan strictly inside safe overscan bounds", () => {
+    const duration = 75;
+    const first = computeKenBurnsTransform("still-1", 0, duration);
+    const mid = computeKenBurnsTransform("still-1", 37, duration);
+    const last = computeKenBurnsTransform("still-1", 74, duration);
+
+    expect(computeKenBurnsTransform("still-1", 37, duration)).toEqual(mid);
+    expect(first.scale).not.toBe(last.scale);
+
+    for (const sample of [first, mid, last]) {
+      const maxSafePercent = ((sample.scale - 1) / 2) * 100;
+      expect(Math.abs(sample.translateXPercent)).toBeLessThan(maxSafePercent);
+      expect(Math.abs(sample.translateYPercent)).toBeLessThan(maxSafePercent);
+    }
+  });
+});
+
+describe("resolving generated media paths safely inside a project folder", () => {
+  it("resolves normal relative paths inside the project folder", () => {
+    const resolved = Effect.runSync(resolveGeneratedMediaPath("/films/holiday", "voice/line1.wav"));
+    expect(resolved).toBe("/films/holiday/voice/line1.wav");
+  });
+
+  it("rejects path traversal and absolute paths", () => {
+    for (const badPath of ["../secret.wav", "/etc/passwd", "", "voice/../../outside.mp3"]) {
+      const exit = Effect.runSyncExit(resolveGeneratedMediaPath("/films/holiday", badPath));
+      expect(exit._tag).toBe("Failure");
+    }
+  });
+});

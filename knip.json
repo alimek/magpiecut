@@ -16,7 +16,7 @@
       "ignoreDependencies": ["@magpiecut/core", "effect"]
     },
     "packages/render": {
-      "ignoreDependencies": [".+"]
+      "entry": ["src/composition/entry.ts"]
     },
     "packages/ui": {
       "ignoreDependencies": [".+"]
