@@ -4,23 +4,14 @@
   "workspaces": {
     "apps/desktop": {
       "entry": ["src/renderer/main.tsx"],
-      "ignoreDependencies": ["@magpiecut/core", "effect", "@magpiecut/ui"]
-    },
-    "packages/ai": {
-      "ignoreDependencies": ["@magpiecut/core", "effect"]
-    },
-    "packages/fcpxml": {
-      "ignoreDependencies": ["@magpiecut/core", "effect"]
-    },
-    "packages/photos": {
-      "ignoreDependencies": ["@magpiecut/core", "effect"]
+      "ignoreDependencies": ["@magpiecut/core", "@magpiecut/ui"]
     },
     "packages/render": {
-      "ignoreDependencies": [".+"]
+      "entry": ["src/composition/entry.ts"]
     },
     "packages/ui": {
       "entry": ["gallery/main.tsx"]
     }
   },
-  "ignoreBinaries": ["swift"]
+  "ignoreBinaries": ["sips", "swift"]
 }

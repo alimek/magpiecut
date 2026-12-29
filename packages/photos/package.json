@@ -12,6 +12,7 @@
     "test": "vp test --run --passWithNoTests"
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "@magpiecut/core": "workspace:*",
     "effect": "catalog:"
   },

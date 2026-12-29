@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>magpie-photos</string>
+	<key>CFBundleName</key>
+	<string>MagpieCut Photos</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>MagpieCut shows your albums so you can choose footage for a film. It only reads your library.</string>
+</dict>
+</plist>

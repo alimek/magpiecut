@@ -72,6 +72,8 @@ export const AssetDescription = Schema.Struct({
   model: Schema.String,
   /** Empty for still photos. */
   moments: Schema.Array(Moment),
+  /** Which version of the instructions the AI followed. An older one means it is worth asking again. */
+  promptVersion: Schema.optionalKey(Schema.Int),
   summary: Schema.String,
 });
 export type AssetDescription = typeof AssetDescription.Type;
