@@ -74,6 +74,35 @@ export function sourceRange(
   return { start, stop, problems };
 }
 
+/**
+ * Photos never tells how long the moving part of a Live Photo is, so a cut can ask for more of it
+ * than there is. Starts earlier and then plays slower until the shot and its handles fit.
+ */
+export function fitToSource(
+  clip: VideoClip,
+  next: VideoClip | undefined,
+  rate: FrameRate,
+  durationMs: number,
+  slowestPercent: number,
+): VideoClip {
+  if (sourceRange(clip, next, rate, durationMs).problems.length === 0) {
+    return clip;
+  }
+  const { before, after } = handles(clip, next);
+  for (let speed = clip.speedPercent ?? 100; speed >= slowestPercent; speed -= 1) {
+    const slower = { ...clip, speedPercent: speed };
+    const earliest = Math.ceil(sourceSpanMs(slower, rate, before));
+    const latest = Math.floor(durationMs - sourceSpanMs(slower, rate, clip.durationFrames + after));
+    if (earliest <= latest) {
+      const sourceInMs = Math.min(latest, Math.max(earliest, clip.sourceInMs));
+      return speed === (clip.speedPercent ?? 100)
+        ? { ...clip, sourceInMs }
+        : { ...slower, sourceInMs };
+    }
+  }
+  return clip;
+}
+
 /** A film ends with its last video clip, whatever the other tracks do. */
 export const filmLengthFrames = ({ video }: Pick<Cut, "video">): number =>
   Math.max(0, ...video.map((clip) => clip.startFrame + clip.durationFrames));

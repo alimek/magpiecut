@@ -96,12 +96,12 @@ export const makePhotosHelper = (spawner: Spawner, helperPath: string) => {
     );
 };
 
-/** Asks ffprobe about a file. Answers undefined when it is not a video we can use. */
+/** Asks ffprobe about a file. Says what went wrong when it is not a video we can use. */
 export const makeVideoProbe = (spawner: Spawner, ffprobePath: string) =>
   Effect.fnUntraced(function* (path: string) {
-    const args = [
+    const args = (detail: "error" | "quiet") => [
       "-v",
-      "quiet",
+      detail,
       "-of",
       "json",
       "-show_format",
@@ -114,11 +114,26 @@ export const makeVideoProbe = (spawner: Spawner, ffprobePath: string) =>
       "-i",
       `file:${path}`,
     ];
+    const run = (detail: "error" | "quiet") =>
+      command(ffprobePath, args(detail), dirname(ffprobePath));
     const output = yield* spawner
-      .string(command(ffprobePath, args, dirname(ffprobePath)))
+      .string(run("quiet"))
       .pipe(Effect.mapError(processError("ffprobe")));
     const decoded = yield* Schema.decodeEffect(ProbeOutput)(output).pipe(Effect.option);
-    return Option.getOrUndefined(decoded.pipe(Option.map(videoFacts)));
+    const facts = Option.getOrUndefined(decoded.pipe(Option.map(videoFacts)));
+    if (facts !== undefined) {
+      return { facts };
+    }
+    // Without a word means macOS ended it, so how it ended matters as much as what it said.
+    const problem = yield* Effect.gen(function* () {
+      const handle = yield* spawner.spawn(run("error"));
+      const said = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString);
+      return `${JSON.stringify(yield* handle.exitStatus)} ${said}`;
+    }).pipe(
+      Effect.scoped,
+      Effect.orElseSucceed(() => "no answer"),
+    );
+    return { problem: problem.slice(0, 2000) };
   });
 
 /**

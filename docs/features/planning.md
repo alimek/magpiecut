@@ -19,6 +19,7 @@ Ask for effects in the first message or a [correction](corrections.md). For exam
 - A dissolve or dip to black or white straddles the cut. The outgoing shot continues into spare footage and the next starts early. The film length stays the same. A ten-frame transition needs five extra frames from each side at each shot’s speed. For an odd length the extra frame falls after the cut. Stills can hold as long as needed.
 - The opening and closing fades use black and fit inside the first and last shots. Picture transitions and fades cannot overlap. When a video lacks spare footage the app asks the AI to fix the trim or transition and reports the shortage if it persists.
 - Videos and moving Live Photos play at a constant 25–400%. Two seconds on screen at 50% uses one second of footage. Still photos and the still part of Live Photos have a hold time and no sound or speed.
+- The editor is told that a moving Live Photo lasts about 1.5 to 3 seconds and plans on the first 1.5.
 - Ask for brightness, contrast, saturation or warmth, or a sunset, cool or monochrome look. A shot can push in, pull back, pan left or right, or stay still. The [preview](preview.md) uses the subject from the description.
 
 ## Limits

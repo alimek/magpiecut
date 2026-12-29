@@ -9,7 +9,7 @@ import { ChildProcessSpawner } from "effect/process";
 import type { PlatformError } from "effect/PlatformError";
 import { assetIdOf, lookupOf } from "./asset-id.ts";
 import { copyName } from "./copy-name.ts";
-import { diskFileToAsset, pictureFacts, toResolvedMedia } from "./disk-file.ts";
+import { diskFileToAsset, macVideoFacts, pictureFacts, toResolvedMedia } from "./disk-file.ts";
 import type { FileFacts } from "./disk-file.ts";
 import { HelperFailed, MediaGone, MediaUnreadable, WriteFailed } from "./errors.ts";
 import type { MediaLibraryError } from "./errors.ts";
@@ -249,6 +249,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
 
   const inspectFiles = Effect.fnUntraced(function* (paths: ReadonlyArray<string>) {
     const facts = new Map<string, FileFacts>();
+    const problems = new Map<string, string>();
     for (const batch of inBatches(paths)) {
       for (const picture of yield* ask("picture", ["inspect", ...option("path", batch)])) {
         facts.set(picture.path, pictureFacts(picture));
@@ -258,16 +259,35 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     const videos = yield* Effect.forEach(others, probeVideo, { concurrency: probesAtOnce });
     for (const [index, path] of others.entries()) {
       const video = videos[index];
-      if (video !== undefined) {
-        facts.set(path, video);
+      if (video?.facts) {
+        facts.set(path, video.facts);
+      } else {
+        problems.set(path, `ffprobe: ${video?.problem ?? ""}`);
       }
     }
-    return facts;
+    // macOS plays its own recordings even when ffprobe can't make sense of them.
+    for (const batch of inBatches([...problems.keys()])) {
+      yield* runHelper(["inspect-videos", ...option("path", batch)]).pipe(
+        Stream.runForEach((message) =>
+          Effect.sync(() => {
+            if (message.type === "video") {
+              facts.set(message.path, macVideoFacts(message));
+            } else if (message.type === "notVideo") {
+              problems.set(
+                message.path,
+                `${problems.get(message.path) ?? ""}\nmacOS: ${message.reason}`,
+              );
+            }
+          }),
+        ),
+      );
+    }
+    return { facts, problems };
   });
 
   const openFiles = Effect.fn("MediaLibrary.openFiles")(function* (paths: ReadonlyArray<string>) {
     const absolute = [...new Set(paths.map((path) => resolve(path)))];
-    const facts = yield* inspectFiles(absolute);
+    const { facts } = yield* inspectFiles(absolute);
     return {
       assets: absolute.flatMap((path) => {
         const file = facts.get(path);
@@ -377,12 +397,15 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     files: ReadonlyArray<string>,
     folder: string,
   ) {
-    const facts = yield* inspectFiles(files);
+    const { facts, problems } = yield* inspectFiles(files);
     const copies: Array<{ from: string; media: ResolvedMedia }> = [];
     for (const from of files) {
       const file = facts.get(from);
       if (file === undefined) {
-        return yield* new MediaUnreadable({ message: `${asset.filename} cannot be read` });
+        const { size } = yield* fs.stat(from).pipe(Effect.mapError(writeFailed));
+        return yield* new MediaUnreadable({
+          message: `${basename(from)} (${size} bytes) cannot be read. ${problems.get(from) ?? ""}`,
+        });
       }
       copies.push({ from, media: toResolvedMedia(asset.id, join(folder, basename(from)), file) });
     }

@@ -256,7 +256,10 @@ export const chat = Effect.fnUntraced(function* (
               width,
               height,
               durationMs,
-              ...(kind === "livePhoto" && { movingItem: item + "-video" }),
+              ...(kind === "livePhoto" && {
+                movingItem: item + "-video",
+                movingPart: "About 1500 to 3000 ms long. Use at most its first 1500 ms.",
+              }),
               framesPerSecond: note.framesPerSecond,
               summary: note.summary,
               details: note.details,

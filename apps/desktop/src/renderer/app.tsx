@@ -272,7 +272,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         edit.setActiveCutVersion(cut.version);
       }
     },
-    onPrepareCompleted: useCallback((jobProjectId) => {
+    onPrepareEnded: useCallback((jobProjectId) => {
       if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
         return;
       }

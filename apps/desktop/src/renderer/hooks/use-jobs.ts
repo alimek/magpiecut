@@ -56,12 +56,12 @@ export interface UseJobsOptions {
     from: JobSource | null,
     frameRate?: FrameRate,
   ) => void;
-  readonly onPrepareCompleted: (projectId: ProjectId | null) => void;
+  readonly onPrepareEnded: (projectId: ProjectId | null) => void;
   readonly onEnded: (event: EndedJob) => void;
   readonly onError: (code: DesktopError) => void;
 }
 
-export function useJobs({ api, onCutReady, onPrepareCompleted, onEnded, onError }: UseJobsOptions) {
+export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: UseJobsOptions) {
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null);
   const [progress] = useState(() => createLiveValue<JobProgress | null>(null));
   const [exportedResult, setExportedResult] = useState<ExportedResult | null>(null);
@@ -123,17 +123,14 @@ export function useJobs({ api, onCutReady, onPrepareCompleted, onEnded, onError 
         });
         break;
       case "Completed":
-        jobSourceRef.current.delete(event.jobId);
-        setActiveJob(null);
-        if (event.kind === "prepare") {
-          onPrepareCompleted(projectId);
-        }
-        onEnded(event);
-        break;
       case "Cancelled":
       case "Failed":
         jobSourceRef.current.delete(event.jobId);
         setActiveJob(null);
+        // What was downloaded before a stop or a bad file is there to be shown.
+        if (event.kind === "prepare") {
+          onPrepareEnded(projectId);
+        }
         onEnded(event);
         break;
     }

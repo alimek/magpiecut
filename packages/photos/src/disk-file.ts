@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import type { AssetId, FrameRate, MediaAsset, ResolvedMedia } from "@magpiecut/core";
 import { Schema } from "effect";
 import { assetIdOf } from "./asset-id.ts";
-import type { PictureFile } from "./helper-messages.ts";
+import type { PictureFile, VideoFile } from "./helper-messages.ts";
 
 const Tags = Schema.Record(Schema.String, Schema.String);
 
@@ -150,6 +150,12 @@ export const pictureFacts = (file: PictureFile): PictureFacts => ({
   kind: "photo",
   ...(file.location === undefined ? null : { location: file.location }),
   width: file.width,
+});
+
+/** What macOS says about a video, for when ffprobe can't read it. */
+export const macVideoFacts = ({ path: _path, type: _type, ...facts }: VideoFile): VideoFacts => ({
+  ...facts,
+  kind: "video",
 });
 
 export const diskFileToAsset = (path: string, facts: FileFacts): MediaAsset => {

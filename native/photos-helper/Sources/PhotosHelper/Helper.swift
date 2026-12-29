@@ -35,6 +35,7 @@ struct Helper {
         of: libraryAsset(arguments), roles: arguments.all("role"), to: arguments.file("folder"),
         mayDownload: arguments.flag("download"))
     case "inspect": inspectPictures(paths: arguments.all("path"))
+    case "inspect-videos": await inspectVideos(paths: arguments.all("path"))
     case "preview": try await preview(arguments)
     case "sample", "frames": try await frames(arguments)
     default: throw Failure(.invalidArguments, "Unknown command \(arguments.command)")

@@ -11,6 +11,7 @@ Choose Photos albums, the whole Photos library, disk folders or individual files
 - Browsing never downloads from iCloud. The helper keeps network access off unless the user chooses a download or confirms an export with the iCloud count shown. The player downloads only the items it reported missing.
 - An edited photo or video is used the way it looks after the edit. Edits that Photos only plays back, such as slow motion, use the camera's file.
 - A Live Photo is one item. In a film it is used as a still or as its short video.
+- When ffprobe can't read a video, macOS is asked about it. Only a file that neither can read is reported as damaged, and the error log says what each answered.
 - An identifier also finds the item on the user's next Mac when the library is synced with iCloud.
 
 ## Shared library

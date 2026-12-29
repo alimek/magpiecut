@@ -3,7 +3,14 @@ import { constants } from "node:fs";
 import { copyFile, mkdir, readdir, rename, rm, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { AudioProvider } from "@magpiecut/audio";
-import { AssetId, exportSize, sourceRange, narrationUse, filmUse } from "@magpiecut/core";
+import {
+  AssetId,
+  exportSize,
+  fitToSource,
+  sourceRange,
+  narrationUse,
+  filmUse,
+} from "@magpiecut/core";
 import type {
   Cut,
   ExportOptions,
@@ -45,12 +52,31 @@ export function prepareCut(cut: Cut) {
   );
   return { cut: { ...cut, voice, video }, truncatedVoiceIds };
 }
+/** Fits the moving Live Photos whose length is known by now. */
+function fitMoving(
+  cut: Cut,
+  lengths: ReadonlyMap<AssetId, number>,
+  frameRate: Project["frameRate"],
+  slowestPercent: number,
+): Cut {
+  const shots = cut.video.toSorted((a, b) => a.startFrame - b.startFrame);
+  const video = shots.map((clip, index) => {
+    const length = clip.livePart === "video" ? lengths.get(clip.assetId) : undefined;
+    return length === undefined
+      ? clip
+      : fitToSource(clip, shots[index + 1], frameRate, length, slowestPercent);
+  });
+  return { ...cut, video };
+}
 type Film = { project: Project; cut: Cut; assets: ReadonlyArray<MediaAsset>; directory: string };
 const urlPlaceholder = "magpie-media://placeholder/video";
 const urlLost = "magpie-media://placeholder/lost";
 const Levels = S.Array(S.Int);
 /** Photos doesn't tell how long the moving part is. The player only has to know that it moves. */
 const LIVE_PHOTO_MS = 3000;
+/** The slowest speed a cut can hold, and the slowest that still moves when a film is made. */
+const SLOWEST_SHOWN = 25;
+const SLOWEST_MADE = 7;
 const movingId = (id: AssetId) => AssetId.make(id + "-video");
 const generatedClips = (cut: Cut) => [...cut.graphics, ...cut.music, ...cut.voice];
 const format = ({ width, height, brief, frameRate }: Project) => ({
@@ -130,6 +156,8 @@ export function films(
   checkFile: (id: AssetId) => Effect.Effect<void, "MediaGone" | "MediaChanged">,
 ) {
   const prepared = new Map<AssetId, ResolvedMedia>();
+  /** How long the moving parts of Live Photos are, known once they are copied. */
+  const movingLengths = new Map<AssetId, number>();
   /** Items in iCloud that Photos has shown to have a picture on this Mac. */
   const pictured = new Set<AssetId>();
   const folders = new Map<string, string>();
@@ -195,6 +223,10 @@ export function films(
     if (Option.isNone(last) || last.value._tag !== "Copied") {
       return yield* Effect.fail("MediaGone" as const);
     }
+    const moving = part === "video" ? last.value.media : last.value.pairedVideo;
+    if (asset.kind === "livePhoto" && moving?.durationMs) {
+      movingLengths.set(movingId(asset.id), moving.durationMs);
+    }
     return last.value;
   });
   /** The film's own pictures and sounds. Nothing outside its folder is ever opened. */
@@ -259,7 +291,7 @@ export function films(
     }
     shown.push({
       assetId: playback,
-      durationMs: asset.durationMs ?? LIVE_PHOTO_MS,
+      durationMs: asset.durationMs ?? movingLengths.get(playback) ?? LIVE_PHOTO_MS,
       // Nobody knows yet, and silence plays as silence.
       hasAudio: true,
       height,
@@ -281,7 +313,12 @@ export function films(
   };
   let offered: { cut: Cut["id"]; project: Project["id"]; ids: ReadonlySet<AssetId> } | undefined;
   const preview = Effect.fnUntraced(function* (film: Film, lost: ReadonlyArray<LostFootage>) {
-    const { cut } = prepareCut(film.cut);
+    const cut = fitMoving(
+      prepareCut(film.cut).cut,
+      movingLengths,
+      film.project.frameRate,
+      SLOWEST_SHOWN,
+    );
     const { height, width } = film.project;
     const generated = yield* findGenerated(film.directory, [
       ...generatedClips(cut),
@@ -405,14 +442,15 @@ export function films(
     );
     const output = yield* unfinishedExport(home, destination);
     report("copying", 0, film.assets.length);
-    const { cut } = prepareCut(film.cut);
+    const { cut: planned } = prepareCut(film.cut);
     const media = yield* copy(
-      { ...film, cut },
+      { ...film, cut: planned },
       join(output, "Media"),
       "copying",
       report,
       downloads,
     );
+    const cut = fitMoving(planned, movingLengths, project.frameRate, SLOWEST_MADE);
     const names = new Map(
       film.assets.flatMap(({ id, filename }) => [
         [id, filename],
@@ -508,8 +546,27 @@ export function films(
     );
     report("downloading", 0, assets.length);
     const { cut } = prepareCut(film.cut);
-    for (const item of yield* copy({ cut, assets }, scratch, "downloading", report, offer.ids)) {
-      prepared.set(item.assetId, item);
+    // One file that can't be used must not keep the others from the film.
+    const bad: Array<ReturnType<typeof unreadable>> = [];
+    for (const [index, asset] of assets.entries()) {
+      const media = yield* copy(
+        { cut, assets: [asset] },
+        scratch,
+        "downloading",
+        (stage, done) => report(stage, index + done, assets.length),
+        offer.ids,
+      ).pipe(
+        Effect.catchTag("MediaUnreadable", (error) => {
+          bad.push(error);
+          return Effect.succeed([]);
+        }),
+      );
+      media.forEach((item) => prepared.set(item.assetId, item));
+    }
+    if (bad.length > 0) {
+      const files = bad.flatMap(({ filenames }) => filenames);
+      const details = bad.map(({ message }) => message).join("\n");
+      return yield* Effect.fail(unreadable(files, details));
     }
   });
   const recording = Effect.fnUntraced(function* (directory: string, path: string) {
