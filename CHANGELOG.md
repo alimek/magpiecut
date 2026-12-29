@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/alimek/magpiecut/compare/v0.4.0...v0.5.0) (2026-12-29)
+
+
+### Features
+
+* create the film's music from a description ([#137](https://github.com/alimek/magpiecut/issues/137)) ([00bea4c](https://github.com/alimek/magpiecut/commit/00bea4cbe91305e545ff8cc03851de54d0679e1c))
+
 ## [0.4.0](https://github.com/alimek/magpiecut/compare/v0.3.1...v0.4.0) (2026-12-29)
 
 
