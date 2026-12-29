@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/alimek/magpiecut/compare/v0.5.0...v0.6.0) (2026-12-29)
+
+
+### Features
+
+* describe footage with its place, date and occasion ([#144](https://github.com/alimek/magpiecut/issues/144)) ([48932e1](https://github.com/alimek/magpiecut/commit/48932e152de5225fa3bdc9569a0c3c2bf133b77c))
+
+
+### Bug Fixes
+
+* stop warning about videos that are only in iCloud ([#142](https://github.com/alimek/magpiecut/issues/142)) ([7bdebd3](https://github.com/alimek/magpiecut/commit/7bdebd3228fe85f10782c71508f2dc8fa7c9cf60))
+
 ## [0.5.0](https://github.com/alimek/magpiecut/compare/v0.4.0...v0.5.0) (2026-12-29)
 
 
