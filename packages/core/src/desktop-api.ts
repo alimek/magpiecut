@@ -133,6 +133,8 @@ export const JobEvent = S.Union([
     ...job,
     cut: Cut,
     changes: S.Array(S.String),
+    /** Comes with a planned film, because its first version sets it. */
+    frameRate: S.optionalKey(FrameRate),
     pictureSkipped: S.optionalKey(S.Struct({ tool: Tool, reason: ToolBlock })),
     voiceProblems: S.Array(
       S.Struct({

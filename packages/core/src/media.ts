@@ -16,6 +16,32 @@ export const FrameRate = Schema.Struct({
 });
 export type FrameRate = typeof FrameRate.Type;
 
+const FILM_RATES = [30, 25, 24] as const;
+function nearestFilmRate(rate: number) {
+  let shown = rate;
+  while (shown > 32) {
+    shown /= 2;
+  }
+  return FILM_RATES.reduce<number>(
+    (best, film) => (Math.abs(film - shown) < Math.abs(best - shown) ? film : best),
+    FILM_RATES[0],
+  );
+}
+/**
+ * The frame rate most of the videos fit, because dropped or repeated frames make movement jerk.
+ * Fast video counts as its half: 60 plays well at 30. Films of photos get 30.
+ */
+export function filmFrameRate(videos: ReadonlyArray<number>): FrameRate {
+  // Time-lapses and screen recordings can report a few frames per second. They don't vote.
+  const votes = videos.flatMap((rate) => (rate < 20 ? [] : nearestFilmRate(rate)));
+  const count = (rate: number) => votes.filter((vote) => vote === rate).length;
+  const numerator = FILM_RATES.reduce<number>(
+    (best, rate) => (count(rate) > count(best) ? rate : best),
+    FILM_RATES[0],
+  );
+  return { denominator: 1, numerator };
+}
+
 /** Where the original lives. We only ever read it. */
 export const MediaSource = Schema.Union([
   Schema.TaggedStruct("Photos", {
@@ -76,6 +102,8 @@ export const AssetDescription = Schema.Struct({
   assetId: AssetId,
   describedAt: Schema.String,
   details: Schema.String,
+  /** Missing for photos and for videos described before we kept it. */
+  framesPerSecond: Schema.optionalKey(Schema.Finite),
   /** `preview` was enough, or the AI was unsure and needed `high`. */
   inputQuality: Schema.Literals(["preview", "high"]),
   model: Schema.String,

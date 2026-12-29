@@ -8,6 +8,7 @@ import type {
   DesktopError,
   ExportOptions,
   FilmUse,
+  FrameRate,
   JobEvent,
   JobId,
   ProjectId,
@@ -62,7 +63,12 @@ export interface UseJobsOptions {
   readonly api: DesktopApi;
   readonly onDescribed: (description: AssetDescription) => void;
   /** `from` is the film and the version the job started from, once they are known. */
-  readonly onCutReady: (cut: Cut, kind: JobEvent["kind"], from: JobSource | null) => void;
+  readonly onCutReady: (
+    cut: Cut,
+    kind: JobEvent["kind"],
+    from: JobSource | null,
+    frameRate?: FrameRate,
+  ) => void;
   readonly onPrepareCompleted: (projectId: ProjectId | null) => void;
   readonly onEnded: (event: EndedJob) => void;
   readonly onError: (code: DesktopError) => void;
@@ -152,7 +158,7 @@ export function useJobs({
             return next;
           });
         }
-        onCutReady(event.cut, event.kind, source);
+        onCutReady(event.cut, event.kind, source, event.frameRate);
         break;
       case "Exported":
         setExportedResult({

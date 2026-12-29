@@ -5,6 +5,7 @@ import type {
   DesktopApi,
   DesktopError,
   FootageItem,
+  FrameRate,
   Project,
   ProjectId,
 } from "@magpiecut/core";
@@ -432,11 +433,16 @@ export function useProjects({
   );
 
   const appendCutToProject = useCallback(
-    (projectId: ProjectId, nextCut: Project["cuts"][number]) => {
+    (projectId: ProjectId, nextCut: Project["cuts"][number], frameRate?: FrameRate) => {
       setProjects((prev) =>
         prev.map((p) =>
           p.id === projectId && !p.cuts.some((c) => c.id === nextCut.id)
-            ? { ...p, changedAt: nextCut.createdAt, cuts: [...p.cuts, nextCut] }
+            ? {
+                ...p,
+                ...(frameRate && { frameRate }),
+                changedAt: nextCut.createdAt,
+                cuts: [...p.cuts, nextCut],
+              }
             : p,
         ),
       );

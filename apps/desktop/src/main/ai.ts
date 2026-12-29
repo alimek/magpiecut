@@ -1,4 +1,4 @@
-import { findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
+import { filmFrameRate, findVoiceProblems, Tool, ToolRole, selectTool } from "@magpiecut/core";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
@@ -224,6 +224,8 @@ export function editing(
     const tool = tools.find((item) => item.info.id === selected);
     return { selected, sources: tool?.speech ? [tool.speech] : [] };
   });
+  /** Read together with the frames we describe, so it needs no extra look at the video. */
+  const frameRates = new Map<AssetId, number>();
   const loadFrames =
     (downloads: ReadonlySet<AssetId>) => (asset: MediaAsset, quality: "preview" | "high") => {
       const folder = join(scratch, randomUUID());
@@ -242,9 +244,16 @@ export function editing(
       const times = Array.from({ length: count }, (_, i) =>
         Math.floor((duration * (i + 0.5)) / count),
       );
-      return library
-        .writeFrames(asset, times, folder, options)
-        .pipe(Effect.tap(() => store.checkFile(asset.id)));
+      return library.writeFrames(asset, times, folder, options).pipe(
+        Effect.tap(() => store.checkFile(asset.id)),
+        Effect.tap(([frame]) =>
+          Effect.sync(() => {
+            if (frame?.framesPerSecond) {
+              frameRates.set(asset.id, frame.framesPerSecond);
+            }
+          }),
+        ),
+      );
     };
   const describe = Effect.fnUntraced(function* (
     assets: ReadonlyArray<MediaAsset>,
@@ -273,8 +282,10 @@ export function editing(
       quality,
       language,
     }).pipe(
-      Stream.runForEach((description) =>
+      Stream.runForEach((described) =>
         Effect.gen(function* () {
+          const framesPerSecond = frameRates.get(described.assetId);
+          const description = { ...described, ...(framesPerSecond && { framesPerSecond }) };
           yield* store.saveDescription(description);
           publish({ _tag: "Described", description });
           report("describing", ++done, total);
@@ -359,7 +370,7 @@ export function editing(
   });
 
   const plan = Effect.fnUntraced(function* (
-    project: Project,
+    saved: Project,
     assets: ReadonlyArray<MediaAsset>,
     report: Report,
     publish: Publish,
@@ -371,6 +382,15 @@ export function editing(
       return yield* Effect.fail("ToolMissing" as const);
     }
     const descriptions = yield* store.descriptions(assets.map((asset) => asset.id));
+    // Every cut counts in the film's frames, so the rate can't change after the first one.
+    const project = saved.cuts.length
+      ? saved
+      : {
+          ...saved,
+          frameRate: filmFrameRate(
+            [...descriptions.values()].flatMap((note) => note.framesPerSecond ?? []),
+          ),
+        };
     const attempt = pictureAttempt();
     const options = {
       ...project,
@@ -412,6 +432,7 @@ export function editing(
       cut: publicCut(cut),
       voiceProblems: findVoiceProblems(cut, project.frameRate),
       changes,
+      ...(!revision && { frameRate: project.frameRate }),
       ...attempt.finish(project, cut, cut.graphics.length > (from?.graphics.length ?? 0)),
     });
     report("planning", 1, 1);

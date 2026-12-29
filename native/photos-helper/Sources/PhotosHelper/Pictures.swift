@@ -201,12 +201,14 @@ func writeFrames(of video: AVAsset, atMs times: [Int], maxPixels: Int, to folder
 {
   let generator = frameGenerator(video, maxPixels: maxPixels)
   let lastFrame: CMTime
+  let framesPerSecond: Double?
   do {
     guard let track = try await video.loadTracks(withMediaType: .video).first else {
       throw Failure(.unreadable, "The file has no video")
     }
     let (range, frameRate) = try await track.load(.timeRange, .nominalFrameRate)
-    let frame = CMTime(seconds: 1 / Double(frameRate > 0 ? frameRate : 25), preferredTimescale: 600)
+    framesPerSecond = frameRate > 0 ? Double(frameRate) : nil
+    let frame = CMTime(seconds: 1 / (framesPerSecond ?? 25), preferredTimescale: 600)
     lastFrame = max(.zero, range.end - frame)
   } catch let failure as Failure {
     throw failure
@@ -221,6 +223,7 @@ func writeFrames(of video: AVAsset, atMs times: [Int], maxPixels: Int, to folder
     var message = try writeJPEG(
       image, maxPixels: maxPixels, to: folder.appending(component: "\(atMs).jpg"))
     message.atMs = atMs
+    message.framesPerSecond = framesPerSecond
     emit(message)
   }
 }

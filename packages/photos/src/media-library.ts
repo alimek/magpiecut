@@ -40,7 +40,11 @@ export type PreviewImage = {
   readonly path: string;
   readonly width: number;
 };
-export type FrameImage = PreviewImage & { readonly atMs: number };
+export type FrameImage = PreviewImage & {
+  readonly atMs: number;
+  /** Of the whole video. */
+  readonly framesPerSecond?: number;
+};
 
 export type CopyEvent =
   | { readonly _tag: "Progress"; readonly fraction: number }
@@ -325,6 +329,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
     ]).pipe(Semaphore.withPermit(previewSlots));
     return images.map((image, index) => ({
       atMs: image.atMs ?? atMs[index] ?? 0,
+      ...(image.framesPerSecond && { framesPerSecond: image.framesPerSecond }),
       height: image.height,
       path: join(target, basename(image.path)),
       width: image.width,
