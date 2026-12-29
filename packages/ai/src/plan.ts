@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { CutId } from "@magpiecut/core";
-import type { AssetDescription, AssetId, Brief, Cut, FrameRate, MediaAsset } from "@magpiecut/core";
+import { CutId, ClipId, msToFrames } from "@magpiecut/core";
+import type {
+  GraphicClip,
+  AssetDescription,
+  AssetId,
+  Brief,
+  Cut,
+  FrameRate,
+  MediaAsset,
+} from "@magpiecut/core";
 import { DateTime, Effect } from "effect";
 import type { Schema } from "effect";
 import {
@@ -12,6 +20,7 @@ import {
   RevisedDraft,
 } from "./draft.ts";
 import type { DraftContext, DraftProblem, Footage } from "./draft.ts";
+import type { InvalidAnswer, ToolFailed, ToolTimedOut } from "./errors.ts";
 import { CutNotPlanned } from "./errors.ts";
 import { planCutPrompt } from "./prompts/plan-cut.ts";
 import { reviseCutPrompt } from "./prompts/revise-cut.ts";
@@ -29,6 +38,12 @@ export type PlanOptions = {
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly frameRate: FrameRate;
   readonly model?: string;
+  /** Only supplied by an active job. No footage or project paths are accepted from the plan. */
+  readonly pictures?: {
+    readonly tool: AiTool;
+    readonly folder: string;
+    readonly onSkipped: (error: InvalidAnswer | ToolFailed | ToolTimedOut) => void;
+  };
 };
 
 export type ReviseOptions = PlanOptions & {
@@ -110,6 +125,9 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
       prompt:
         request.prompt +
         "\nFor shot.framing use null for automatic framing (fit readableText or more than 25% crop, otherwise fill around subject). Use fit to show the whole picture or fill for a deliberate crop. Preserve existing choices unless asked to change them. Avoid titles over readable text." +
+        (options.pictures
+          ? "\nOnly when the user explicitly asks for new artwork, set picture on up to three scenes. Give a short, self-contained visual description without personal or project details, startMs relative to the scene, durationMs and transparent (true for a cutout). Never include file names, commands or references. Otherwise use null."
+          : "\nSet picture to null for every scene.") +
         "\nFor a Live Photo use item for its still (startMs 0), or movingItem as shot.item for its video." +
         correction,
       timeoutMs: TIMEOUT_MS,
@@ -146,6 +164,72 @@ const askForCut = Effect.fnUntraced(function* <A extends Draft, I>(
   });
 });
 
+/** Bound a request to its scene and cap the number of generations in one job. */
+export function requestedPictures(cut: Cut, draft: Draft, frameRate: FrameRate) {
+  return draft.scenes
+    .flatMap(({ picture }, index) => {
+      const scene = cut.scenes[index];
+      const label = picture?.description.trim();
+      if (
+        !picture ||
+        !label ||
+        label.length > 1000 ||
+        !scene ||
+        picture.startMs < 0 ||
+        picture.durationMs <= 0
+      ) {
+        return [];
+      }
+      const offset = msToFrames(picture.startMs, frameRate);
+      const durationFrames = Math.min(
+        scene.durationFrames - offset,
+        Math.max(1, msToFrames(picture.durationMs, frameRate)),
+      );
+      if (durationFrames <= 0) {
+        return [];
+      }
+      return [
+        {
+          durationFrames,
+          id: ClipId.make(`v${cut.version}-picture-${index + 1}`),
+          label,
+          startFrame: scene.startFrame + offset,
+          transparent: picture.transparent,
+        },
+      ];
+    })
+    .slice(0, 3);
+}
+
+// Only the accepted plan can start generation. A failed overlay never costs the user the film.
+const illustrate = Effect.fnUntraced(function* (cut: Cut, draft: Draft, options: PlanOptions) {
+  const { pictures, brief, frameRate } = options;
+  if (!pictures) {
+    return cut;
+  }
+  const graphics: Array<GraphicClip> = [...cut.graphics];
+  for (const { transparent, ...clip } of requestedPictures(cut, draft, frameRate)) {
+    const result = yield* pictures.tool
+      .makePicture({
+        folder: pictures.folder,
+        aspectRatio: brief.aspectRatio,
+        prompt: clip.label,
+        transparent,
+      })
+      .pipe(Effect.result);
+    if (result._tag === "Failure") {
+      pictures.onSkipped(result.failure);
+      break;
+    }
+    graphics.push({
+      ...clip,
+      path: result.success,
+      ...(pictures.tool.info.use && { use: pictures.tool.info.use }),
+    });
+  }
+  return { ...cut, graphics: graphics.toSorted((a, b) => a.startFrame - b.startFrame) };
+});
+
 const noFootage = new CutNotPlanned({
   message: "None of the footage has been described yet.",
   problems: [],
@@ -157,14 +241,14 @@ export const planCut = Effect.fnUntraced(function* (tool: AiTool, options: PlanO
     return yield* noFootage;
   }
   const { brief } = options;
-  const { cut } = yield* askForCut(tool, options, {
+  const { cut, draft } = yield* askForCut(tool, options, {
     answer: Draft,
     footage,
     instruction: brief.prompt,
     lengthSeconds: brief.lengthSeconds,
     prompt: `${planCutPrompt.text}\n\nData:\n${JSON.stringify({ brief, footage: footageNotes(footage, options) })}`,
   });
-  return cut;
+  return yield* illustrate(cut, draft, options);
 });
 
 /** Makes the next version from an existing one, which stays as it was. */
@@ -187,5 +271,5 @@ export const reviseCut = Effect.fnUntraced(function* (tool: AiTool, options: Rev
     previous: from,
     prompt: `${reviseCutPrompt.text}\n\nData:\n${JSON.stringify(data)}`,
   });
-  return { changes: draft.changes, cut } satisfies Revision;
+  return { changes: draft.changes, cut: yield* illustrate(cut, draft, options) } satisfies Revision;
 });

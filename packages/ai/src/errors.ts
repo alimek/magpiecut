@@ -1,8 +1,7 @@
-import { AssetId } from "@magpiecut/core";
+import { AssetId, ToolId } from "@magpiecut/core";
 import { Schema } from "effect";
 
-export const ToolId = Schema.Literals(["claude", "codex", "antigravity"]);
-export type ToolId = typeof ToolId.Type;
+export { ToolId };
 
 /** The tool could not be started or stopped with an error, such as a missing sign-in or a used-up limit. */
 export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", {
@@ -35,3 +34,18 @@ export class CutNotPlanned extends Schema.TaggedError<CutNotPlanned>()("CutNotPl
   message: Schema.String,
   problems: Schema.Array(Schema.String),
 }) {}
+
+/** Capacity and an HTTP 429 on their own do not prove that the account is exhausted. */
+export function toolFailureReason(message: string) {
+  if (/not (?:logged|signed) in|authentication required|please (?:log|sign) in/iu.test(message)) {
+    return "signedOut" as const;
+  }
+  if (
+    /(?:rate|usage) limit (?:reached|exceeded)|quota exceeded|out of credits|hit your usage limit/iu.test(
+      message,
+    )
+  ) {
+    return "limitReached" as const;
+  }
+  return undefined;
+}

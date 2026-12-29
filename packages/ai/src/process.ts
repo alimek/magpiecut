@@ -14,6 +14,7 @@ const FORCE_KILL_AFTER_MS = 3000;
 const searchPath = (): ReadonlyArray<string> => [
   ...(process.env["PATH"] ?? "").split(delimiter).filter((folder) => isAbsolute(folder)),
   join(homedir(), ".local/bin"),
+  join(homedir(), ".cargo/bin"),
   "/opt/homebrew/bin",
   "/usr/local/bin",
   join(homedir(), ".npm-global/bin"),
@@ -69,7 +70,13 @@ export const runProcess = ({
     const child = spawn(command, args, {
       cwd,
       detached: true,
-      env: { ...process.env, PATH: [dirname(command), ...searchPath()].join(delimiter) },
+      // Do not accidentally use a shell API key instead of the subscription we checked.
+      env: {
+        HOME: homedir(),
+        TMPDIR: process.env["TMPDIR"],
+        CODEX_HOME: process.env["CODEX_HOME"],
+        PATH: [dirname(command), ...searchPath()].join(delimiter),
+      },
       stdio: ["pipe", "pipe", "pipe"],
     });
     const stdout: Array<Buffer> = [];

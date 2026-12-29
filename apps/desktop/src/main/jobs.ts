@@ -1,3 +1,4 @@
+import { toolFailureReason } from "@magpiecut/ai";
 import { randomUUID } from "node:crypto";
 import { DesktopError, JobEvent } from "@magpiecut/core";
 
@@ -56,13 +57,9 @@ export function jobs(
             typeof fields.message === "string"
               ? fields.message
               : "";
+          const reason = toolFailureReason(message);
           const extras = {
-            ...(/not (?:logged|signed) in|authentication required|please (?:log|sign) in/iu.test(
-              message,
-            ) && { reason: "signedOut" }),
-            ...(/(?:rate|usage) limit (?:reached|exceeded)|quota exceeded|out of credits/iu.test(
-              message,
-            ) && { reason: "limitReached" }),
+            ...(reason && { reason }),
             ...event,
             ...("lineId" in fields && { lineId: fields.lineId }),
             ...("tool" in fields && { tool: fields.tool }),

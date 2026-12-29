@@ -1,9 +1,11 @@
+import { requestedPictures } from "../src/plan.ts";
+import { usablePixels } from "../src/tools/shared.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { ClipId, diffCuts } from "@magpiecut/core";
 import type { Brief, Cut } from "@magpiecut/core";
 import { Effect } from "effect";
 import type { Draft } from "../src/draft.ts";
-import { planCut, reviseCut } from "../src/index.ts";
+import { planCut, reviseCut, InvalidAnswer } from "../src/index.ts";
 import { asset, description, scriptedTool } from "./footage.ts";
 
 const brief: Brief = {
@@ -20,6 +22,7 @@ const scene = (id: string, shots: DraftScene["shots"], changes: Partial<DraftSce
   id,
   name: id,
   note: "",
+  picture: null,
   shots,
   titles: [],
   voice: [],
@@ -271,4 +274,71 @@ describe("revising a cut", () => {
       ).toEqual(["Changed", "Shifted", "Added"]);
     }),
   );
+});
+
+describe("artwork requested by a plan", () => {
+  const picture = {
+    description: "Yellow boat",
+    startMs: 1500,
+    durationMs: 5000,
+    transparent: true,
+  };
+  it.effect("keeps the overlay inside its own scene and ignores artwork past the end", () =>
+    Effect.gen(function* () {
+      const draft = film(
+        scene("s1", [shot("a1", 0, 3000)], { picture: { ...picture, startMs: 3000 } }),
+        scene("s2", [shot("a2", 0, 3000)], { picture }),
+      );
+      const { cut } = yield* plan(draft);
+      expect(requestedPictures(cut, draft, options.frameRate)).toEqual([
+        {
+          id: "v1-picture-2",
+          startFrame: 113,
+          durationFrames: 37,
+          label: "Yellow boat",
+          transparent: true,
+        },
+      ]);
+      expect(cut.graphics).toEqual([]);
+    }),
+  );
+  it.effect("keeps the film if an optional illustration is malformed", () =>
+    Effect.gen(function* () {
+      const { cut } = yield* plan({
+        ...good,
+        scenes: good.scenes.map((s) => ({ ...s, picture: { path: "untrusted.png" } })),
+      });
+      expect(cut.video).toHaveLength(2);
+      expect(cut.graphics).toEqual([]);
+    }),
+  );
+  it.effect("a failed picture keeps the accepted cut without retrying planning", () =>
+    Effect.gen(function* () {
+      const draft = film(scene("s1", [shot("a1", 0, 6000)], { picture }));
+      const { tool } = scriptedTool([draft]);
+      const cut = yield* planCut(tool, {
+        ...options,
+        pictures: {
+          folder: "art",
+          tool: {
+            ...tool,
+            makePicture: () =>
+              Effect.fail(new InvalidAnswer({ tool: "codex", message: "No picture" })),
+          },
+          onSkipped: () => undefined,
+        },
+      });
+      expect(cut.video[0]?.durationFrames).toBe(150);
+      expect(cut.graphics).toEqual([]);
+    }),
+  );
+  it("rejects empty or opaque cutouts even with an alpha channel", () => {
+    const opaque = new Uint8Array([0, 0, 0, 255]);
+    const clear = new Uint8Array([200, 100, 100, 0]);
+    expect(usablePixels(opaque, true)).toBe(false);
+    expect(usablePixels(clear, true)).toBe(false);
+    expect(usablePixels(clear, false)).toBe(false);
+    expect(usablePixels(opaque, false)).toBe(true);
+    expect(usablePixels(new Uint8Array([...opaque, ...clear]), true)).toBe(true);
+  });
 });

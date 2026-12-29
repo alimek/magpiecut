@@ -1,3 +1,4 @@
+import { Tool, ToolRole, ToolChoice, Tools, ToolBlock } from "./tools.ts";
 import { CutEdit } from "./edit.ts";
 import { Schema as S } from "effect";
 import { Brief, ClipId, Cut, Project, ProjectId } from "./cut.ts";
@@ -10,7 +11,7 @@ import {
   MediaAsset,
   ResolvedMedia,
 } from "./media.ts";
-import { NarrationUse } from "./voice-over.ts";
+import { NarrationUse, FilmUse } from "./voice-over.ts";
 import { Voice } from "./voice.ts";
 
 const PhotosAccess = S.Literals(["granted", "limited", "denied", "notDetermined"]);
@@ -27,26 +28,6 @@ const DescriptionQuality = S.Literals(["automatic", "high"]);
 export type DescriptionQuality = typeof DescriptionQuality.Type;
 const ExportFormat = S.Literals(["mp4", "davinci", "finalcut"]);
 export type ExportFormat = typeof ExportFormat.Type;
-export const ToolRole = S.Literals(["describe", "plan", "pictures"]);
-export type ToolRole = typeof ToolRole.Type;
-export const Tool = S.Literals(["codex", "claude", "antigravity"]);
-export type Tool = typeof Tool.Type;
-const Assignment = S.NullOr(S.Struct({ tool: Tool, model: S.String }));
-export const Tools = S.Struct({
-  installed: S.Array(
-    S.Struct({
-      id: Tool,
-      canAnswerAsJson: S.Boolean,
-      canLookAtPictures: S.Boolean,
-      canMakePictures: S.Boolean,
-    }),
-  ),
-  describe: Assignment,
-  plan: Assignment,
-  pictures: S.NullOr(Tool),
-});
-export type Tools = typeof Tools.Type;
-
 const installed = { installedVersion: S.String };
 export const UpdateFailure = S.Literals([
   "Offline",
@@ -138,6 +119,7 @@ export const JobEvent = S.Union([
     ...job,
     cut: Cut,
     changes: S.Array(S.String),
+    pictureSkipped: S.optionalKey(S.Struct({ tool: Tool, reason: ToolBlock })),
     voiceProblems: S.Array(
       S.Struct({
         _tag: S.Literals(["VoiceLineCutOff", "VoiceLineLeftOut"]),
@@ -152,6 +134,7 @@ export const JobEvent = S.Union([
     folderPath: S.String,
     files: S.Array(S.String),
     narration: NarrationUse,
+    use: FilmUse,
   }),
   S.TaggedStruct("Completed", job),
   S.TaggedStruct("Cancelled", job),
@@ -241,7 +224,7 @@ export type ExportOptions = typeof ExportOptions.Type;
  * Antigravity keeps conversations. Only request Photos access after a user action.
  */
 export const desktopMethods = {
-  chooseTool: method([ToolRole, Tool], Tools),
+  chooseTool: method([ToolRole, ToolChoice], Tools),
   editCut: method([ProjectId, version, CutEdit], Cut),
   prepareMedia: method([ProjectId, version], S.String),
   listVoices: method(
@@ -295,6 +278,7 @@ export const desktopMethods = {
       usedItems: S.Int,
       truncatedVoiceIds: S.Array(ClipId),
       narration: NarrationUse,
+      use: FilmUse,
     }),
   ),
   exportCut: method([ProjectId, version, ExportOptions], S.String),

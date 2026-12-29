@@ -99,6 +99,36 @@ export const narrationUse = ({
   };
 };
 
+export const FilmUse = Schema.Struct({
+  ...NarrationUse.fields,
+  limitedGraphicIds: Schema.Array(ClipId),
+});
+
+/** As for narration, an older file without terms is safe only for a private draft. */
+export function filmUse(cut: Pick<Cut, "graphics" | "voice" | "voiceScript">): typeof FilmUse.Type {
+  const narration = narrationUse(cut);
+  const pictures = cut.graphics.map(({ id, use }) => ({
+    id,
+    allows: use?.allows ?? "private",
+    credit: use?.credit,
+  }));
+  return {
+    ...narration,
+    allows:
+      STRICTEST_FIRST.find(
+        (level) =>
+          level === narration.allows || pictures.some((picture) => picture.allows === level),
+      ) ?? "private",
+    credits: [
+      ...new Set([
+        ...narration.credits,
+        ...pictures.flatMap(({ credit }) => (credit ? [credit] : [])),
+      ]),
+    ],
+    limitedGraphicIds: pictures.filter(({ allows }) => allows !== "anything").map(({ id }) => id),
+  };
+}
+
 /** Each line starts where it should, or as soon as the line before it has ended. */
 const startTimes = (script: Script, frameRate: FrameRate) => {
   let free = 0;

@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
-import { AssetId, narrationUse } from "@magpiecut/core";
+import { AssetId, narrationUse, filmUse } from "@magpiecut/core";
 import type { Cut, ExportOptions, Project, MediaAsset, ResolvedMedia } from "@magpiecut/core";
 import { exportFcpxml } from "@magpiecut/fcpxml";
 import type { MediaLibrary } from "@magpiecut/photos";
@@ -266,6 +266,7 @@ export function films(
       folderPath,
       files,
       narration: narrationUse(cut),
+      use: filmUse(cut),
     });
   });
   const prepare = Effect.fnUntraced(function* (film: Film, report: Report) {

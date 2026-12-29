@@ -15,6 +15,7 @@ catalog:
   "@remotion/renderer": 4.0.552
   "@tailwindcss/vite": 4.3.5
   "@types/node": ^24.19.5
+  "@types/pngjs": ^6.0.5
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   "@ui-sdk/core": 0.1.0-beta.26
@@ -27,6 +28,7 @@ catalog:
   electron-updater: 6.8.11
   knip: ^6.59.0
   lucide-react: ^1.96.0
+  pngjs: 7.0.0
   react: ^19.3.1
   react-dom: ^19.3.1
   remotion: 4.0.552

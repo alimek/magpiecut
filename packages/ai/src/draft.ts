@@ -22,7 +22,7 @@ import type {
   VideoClip,
   VoiceLine,
 } from "@magpiecut/core";
-import { Schema } from "effect";
+import { Schema, Effect, Option } from "effect";
 
 /**
  * The form in which AI writes a film. It lists shots in order with lengths in milliseconds, and we
@@ -37,6 +37,14 @@ const draftFields = {
       id: Schema.String,
       name: Schema.String,
       note: Schema.String,
+      picture: Schema.NullOr(
+        Schema.Struct({
+          description: Schema.String,
+          startMs: Schema.Finite,
+          durationMs: Schema.Finite,
+          transparent: Schema.Boolean,
+        }),
+      ).pipe(Schema.catchDecoding(() => Effect.succeed(Option.some(null)))),
       shots: Schema.Array(
         Schema.Struct({
           durationMs: Schema.Finite,
@@ -315,6 +323,8 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
       : null,
     scenes: scenes.map(({ name, note, startFrame }, index) => ({
       id: sceneRef(index),
+      // Existing graphics follow the scene locally. Never ask to generate them again.
+      picture: null,
       name,
       note,
       shots: inScene(cut.video, index).map((clip) => ({

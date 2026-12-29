@@ -11,7 +11,7 @@ import {
   decodeLines,
   failure,
   parseJson,
-  picturePrompt,
+  pictureInput,
   temporaryFolder,
 } from "./shared.ts";
 
@@ -92,7 +92,11 @@ const run = Effect.fnUntraced(function* (options: {
     tool,
   });
   const events = decodeLines(Event, result.stdout);
-  if (!events.some((event) => event.type === "turn.completed")) {
+  if (
+    result.exitCode !== 0 ||
+    !events.some((event) => event.type === "turn.completed") ||
+    events.some((event) => event.type === "turn.failed")
+  ) {
     const failed = events.find((event) => event.type === "turn.failed");
     const error = events.findLast((event) => event.type === "error");
     return yield* failure(tool, result, failed?.error.message ?? error?.message);
@@ -133,17 +137,30 @@ export const askCodex = (command: string): AiTool["ask"] =>
 
 export const makePictureWithCodex = (command: string, timeoutMs: number): AiTool["makePicture"] =>
   Effect.fnUntraced(function* (request) {
+    const input = yield* pictureInput(tool, request);
     const events = yield* run({
-      args: ["--enable", PICTURES],
+      args: ["--enable", PICTURES, ...(input.reference ? ["--image", input.reference] : [])],
       command,
-      cwd: yield* temporaryFolder(tool),
-      prompt: picturePrompt(request),
+      cwd: input.folder,
+      prompt: input.prompt,
       timeoutMs,
     });
-    const thread = events.find((event) => event.type === "thread.started")?.thread_id;
-    if (thread === undefined || !/^[\da-f-]+$/iu.test(thread)) {
-      return yield* new InvalidAnswer({ message: "The tool did not name its conversation.", tool });
-    }
+    const threads = events.filter((event) => event.type === "thread.started");
     const home = process.env["CODEX_HOME"] ?? join(homedir(), ".codex");
-    return yield* collectPicture(tool, join(home, "generated_images", thread), request.folder);
+    return yield* collectPicture(
+      tool,
+      join(home, "generated_images"),
+      threads.length === 1 ? threads[0]?.thread_id : undefined,
+      request,
+    );
   }, Effect.scoped);
+
+export function codexAccount(output: string) {
+  if (/^Logged in using ChatGPT\b/mu.test(output)) {
+    return "subscription";
+  }
+  if (/^Logged in using an API key\b/mu.test(output)) {
+    return "perUse";
+  }
+  return /not logged in/iu.test(output) ? "signedOut" : "unknown";
+}

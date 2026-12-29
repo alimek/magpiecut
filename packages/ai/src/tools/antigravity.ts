@@ -10,7 +10,7 @@ import {
   copyPictures,
   decodeLines,
   failure,
-  picturePrompt,
+  pictureInput,
   temporaryFolder,
 } from "./shared.ts";
 
@@ -116,12 +116,17 @@ const run = Effect.fnUntraced(function* (options: {
     tool,
   });
   const events = decodeLines(Event, result.stdout);
-  const answer = events.findLast((event) => event.event === "result")?.result;
+  const results = events.filter((event) => event.event === "result");
+  const answer = results.length === 1 ? results[0]?.result : undefined;
   // A failed tool step can still end the conversation with SUCCESS.
   // A later successful retry with a structured answer takes precedence.
   const failed = events.findLast((event) => event.event === "step_update");
   const reason = answer?.error || failed?.step_update.tool_info.error.message;
-  if (answer?.status !== "SUCCESS" || (answer.structured_output === undefined && reason)) {
+  if (
+    result.exitCode !== 0 ||
+    answer?.status !== "SUCCESS" ||
+    ((options.tools.includes("generate_image") || answer.structured_output === undefined) && reason)
+  ) {
     return yield* failure(tool, result, reason);
   }
   return { ...answer, model: events.find((event) => event.event === "init")?.init.model };
@@ -159,20 +164,53 @@ export const makePictureWithAntigravity = (
   timeoutMs: number,
 ): AiTool["makePicture"] =>
   Effect.fnUntraced(function* (request) {
-    const { conversation_id: conversation } = yield* run({
+    const input = yield* pictureInput(tool, request);
+    const answer = yield* run({
       args: [],
       command,
-      folder: yield* temporaryFolder(tool),
-      prompt: picturePrompt(request),
+      folder: input.folder,
+      prompt: input.prompt,
       timeoutMs,
       tools: ["generate_image"],
     });
-    if (!/^[\da-f-]+$/iu.test(conversation)) {
-      return yield* new InvalidAnswer({ message: "The tool did not name its conversation.", tool });
-    }
     return yield* collectPicture(
       tool,
-      join(homedir(), ".gemini/antigravity-cli/brain", conversation),
-      request.folder,
+      join(homedir(), ".gemini/antigravity-cli/brain"),
+      answer.conversation_id,
+      request,
     );
   }, Effect.scoped);
+
+const Usage = Schema.fromJsonString(
+  Schema.Struct({
+    status: Schema.Literal("SUCCESS"),
+    command: Schema.Struct({
+      data: Schema.Struct({
+        groups: Schema.Array(
+          Schema.Struct({
+            buckets: Schema.Array(
+              Schema.Struct({ id: Schema.String, remaining_fraction: Schema.Finite }),
+            ),
+          }),
+        ),
+      }),
+    }),
+  }),
+);
+export function antigravityAccount(output: string) {
+  const usage = Schema.decodeOption(Usage)(output);
+  if (usage._tag === "None") {
+    return /not (?:logged|signed) in|please (?:log|sign) in/iu.test(output)
+      ? "signedOut"
+      : "unknown";
+  }
+  const limits = usage.value.command.data.groups
+    .flatMap(({ buckets }) => buckets)
+    .filter(({ id }) => id.startsWith("gemini-"));
+  if (!limits.length) {
+    return "unknown";
+  }
+  return limits.some(({ remaining_fraction }) => remaining_fraction <= 0)
+    ? "limitReached"
+    : "subscription";
+}

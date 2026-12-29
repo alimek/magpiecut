@@ -97,3 +97,24 @@ export const askClaude = (command: string): AiTool["ask"] =>
       model: events.find((event) => event.type === "system")?.model ?? model ?? tool,
     };
   }, Effect.scoped);
+
+const Status = Schema.fromJsonString(
+  Schema.Struct({
+    loggedIn: Schema.Boolean,
+    authMethod: Schema.optionalKey(Schema.String),
+    apiProvider: Schema.optionalKey(Schema.String),
+  }),
+);
+export function claudeAccount(output: string) {
+  const status = Schema.decodeOption(Status)(output);
+  if (status._tag === "None") {
+    return "unknown";
+  }
+  if (!status.value.loggedIn) {
+    return "signedOut";
+  }
+  return status.value.apiProvider === "firstParty" &&
+    ["claude.ai", "oauth_token"].includes(status.value.authMethod ?? "")
+    ? "subscription"
+    : "perUse";
+}

@@ -5,12 +5,20 @@ import { prepareCut, safeName } from "../src/main/film";
 
 describe("choosing local tools", () => {
   it("leaves roles unassigned on a Mac with no tools", () => {
-    expect(assignments([])).toEqual({ installed: [], describe: null, plan: null, pictures: null });
+    expect(assignments([])).toMatchObject({
+      installed: [],
+      describe: null,
+      plan: null,
+      pictures: null,
+    });
   });
   it("uses a single tool only for its supported roles", () => {
     const tool = {
       id: "claude" as const,
       name: "Claude",
+      account: "signedIn" as const,
+      cost: { _tag: "Subscription" as const },
+      blocked: null,
       version: "1",
       canLookAtPictures: true,
       canAnswerAsJson: true,
@@ -64,6 +72,9 @@ it("keeps both parts of a Live Photo distinct and warns before trimming voice", 
 it("honors role preferences while a compatible tool remains installed", () => {
   const capabilities = {
     name: "Tool",
+    account: "signedIn" as const,
+    cost: { _tag: "Subscription" as const },
+    blocked: null,
     version: "1",
     canLookAtPictures: true,
     canAnswerAsJson: true,
@@ -76,7 +87,7 @@ it("honors role preferences while a compatible tool remains installed", () => {
     plan: { model: "gpt-7-astra" },
     describe: { model: "gpt-7-luna" },
   });
-  expect(assignments([claude], preference).plan?.tool).toBe("claude");
+  expect(assignments([claude], preference).plan).toBeNull();
   expect(assignments([{ ...codex, models: [] }]).plan?.model).toBe("default");
 });
 
@@ -84,4 +95,55 @@ it("keeps the export inside one visible film folder", () => {
   expect(safeName("..")).toBe("Film");
   expect(safeName("../Trip:2026")).toBe("-Trip-2026");
   expect(safeName("Łódź")).toBe("Łódź");
+});
+
+describe("permission to use a tool", () => {
+  const available = {
+    name: "Local CLI",
+    version: "1",
+    account: "signedIn",
+    cost: { _tag: "Subscription" },
+    blocked: null,
+    canLookAtPictures: true,
+    canAnswerAsJson: true,
+    canMakePictures: true,
+  } as const;
+  const codex = { ...available, id: "codex" as const };
+  const google = { ...available, id: "antigravity" as const };
+  it("does not substitute another service when an explicit choice is out of quota or off", () => {
+    const tools = assignments([{ ...codex, blocked: "limitReached" }, google], {
+      describe: "codex",
+      plan: null,
+    });
+    expect(tools.describe).toBeNull();
+    expect(tools.plan).toBeNull();
+    expect(tools.pictures).toBe("antigravity");
+    const options = tools.jobs.find((job) => job.role === "describe")?.options;
+    expect(options).toContainEqual(
+      expect.objectContaining({ id: "codex", blocked: "limitReached" }),
+    );
+    expect(options).toContainEqual(expect.objectContaining({ id: "antigravity", blocked: null }));
+  });
+
+  it("never spends per-use credit automatically, even on a capable installation", () => {
+    const tools = assignments([{ ...codex, cost: { _tag: "PerUse" } }]);
+    expect(tools.describe).toBeNull();
+    expect(tools.pictures).toBeNull();
+    expect(tools.jobs.every((job) => job.selected === null)).toBe(true);
+  });
+
+  it("stays with the tool that failed, and never moves its job to another one", () => {
+    const failed = new Map([["describe", { tool: "codex", reason: "failed" }]] as const);
+    expect(assignments([codex, google], {}, failed).describe?.tool).toBe("codex");
+    // Another tool now comes first in the order of preference.
+    const claude = { ...available, id: "claude" as const };
+    expect(assignments([claude, codex], {}, failed).describe?.tool).toBe("codex");
+
+    const tools = assignments([{ ...codex, blocked: "signedOut" }, google], {}, failed);
+    expect(tools.describe).toBeNull();
+    expect(tools.plan?.tool).toBe("antigravity");
+    expect(tools.jobs.find((job) => job.role === "describe")?.options).toContainEqual(
+      expect.objectContaining({ id: "antigravity", blocked: null }),
+    );
+  });
 });
