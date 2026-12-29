@@ -5,7 +5,7 @@ export type SettingsJobRole = (typeof SETTINGS_JOB_ROLES)[number];
 
 export type ToolJob = NonNullable<Tools["jobs"]>[number];
 
-const isEditingTool = (option: ToolOption): option is ToolOption & { id: Tool } =>
+export const isEditingTool = (option: ToolOption): option is ToolOption & { id: Tool } =>
   option.verified &&
   (option.id === "own" ||
     option.id === "claude" ||
@@ -117,7 +117,7 @@ function problemFromReason(
 }
 
 function problemFromOption(option: ToolOption, hasReadyAlternative: boolean): ToolJobProblem {
-  if (option.cost._tag === "PerUse") {
+  if (option.id !== "own" && option.cost._tag === "PerUse") {
     return { kind: "perUse", tool: option, hasReadyAlternative };
   }
   return problemFromReason(option.blocked ?? "checkAccount", option, hasReadyAlternative);
@@ -194,7 +194,9 @@ export function buildToolJobRowModel(role: SettingsJobRole, job: ToolJob): ToolJ
 
   // Automatic with nothing selected: prefer reporting an installed-but-blocked verified tool
   // over saying nothing is installed.
-  const installedBlocked = verifiedOptions.find((option) => option.blocked !== "missing");
+  const installedBlocked = verifiedOptions.find(
+    (option) => option.id !== "own" && option.blocked !== "missing",
+  );
   if (installedBlocked) {
     return {
       role,

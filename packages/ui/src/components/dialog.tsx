@@ -22,10 +22,10 @@ export interface DialogProps {
   readonly children?: ReactNode;
   readonly footer?: ReactNode;
   readonly closeLabel?: string;
-  readonly size?: "sm" | "md" | "lg" | "xl";
+  readonly size?: "sm" | "md" | "lg" | "wide" | "xl";
   /** False when what closes the dialog moves focus itself. Otherwise it goes back where it was. */
   readonly returnsFocus?: boolean;
-  readonly layout?: "padded" | "edgeToEdge";
+  readonly layout?: "padded" | "edgeToEdge" | "scrollBody";
   readonly className?: string;
 }
 
@@ -33,6 +33,7 @@ const DIALOG_SIZES = {
   sm: "max-w-dialog-sm",
   md: "max-w-dialog-md",
   lg: "max-w-dialog-lg",
+  wide: "max-w-4xl",
   xl: "max-w-dialog-xl",
 } as const;
 
@@ -52,6 +53,7 @@ export function Dialog({
   layout = "padded",
   className,
 }: DialogProps) {
+  const scrollBody = layout === "scrollBody";
   const edgeToEdge = layout === "edgeToEdge";
 
   return (
@@ -65,8 +67,12 @@ export function Dialog({
       <DialogContent
         finalFocus={returnsFocus ? "trigger" : "none"}
         className={cx(
-          "fixed inset-6 z-50 m-auto flex max-h-dialog-max flex-col rounded-xl border border-border bg-panel text-ink shadow-lg",
-          edgeToEdge ? "h-dialog-max gap-0 overflow-hidden p-0" : "h-fit gap-4 overflow-auto p-6",
+          "fixed inset-6 z-50 m-auto flex max-h-dialog-max flex-col rounded-xl border border-border text-ink shadow-lg",
+          scrollBody
+            ? "h-fit gap-4 overflow-hidden bg-elevated p-6"
+            : edgeToEdge
+              ? "h-dialog-max gap-0 overflow-hidden bg-panel p-0"
+              : "h-fit gap-4 overflow-auto bg-panel p-6",
           DIALOG_SIZES[size],
           className,
         )}
@@ -97,7 +103,11 @@ export function Dialog({
           <div
             className={cx(
               "flex min-h-0 flex-1 flex-col",
-              edgeToEdge ? "gap-0 overflow-hidden" : "gap-3",
+              scrollBody
+                ? "-mx-1 overflow-y-auto p-1"
+                : edgeToEdge
+                  ? "gap-0 overflow-hidden"
+                  : "gap-3",
             )}
           >
             {children}

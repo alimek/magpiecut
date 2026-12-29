@@ -27,20 +27,9 @@ const lookup = (id: string) =>
   invoke(security, ["find-generic-password", "-s", service, "-a", id, "-w"]);
 
 export const modelKeys = {
-  save: Effect.fnUntraced(function* (server: ModelServer, id: string) {
+  save: Effect.fnUntraced(function* (server: ModelServer, id: string, key: string) {
     if (!(yield* secure(() => safeStorage.isAsyncEncryptionAvailable()))) {
       return yield* Effect.fail("StorageFailed" as const);
-    }
-    // The renderer can only request this prompt. The system shows the actual destination.
-    const key = yield* invoke("/usr/bin/osascript", [
-      "-e",
-      `on run argv
-return text returned of (display dialog ("API key for " & item 1 of argv) default answer "" with hidden answer with title "MagpieCut")
-end run`,
-      server.address,
-    ]);
-    if (!key || key.length > 2048) {
-      return yield* Effect.fail("InvalidRequest" as const);
     }
     const encrypted = (yield* secure(() => safeStorage.encryptStringAsync(key))).toString("base64");
     const name = account(server, id);

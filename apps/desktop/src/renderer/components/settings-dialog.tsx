@@ -1,14 +1,16 @@
-import type { ToolChoice, ToolId, ToolOption, ToolRole, Tools } from "@magpiecut/core";
-import { Button, Dialog, LogoMark, SegmentedControl, ToolJobRow } from "@magpiecut/ui";
-import type { SelectOption, ToolJobStatus } from "@magpiecut/ui";
+import type { DesktopApi, DesktopError, ToolId, ToolOption, Tools } from "@magpiecut/core";
+import { Button, Dialog, LogoMark, SegmentedControl, SettingSelectRow } from "@magpiecut/ui";
+import type { SelectOption, SettingStatus } from "@magpiecut/ui";
 import type { Language, Messages } from "../i18n/index.ts";
 import {
   SETTINGS_JOB_ROLES,
   buildToolJobRowModel,
+  isEditingTool,
   isToolOptionSelectable,
   parseToolChoiceValue,
 } from "../rules/tool-rules.ts";
 import type { SettingsJobRole, ToolJobProblem } from "../rules/tool-rules.ts";
+import { ModelServerCard } from "./model-server-card.tsx";
 
 export interface SettingsDialogProps {
   readonly open: boolean;
@@ -18,7 +20,10 @@ export interface SettingsDialogProps {
   readonly tools: Tools;
   readonly toolsLoaded: boolean;
   readonly appVersion: string;
-  readonly onChooseTool: (role: ToolRole, choice: ToolChoice) => void;
+  readonly api: DesktopApi;
+  readonly onToolsChange: (tools: Tools) => void;
+  readonly reloadTools: () => Promise<void>;
+  readonly showError: (error: DesktopError) => void;
   readonly onOpenToolGuide: (toolId: ToolId) => void;
   readonly t: Messages;
 }
@@ -37,7 +42,10 @@ function roleLabel(role: SettingsJobRole, t: Messages): string {
 }
 
 function disabledOptionReason(option: ToolOption, t: Messages): string {
-  if (option.cost._tag === "PerUse") {
+  if (option.id === "own" && option.blocked === "incompatible") {
+    return t.settings.noCompatibleModel;
+  }
+  if (option.id !== "own" && option.cost._tag === "PerUse") {
     return t.settings.optionDisabledReason.perUse;
   }
   switch (option.blocked) {
@@ -65,11 +73,14 @@ function buildStatus(
   problem: ToolJobProblem | null,
   onOpenToolGuide: (toolId: ToolId) => void,
   t: Messages,
-): ToolJobStatus | null {
+): SettingStatus | null {
   if (!problem) {
     return null;
   }
-  const name = problem.tool?.name ?? "";
+  if (problem.tool?.id === "own" && problem.kind === "incompatible") {
+    return { tone: "warning", message: t.settings.noCompatibleModel };
+  }
+  const name = problem.tool?.id === "own" ? t.tools.names.own : (problem.tool?.name ?? "");
   const command = problem.tool?.command ?? "";
   const guideId = problem.guideToolId;
   const action =
@@ -135,35 +146,120 @@ function buildStatus(
   }
 }
 
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  language,
-  onLanguageChange,
+function optionLabel(option: ToolOption, model: string | null, t: Messages) {
+  const name = option.id === "own" ? t.tools.names.own : option.name;
+  if (!model || (model === "default" && option.id !== "own")) {
+    return name;
+  }
+  return (
+    name + ", " + (option.id === "claude" ? model.charAt(0).toUpperCase() + model.slice(1) : model)
+  );
+}
+
+function JobRow({
+  role,
   tools,
-  toolsLoaded,
-  appVersion,
-  onChooseTool,
+  api,
+  onToolsChange,
+  showError,
   onOpenToolGuide,
   t,
-}: SettingsDialogProps) {
-  const jobsByRole = new Map((tools.jobs ?? []).map((job) => [job.role, job]));
+}: SettingsDialogProps & { role: SettingsJobRole }) {
+  const job = tools.jobs?.find((item) => item.role === role);
+  if (!job) {
+    return null;
+  }
+  const row = buildToolJobRowModel(role, job);
+  const assignment = role === "describe" || role === "plan" ? tools[role] : null;
+  const automatic =
+    row.selectValue === "automatic" && row.selectedOption
+      ? t.settings.chosenAutomatic(optionLabel(row.selectedOption, assignment?.model ?? null, t))
+      : t.settings.automaticOption;
+  const entries = row.verifiedOptions.flatMap((option) => {
+    const disabled = !isToolOptionSelectable(option);
+    const models = !disabled && option.models?.length ? [...new Set(option.models)] : [null];
+    return models.map((model) => ({
+      option,
+      model,
+      value: model ? JSON.stringify([option.id, model]) : option.id,
+      label:
+        optionLabel(option, model, t) +
+        (disabled ? " (" + disabledOptionReason(option, t) + ")" : ""),
+      disabled,
+    }));
+  });
+  const selected = entries.find(
+    (item) => item.option.id === row.selectValue && item.model === assignment?.model,
+  );
+  const options: Array<SelectOption> = [
+    { value: "automatic", label: automatic },
+    ...entries,
+    { value: "off", label: t.settings.offOption },
+  ];
+  const value = selected?.value ?? row.selectValue;
+  if (!options.some((item) => item.value === value)) {
+    options.push({
+      value,
+      label: row.selectedOption?.name ?? t.settings.chosenUnavailable,
+      disabled: true,
+    });
+  }
+  async function choose(next: string) {
+    const item = entries.find((entry) => entry.value === next);
+    const choice = parseToolChoiceValue(item?.option.id ?? next, row.verifiedOptions);
+    if (choice === undefined) {
+      return;
+    }
+    // Both choices use the native approval flow before replacing the previous preference.
+    const reply =
+      (role === "describe" || role === "plan") && item && isEditingTool(item.option)
+        ? await api.chooseModel(role, item.option.id, item.model)
+        : await api.chooseTool(role, choice);
+    if (reply._tag === "Ok") {
+      onToolsChange(reply.value);
+    } else {
+      showError(reply.error);
+    }
+  }
+  return (
+    <SettingSelectRow
+      title={roleLabel(role, t)}
+      hint={t.settings.hints[role]}
+      options={options}
+      value={value}
+      onValueChange={(next) => void choose(next)}
+      status={buildStatus(role, row.problem, onOpenToolGuide, t)}
+    />
+  );
+}
 
+export function SettingsDialog(props: SettingsDialogProps) {
+  const {
+    open,
+    onOpenChange,
+    language,
+    onLanguageChange,
+    toolsLoaded,
+    appVersion,
+    t,
+    api,
+    reloadTools,
+  } = props;
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={t.settings.title}
-      description={t.settings.description}
       closeLabel={t.common.close}
-      size="md"
+      size="wide"
+      layout="scrollBody"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-muted">
             <LogoMark size={20} />
             <span>
               {t.app.name}
-              {appVersion ? ` · ${t.app.versionLabel(appVersion)}` : ""}
+              {appVersion ? " · " + t.app.versionLabel(appVersion) : ""}
             </span>
           </div>
           <Button variant="primary" onClick={() => onOpenChange(false)}>
@@ -172,91 +268,40 @@ export function SettingsDialog({
         </div>
       }
     >
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-card p-3">
-        <span className="text-md font-medium text-ink">{t.settings.languageLabel}</span>
-        <SegmentedControl
-          ariaLabel={t.settings.languageLabel}
-          value={language}
-          onValueChange={(value) => {
-            if (value === "en" || value === "pl") {
-              onLanguageChange(value);
-            }
-          }}
-          options={[
-            { value: "en", label: t.settings.languageEn },
-            { value: "pl", label: t.settings.languagePl },
-          ]}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-card p-3">
-        <h3 className="m-0 text-sm font-medium text-secondary">{t.settings.toolsHeading}</h3>
-
-        {!toolsLoaded ? (
-          <p className="m-0 py-2 text-sm text-secondary">{t.tools.checking}</p>
-        ) : (
-          <div className="divide-y divide-border-subtle">
-            {SETTINGS_JOB_ROLES.map((role) => {
-              const job = jobsByRole.get(role) ?? {
-                role,
-                preference: "automatic" as const,
-                selected: null,
-                options: [],
-                lastFailure: null,
-              };
-              const model = buildToolJobRowModel(role, job);
-              const label = roleLabel(role, t);
-
-              const selectOptions: ReadonlyArray<SelectOption> = [
-                { value: "automatic", label: t.settings.automaticOption },
-                ...model.verifiedOptions.map((option) => {
-                  const selectable = isToolOptionSelectable(option);
-                  return {
-                    value: option.id,
-                    label: selectable
-                      ? option.name
-                      : `${option.name} (${disabledOptionReason(option, t)})`,
-                    disabled: !selectable,
-                  };
-                }),
-                { value: "off", label: t.settings.offOption },
-              ];
-
-              const chosenLabel = model.isOff
-                ? t.settings.chosenOff
-                : model.selectedOption
-                  ? model.selectValue === "automatic"
-                    ? t.settings.chosenAutomatic(model.selectedOption.name)
-                    : model.selectedOption.name
-                  : t.settings.chosenUnavailable;
-
-              const chosenTone = model.isOff
-                ? "muted"
-                : model.selectedOption
-                  ? "default"
-                  : "warning";
-
-              return (
-                <ToolJobRow
-                  key={role}
-                  jobLabel={label}
-                  chosenLabel={chosenLabel}
-                  chosenTone={chosenTone}
-                  selectLabel={label}
-                  options={selectOptions}
-                  value={model.selectValue}
-                  onValueChange={(value) => {
-                    const choice = parseToolChoiceValue(value, model.verifiedOptions);
-                    if (choice !== undefined) {
-                      onChooseTool(role, choice);
-                    }
-                  }}
-                  status={buildStatus(role, model.problem, onOpenToolGuide, t)}
-                />
-              );
-            })}
+      <div className="flex items-start gap-6">
+        <section className="flex w-48 shrink-0 flex-col gap-3">
+          <h3 className="m-0 text-lg font-semibold">{t.settings.languageLabel}</h3>
+          <SegmentedControl
+            fill
+            ariaLabel={t.settings.languageLabel}
+            value={language}
+            onValueChange={(value) => {
+              if (value === "en" || value === "pl") {
+                onLanguageChange(value);
+              }
+            }}
+            options={[
+              { value: "en", label: t.settings.languageEn },
+              { value: "pl", label: t.settings.languagePl },
+            ]}
+          />
+        </section>
+        <section className="flex min-w-0 flex-1 flex-col gap-5">
+          <div>
+            <h3 className="m-0 text-lg font-semibold">{t.settings.toolsHeading}</h3>
+            <p className="mt-1 mb-0 text-md text-secondary">{t.settings.description}</p>
           </div>
-        )}
+          <div className="rounded-lg border border-border bg-card">
+            {!toolsLoaded ? (
+              <p role="status" className="m-0 p-4 text-sm text-secondary">
+                {t.tools.checking}
+              </p>
+            ) : (
+              SETTINGS_JOB_ROLES.map((role) => <JobRow key={role} role={role} {...props} />)
+            )}
+          </div>
+          {open ? <ModelServerCard api={api} reloadTools={reloadTools} t={t} /> : null}
+        </section>
       </div>
     </Dialog>
   );

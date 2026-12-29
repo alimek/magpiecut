@@ -17,7 +17,9 @@ export interface TextFieldProps {
   readonly defaultValue?: string;
   readonly onValueChange?: (value: string) => void;
   readonly onBlur?: () => void;
-  readonly type?: "text" | "search" | "email" | "url";
+  readonly type?: "text" | "search" | "email" | "url" | "password";
+  readonly inputRef?: React.Ref<HTMLInputElement>;
+  readonly trailingAction?: ReactNode;
   readonly leadingIcon?: ReactNode;
   readonly clearable?: boolean;
   readonly clearLabel?: string;
@@ -40,6 +42,8 @@ export function TextField({
   onValueChange,
   onBlur,
   type = "text",
+  inputRef,
+  trailingAction,
   leadingIcon,
   clearable = false,
   clearLabel = "Clear",
@@ -73,6 +77,8 @@ export function TextField({
           <span className="inline-flex shrink-0 text-muted">{leadingIcon}</span>
         ) : null}
         <Input
+          ref={inputRef}
+          {...(type === "password" ? { autoComplete: "off", spellCheck: false } : null)}
           type={type}
           className={cx(
             "h-full min-w-0 flex-1 border-0 bg-transparent font-sans text-ink outline-none placeholder:text-muted",
@@ -94,6 +100,7 @@ export function TextField({
             <LoaderIcon size={14} className="animate-spin motion-reduce:animate-none" />
           </span>
         ) : null}
+        {trailingAction}
         {clearable && !disabled && !loading ? (
           <InputClear
             aria-label={clearLabel}

@@ -15,7 +15,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 ## Interface
 
-Settings lists one row each for describing footage, planning and revising cuts, generating pictures, and voice-over. Each row shows the chosen tool, a native-menu selector (`Automatic`, verified tools, `Off`), and one line explaining what stops the job and what to do (with an **Install guide** or **Voice guide** button where one helps). Unverified tools are not offered.
+Settings puts the language beside Models. Choose a tool and model together for describing the library and making and editing films. Pictures and voice-over have their own tool choices. **Automatic** shows the current choice when available. Choose **Off** to disable a job. A disabled option says why it cannot run. A blocked job explains what to do and offers **Install guide** or **Voice guide** where one helps. Unverified tools are not offered.
 
 Before each AI step (beside **Describe**, above **Build film**, and under the correction field in Edit), one line states what leaves the Mac, which tool receives it, and who pays (when verified from `ToolOption.cost`), or why no tool can run with a direct action to fix it.
 
@@ -57,11 +57,11 @@ If a CLI replaces the linked sign-in file during a refresh, the app moves the up
 
 ## Your own model · Built
 
-The desktop API accepts one OpenAI Chat Completions or Anthropic Messages server. Setup screens come separately. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.
+**Your own model** in Settings accepts one OpenAI Chat Completions or Anthropic Messages server. Enter the address, select the API and set the context size to match the server. It defaults to 4k tokens. A local server can silently drop input beyond its limit. The app adds `/v1` for a bare host. Supply a full API base path for a different prefix. Loopback shows “Nothing leaves this Mac”. That describes the connection from MagpieCut. A local proxy may itself forward requests.
 
 Other destinations are named before the model list or compatibility checks and again on first use for each job. Only loopback and private numeric LAN addresses may use HTTP. There are no redirects. A replacement server clears the old permissions and turns off jobs assigned to it. Automatic selection never picks an API server.
 
-- `configureModelServer` saves the address, protocol and context size. Asking for a key opens a native password prompt. Electron safeStorage encrypts the key and macOS Keychain holds the encrypted value. The window sees only `hasKey`. Pass null to disconnect.
-- `listModels` asks the server for names. `checkModel` accepts a listed or typed name and tries a sample picture and a tool call. Results are saved per model, and a model that failed a test can be checked again. `getModelServer` returns the setup and results without contacting the server.
+- `configureModelServer` saves the address, protocol and context size. **Test** submits one key action. Keep the saved key by leaving the password field empty, type a replacement, or choose **Remove**. A new key crosses the bridge once and the field clears. Electron safeStorage encrypts it and macOS Keychain holds the encrypted value. The window gets only `hasKey`. A different API or address cannot reuse the old key. Pass null to disconnect through the API.
+- `listModels` asks the server for names. **Test** uses the first name if the field is empty. Choose another from the menu or type a name, including when a server has no list. `checkModel` tries a sample picture and a tool call. **Test again** refreshes that model’s results. **Cancel** or closing Settings interrupts a pending list or check. The saved connection stays in place. `getModelServer` returns the setup and results without contacting the server.
 - `chooseModel` selects from the models in each tool option for descriptions or planning, which also leads chat. Passing null as the model restores the suggested choice. A model needs pictures to describe and tools to edit. A text-only editor can still read descriptions.
 - The app runs the same six tools itself for API chats. The server sees only their definitions and the results it requests. The app streams replies and stops after five minutes without data. For small contexts it shortens the history and tool results, keeps calls with their answers and reserves space for the reply. The size estimate depends on the model’s tokenizer.

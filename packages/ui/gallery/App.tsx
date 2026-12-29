@@ -65,6 +65,7 @@ import type { ConversationMessage, MenuEntry, TimelineClip, TimelineTrack } from
 import { SceneArt, generateWaveform } from "./artwork.tsx";
 import { ChatGallery } from "./chat.tsx";
 import { LibraryGallery } from "./library.tsx";
+import { SettingsGallery } from "./settings.tsx";
 
 const TOKEN_SWATCHES = [
   { name: "Canvas", token: "bg-canvas", cls: "bg-canvas" },
@@ -1092,6 +1093,7 @@ export function App() {
 
         <ChatGallery notify={notify} />
         <LibraryGallery notify={notify} />
+        <SettingsGallery />
 
         {/* 6. Timeline (90 s & Short 10 s film) */}
         <section id="timeline" className="flex scroll-mt-16 flex-col gap-4">
