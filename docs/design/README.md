@@ -108,7 +108,7 @@ FilmWorkspace combines the [conversation](../../apps/desktop/src/renderer/screen
 
 From the design system:
 
-[`ChatColumn`](../../packages/ui/src/components/conversation.tsx) combines messages and changes with steps, questions, shots and the message field. The library components take their labels, times and actions from the caller. In Settings, Figma’s ModelJobRow uses SettingSelectRow and OwnModelCard uses ConnectionCard.
+[`ChatColumn`](../../packages/ui/src/components/conversation.tsx) combines messages and changes with steps, questions, shots and the message field. The library components take their labels, times and actions from the caller. In Settings, Figma’s ModelJobRow uses SettingRow, or SettingSelectRow for a single list, and OwnModelCard uses ConnectionCard.
 
 | Component              | Figma                                                                               | Code                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -122,7 +122,7 @@ From the design system:
 | ChatShot               | [116:2871](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2871)   | [`chat-shot.tsx`](../../packages/ui/src/components/chat-shot.tsx)                       |
 | ChatAnswer             | [116:2896](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2896)   | [`chat-question.tsx`](../../packages/ui/src/components/chat-question.tsx)               |
 | MessageField           | [116:2930](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2930)   | [`message-field.tsx`](../../packages/ui/src/components/message-field.tsx)               |
-| ModelSteps             | [122:12660](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12660) | MODEL_STEPS                                                                             |
+| ModelSteps             | [122:12660](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12660) | [`model-selects.tsx`](../../apps/desktop/src/renderer/components/model-selects.tsx)     |
 | ModelPopover           | [122:12672](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=122-12672) | [`model.tsx`](../../apps/desktop/src/renderer/screens/film/model.tsx)                   |
 | TimelineEffect         | [116:2965](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2965)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
 | TimelineTransition     | [116:2988](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-2988)   | [`timeline-markers.tsx`](../../packages/ui/src/components/timeline-markers.tsx)         |
