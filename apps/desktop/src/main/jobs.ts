@@ -2,6 +2,7 @@ import { toolFailureReason } from "@magpiecut/ai";
 import { randomUUID } from "node:crypto";
 import { DesktopError, JobEvent } from "@magpiecut/core";
 
+import { recordError } from "./error-log";
 import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
 
 export function failure(cause: Cause.Cause<unknown>): DesktopError {
@@ -48,6 +49,7 @@ export function jobs(
         } else if (Cause.hasInterrupts(exit.cause)) {
           send({ _tag: "Cancelled", jobId, kind });
         } else {
+          recordError(kind, Cause.squash(exit.cause));
           const detail = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
           const fields = typeof detail === "object" && detail !== null ? detail : {};
           const event = { _tag: "Failed" as const, jobId, kind, error: failure(exit.cause) };

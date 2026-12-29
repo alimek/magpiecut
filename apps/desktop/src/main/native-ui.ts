@@ -1,5 +1,7 @@
 import type { Consent } from "./storage";
 import type { ConfirmOptions, ContextMenuItem, JobEvent, MenuAction } from "@magpiecut/core";
+import { existsSync } from "node:fs";
+import { errorLog } from "./error-log";
 import { app, dialog, Menu, Notification, shell } from "electron";
 import type { BrowserWindow, MenuItemConstructorOptions } from "electron";
 
@@ -30,6 +32,7 @@ interface NativeMenuLabels {
   readonly bringAllToFront: string;
   readonly help: string;
   readonly documentation: string;
+  readonly showErrorLog: string;
   readonly jobDoneTitle: string;
   readonly jobFailedTitle: string;
   readonly jobKinds: Record<JobEvent["kind"], string>;
@@ -61,6 +64,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     bringAllToFront: "Bring All to Front",
     help: "Help",
     documentation: "MagpieCut Guide",
+    showErrorLog: "Show Error Log in Finder",
     jobDoneTitle: "MagpieCut finished",
     jobFailedTitle: "MagpieCut could not finish",
     jobKinds: {
@@ -98,6 +102,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     bringAllToFront: "Przenieś wszystko na wierzch",
     help: "Pomoc",
     documentation: "Przewodnik MagpieCut",
+    showErrorLog: "Pokaż dziennik błędów w Finderze",
     jobDoneTitle: "MagpieCut zakończył pracę",
     jobFailedTitle: "MagpieCut napotkał błąd",
     jobKinds: {
@@ -202,6 +207,17 @@ export function setApplicationMenu(
           label: l.documentation,
           click: () => {
             void shell.openExternal("https://github.com/alimek/magpiecut#readme");
+          },
+        },
+        {
+          label: l.showErrorLog,
+          click: () => {
+            const file = errorLog();
+            if (existsSync(file)) {
+              shell.showItemInFolder(file);
+            } else {
+              void shell.openPath(app.getPath("logs"));
+            }
           },
         },
       ],
