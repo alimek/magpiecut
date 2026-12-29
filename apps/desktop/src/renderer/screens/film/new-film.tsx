@@ -202,7 +202,7 @@ export function NewFilm({
                     : []),
                   ...sources.map((item) => ({
                     value: item.id,
-                    label: item.name,
+                    label: item.kind === "Photos" ? t.library.photos : item.name,
                     disabled: item.unavailable,
                   })),
                 ]}

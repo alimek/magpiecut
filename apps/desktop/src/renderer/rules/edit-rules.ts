@@ -34,6 +34,25 @@ export function pluralEn(count: number, one: string, other: string): string {
 }
 
 /** Pick initial UI language from browser/system locales: Polish if pl*, otherwise English. */
+/** A new film has no voice language until the AI picks one. */
+export const voiceLanguage = (film: string | undefined, app: Language) =>
+  !film || film === "none" ? app : film;
+
+/** Models write Markdown even when asked not to. The chat shows plain text. */
+export const plainReply = (reply: string) =>
+  reply
+    .replaceAll(/\*\*(.+?)\*\*/gu, "$1")
+    .replaceAll(/`([^`\n]+)`/gu, "$1")
+    .replaceAll(/^#{1,6} /gmu, "")
+    .replaceAll(/^\s*[-*] /gmu, "• ");
+
+/** The first frame where nothing from the opening or a transition covers the shot. */
+export function firstClearFrame(cut: Pick<Cut, "video" | "fadeInFrames">, clip: VideoClip) {
+  const opening = cut.video[0]?.id === clip.id ? (cut.fadeInFrames ?? 0) : 0;
+  const transition = Math.ceil((clip.transitionIn?.durationFrames ?? 0) / 2);
+  return clip.startFrame + Math.min(clip.durationFrames - 1, Math.max(opening, transition));
+}
+
 export function detectSystemLanguage(languages: ReadonlyArray<string>): Language {
   for (const lang of languages) {
     const normalized = lang.trim().toLowerCase();

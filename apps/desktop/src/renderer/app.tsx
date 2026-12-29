@@ -47,7 +47,12 @@ import { useProjects } from "./hooks/use-projects.ts";
 import { useUpdates } from "./hooks/use-updates.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
-import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
+import {
+  cutDurationFrames,
+  describeCutContents,
+  formatFramesShort,
+  voiceLanguage,
+} from "./rules/edit-rules.ts";
 
 import { carryDrafts, changeDraft, NO_LINE_DRAFTS } from "./rules/voice-drafts.ts";
 import type { VoiceDrafts } from "./rules/voice-drafts.ts";
@@ -228,7 +233,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const edit = useEditSession({
     api,
     activeProject: proj.activeProject,
-    voiceLanguage: proj.activeProject?.brief.voiceLanguage ?? language,
+    voiceLanguage: voiceLanguage(proj.activeProject?.brief.voiceLanguage, language),
     onCutCreated: showCut,
     onError: showError,
   });

@@ -7,11 +7,28 @@ import type { AssetDescription, AssetId, MediaAsset } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
 import { Effect } from "effect";
 
+/** The labels the Swift helper gives. */
+const polishSounds = new Map([
+  ["laughter", "śmiech"],
+  ["baby laughter", "śmiech dziecka"],
+  ["belly laugh", "głośny śmiech"],
+  ["applause", "oklaski"],
+  ["clapping", "klaskanie"],
+  ["cheering", "wiwaty"],
+  ["music", "muzyka"],
+  ["singing", "śpiew"],
+  ["whistling", "gwizdanie"],
+  ["dog bark", "szczekanie psa"],
+  ["thunder", "grzmot"],
+  ["fireworks", "fajerwerki"],
+]);
+
 export function descriptionFrames(
   library: MediaLibrary["Service"],
   scratch: string,
   audioHelper: string,
   downloads: ReadonlySet<AssetId>,
+  language: "en" | "pl",
 ) {
   // Videos run concurrently. A silent opening must leave the language undecided.
   const locales = new Map<AssetId, string>();
@@ -49,6 +66,10 @@ export function descriptionFrames(
       ...sample,
       audio: audio.map((m) => ({
         ...m,
+        summary:
+          m.kind === "sound" && language === "pl"
+            ? (polishSounds.get(m.summary) ?? m.summary)
+            : m.summary,
         startMs: m.startMs - audioLeadMs,
         endMs: m.endMs - audioLeadMs,
       })),

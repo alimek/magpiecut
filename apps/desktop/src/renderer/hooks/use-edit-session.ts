@@ -130,9 +130,8 @@ export function useEditSession({
     activeProject && activeCut && preview?.cut.id === activeCut.id ? preview : null;
 
   useEffect(() => {
-    const lang = voiceLanguage === "pl" ? "pl" : "en";
     let cancelled = false;
-    void api.listVoices(lang).then((reply) => {
+    void api.listVoices(voiceLanguage).then((reply) => {
       if (cancelled || reply._tag !== "Ok") {
         return;
       }

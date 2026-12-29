@@ -1,8 +1,8 @@
 import type { Cut, FrameRate, ResolvedMedia } from "@magpiecut/core";
-import { Player } from "@remotion/player";
+import { Player, Thumbnail } from "@remotion/player";
 import type { CallbackListener, PlayerRef } from "@remotion/player";
 import type React from "react";
-import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { FilmComposition } from "../composition/FilmComposition.tsx";
 import { computeCutDurationFrames, frameRateToFps } from "../rules.ts";
 import type { AspectRatio, CutPreviewHandle, FilmCompositionInput, MediaUrlMap } from "../types.ts";
@@ -140,6 +140,24 @@ export const CutPreview: React.FC<CutPreviewProps> = ({
     };
   }, [onEnded, onError, onFrameChange, onPlayStateChange]);
 
+  // A film that opens from black would look empty until somebody plays it.
+  const opening = Math.min(cut.fadeInFrames ?? 0, durationInFrames - 1);
+  const renderPoster = useCallback(
+    () => (
+      <Thumbnail
+        component={FilmComposition}
+        compositionHeight={height}
+        compositionWidth={width}
+        durationInFrames={durationInFrames}
+        fps={fps}
+        frameToDisplay={opening}
+        inputProps={inputProps}
+        style={{ height, width }}
+      />
+    ),
+    [durationInFrames, fps, height, inputProps, opening, width],
+  );
+
   return (
     <Player
       acknowledgeRemotionLicense={true}
@@ -152,7 +170,10 @@ export const CutPreview: React.FC<CutPreviewProps> = ({
       initiallyMuted={muted}
       inputProps={inputProps}
       loop={loop}
+      posterFillMode="composition-size"
       ref={playerRef}
+      renderPoster={renderPoster}
+      showPosterWhenUnplayed={(initialFrame ?? 0) < opening}
       style={{
         aspectRatio: `${width} / ${height}`,
         width: "100%",

@@ -21,7 +21,12 @@ import { draftKey } from "../../hooks/use-chat.ts";
 import type { ChatFailure, FilmChat } from "../../hooks/use-chat.ts";
 import { useLiveValue } from "../../hooks/live-value.ts";
 import type { Messages } from "../../i18n/index.ts";
-import { cutDurationFrames, formatDurationMs, formatFramesShort } from "../../rules/edit-rules.ts";
+import {
+  cutDurationFrames,
+  formatDurationMs,
+  formatFramesShort,
+  plainReply,
+} from "../../rules/edit-rules.ts";
 import { Model } from "./model.tsx";
 import type { ModelProps } from "./model.tsx";
 
@@ -275,12 +280,12 @@ export function FilmConversation({
         id: "cut-" + item.id,
         role: "assistant",
         heading,
-        changes: reply
+        changes: plainReply(reply)
           .split("\n")
           .filter((line) => line.trim())
           .map((line, i) => ({
             id: String(i),
-            text: line.replace(/^[-*•] /u, ""),
+            text: line.replace(/^• /u, ""),
             changed: !!previous,
           })),
         actions: previous
@@ -307,7 +312,7 @@ export function FilmConversation({
       if (item) {
         versionMessage(item, turn.reply);
       } else if (turn.reply) {
-        messages.push({ id: "text-" + index, role: "assistant", text: turn.reply });
+        messages.push({ id: "text-" + index, role: "assistant", text: plainReply(turn.reply) });
       }
       const question = turn.question;
       if (question) {
@@ -358,7 +363,7 @@ export function FilmConversation({
           role: "assistant" as const,
           content: <Steps turn={live} t={t} fill={fill} working />,
         },
-        { id: "working", role: "assistant" as const, text: live.reply },
+        { id: "working", role: "assistant" as const, text: plainReply(live.reply) },
       ]
     : history;
   const titleControl = (
@@ -429,7 +434,7 @@ export function FilmConversation({
       jumpToLatestLabel={fx.latest}
       announcement={[
         announcement?.version && t.edit.versionLabel(announcement.version),
-        announcement?.text,
+        announcement && plainReply(announcement.text),
       ]
         .filter(Boolean)
         .join(". ")}

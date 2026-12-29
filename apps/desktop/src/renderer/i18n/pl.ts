@@ -327,7 +327,7 @@ export const pl: Messages = {
     selectAlbum: "Zaznacz album",
     filters: {
       all: "Wszystkie",
-      videos: "Filmy",
+      videos: "Wideo",
       livePhotos: "Live Photos",
       photos: "Zdjęcia",
     },
@@ -348,7 +348,7 @@ export const pl: Messages = {
     searchAriaLabel: "Szukaj w opisach materiałów",
     filters: {
       all: "Wszystkie",
-      videos: "Filmy",
+      videos: "Wideo",
       photos: "Zdjęcia",
       skipped: "Odrzucone",
     },
