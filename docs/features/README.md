@@ -9,10 +9,10 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Footage](footage.md)           | Working | Finds photos, videos and Live Photos and detects replaced files on disk              |
 | [Descriptions](descriptions.md) | Working | Shows how many items need new or updated descriptions before sending frames          |
 | [AI tools](tools.md)            | Working | Shows progress and asks before continuing a paused job with another tool             |
-| [Planning](planning.md)         | Working | AI turns a request and the descriptions into a film                                  |
+| [Planning](planning.md)         | Working | AI plans shots, transitions, speed, colour, movement and sound                       |
 | [Corrections](corrections.md)   | Working | Keeps drafts and version history, with Undo, Redo and search                         |
 | [Sound](sound.md)               | Working | Voice-over by a macOS voice or the user's own, and music the user picked             |
-| [Preview](preview.md)           | Working | Plays a cut the way it will be rendered                                              |
+| [Preview](preview.md)           | Working | Plays the cut with the same effects and mix as the MP4                               |
 | [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks       |
 | [Updates](updates.md)           | Working | Shows update progress and ready notices in the sidebar, and checks from the app menu |
 

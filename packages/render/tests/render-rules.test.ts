@@ -12,6 +12,8 @@ import {
   needsStillConversion,
   resolveVideoMomentAtFrame,
   titleMotion,
+  shotGain,
+  transitionAt,
 } from "../src/rules.ts";
 
 const pal: FrameRate = { denominator: 1, numerator: 25 };
@@ -80,6 +82,27 @@ describe("resolving which source moment is on screen at a frame", () => {
       sourceTimeMs: 3000,
       trimBeforeFrames: 50,
     });
+  });
+
+  it("samples consecutive high-rate frames and crossfades sound across the edit", () => {
+    const slow = { ...video[0]!, speedPercent: 25, sourceInMs: 1001 };
+    const film = { numerator: 30, denominator: 1 };
+    const at = (frame: number) =>
+      resolveVideoMomentAtFrame({ video: [slow] }, mediaMap, film, frame)?.sourceTimeMs;
+    expect(at(0)).toBe(1001);
+    expect(at(1)).toBeCloseTo(1001 + 1000 / 120);
+    const transitionIn = { kind: "dissolve" as const, durationFrames: 9 };
+    const next = { ...slow, transitionIn };
+    for (let i = -4; i <= 4; i++) {
+      const incoming = shotGain(next, i, undefined);
+      expect(incoming + shotGain(slow, slow.durationFrames + i, transitionIn)).toBeCloseTo(1);
+      expect(transitionAt(next, i).opacity).toBeCloseTo(incoming);
+    }
+    const sound = { gainDb: 6, muted: false, fadeInFrames: 5, fadeOutFrames: 5 };
+    expect(shotGain({ ...slow, sound }, 0, undefined)).toBe(0);
+    expect(shotGain({ ...slow, sound }, 4, undefined)).toBeCloseTo(2, 2);
+    expect(shotGain({ ...slow, sound: { ...sound, muted: true } }, 4, undefined)).toBe(0);
+    expect(shotGain({ ...slow, sound }, 49, undefined)).toBe(0);
   });
 
   it("handles fractional NTSC frame rates accurately", () => {

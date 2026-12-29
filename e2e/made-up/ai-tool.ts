@@ -45,6 +45,8 @@ const plan = (footage: NonNullable<Data["footage"]>, seconds: number) => {
   const videoMs = Math.min(5000, (seconds * 1000) / footage.length);
   const photoMs = (seconds * 1000 - videos * videoMs) / Math.max(1, footage.length - videos);
   return {
+    fadeInFrames: 0,
+    fadeOutFrames: 0,
     music: null,
     scenes: footage.map(({ item, lengthMs }, index) => ({
       id: `s${index + 1}`,
@@ -55,6 +57,11 @@ const plan = (footage: NonNullable<Data["footage"]>, seconds: number) => {
         {
           durationMs: lengthMs === undefined ? photoMs : videoMs,
           framing: null,
+          transitionIn: null,
+          speedPercent: null,
+          movement: null,
+          colour: null,
+          sound: null,
           item,
           label: `Shot ${index + 1}`,
           startMs: 0,

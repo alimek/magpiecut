@@ -18,9 +18,39 @@ const placement = {
   startFrame: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 };
 
+export const FadeFrames = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const SpeedPercent = Schema.Int.check(Schema.isBetween({ minimum: 25, maximum: 400 }));
+export const Transition = Schema.Struct({
+  kind: Schema.Literals(["dissolve", "dipBlack", "dipWhite"]),
+  durationFrames: Schema.Int.check(Schema.isGreaterThanOrEqualTo(2)),
+});
+const correction = Schema.Finite.check(Schema.isBetween({ minimum: -100, maximum: 100 }));
+export const Colour = Schema.Union([
+  Schema.Literals(["sunset", "cool", "mono"]),
+  Schema.Struct({
+    brightness: correction,
+    contrast: correction,
+    saturation: correction,
+    warmth: correction,
+  }),
+]);
+export const Movement = Schema.Literals(["push", "pull", "panLeft", "panRight", "static"]);
+export const ShotSound = Schema.Struct({
+  gainDb: Schema.Finite.check(Schema.isBetween({ minimum: -60, maximum: 12 })),
+  muted: Schema.Boolean,
+  fadeInFrames: FadeFrames,
+  fadeOutFrames: FadeFrames,
+});
+
 export const VideoClip = Schema.Struct({
   ...placement,
   ...pictureFields,
+  speedPercent: Schema.optionalKey(SpeedPercent),
+  colour: Schema.optionalKey(Colour),
+  movement: Schema.optionalKey(Movement),
+  sound: Schema.optionalKey(ShotSound),
+  /** Centred on the cut into this shot. */
+  transitionIn: Schema.optionalKey(Transition),
   framing: Schema.optionalKey(Framing),
   assetId: AssetId,
   /** Required for Live Photo shots. Ordinary media only has one part. */
@@ -100,6 +130,8 @@ export type Scene = typeof Scene.Type;
 /** One version of the film. A correction creates a new cut and never changes an old one. */
 export const Cut = Schema.Struct({
   createdAt: Schema.String,
+  fadeInFrames: Schema.optionalKey(FadeFrames),
+  fadeOutFrames: Schema.optionalKey(FadeFrames),
   graphics: Schema.Array(GraphicClip),
   id: CutId,
   /** Absent in older files. A fresh plan is a root, even if other versions exist. */

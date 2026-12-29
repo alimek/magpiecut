@@ -33,6 +33,7 @@ export class FootageNotDescribed extends Schema.TaggedError<FootageNotDescribed>
 export class CutNotPlanned extends Schema.TaggedError<CutNotPlanned>()("CutNotPlanned", {
   message: Schema.String,
   problems: Schema.Array(Schema.String),
+  missingHandle: Schema.optionalKey(Schema.Boolean),
 }) {}
 
 /** Capacity and an HTTP 429 on their own do not prove that the account is exhausted. */

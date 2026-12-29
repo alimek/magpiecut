@@ -94,7 +94,19 @@ export function TimelinePanel({
         track: "video",
         start: clip.startFrame,
         end: clip.startFrame + clip.durationFrames,
-        label: clip.label,
+        label: [
+          clip.transitionIn && "⋈",
+          clip.speedPercent && clip.speedPercent + "%",
+          (clip.colour ||
+            clip.movement ||
+            clip.sound ||
+            (cut.fadeInFrames && clip.startFrame === 0) ||
+            (cut.fadeOutFrames && clip.startFrame + clip.durationFrames === totalFrames)) &&
+            "FX",
+          clip.label,
+        ]
+          .filter(Boolean)
+          .join(" "),
         highlighted: changedIds.clipIds.has(clip.id),
         thumbnails: Array.from({ length: repeats }, (_, idx) => (
           <ThumbnailImage key={idx} src={thumbUrl} />

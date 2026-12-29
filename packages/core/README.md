@@ -6,9 +6,15 @@ Call `editCut(cut, edit, context)` with the selected assets, project frame rate,
 - Titles, graphics and voice follow the shot containing their first frame, at the same offset from its start. Removing that shot or trimming away the anchor removes the connection. A surviving connection may span shots.
 - After every edit, narration plays in order of its new start times. Overlapping lines wait for the preceding line to finish, including overlaps already in the cut. Titles starting with a line wait with it. If several lines share a start, they play in input order and the titles follow the first.
 - A line that reaches the film end stops there, even mid-sentence. Its text stays intact. Listen to the ending and shorten or re-record the line if needed. If no time remains for a line to start, it and its matching titles disappear.
-- Music stays at its original time. All tracks stop at the new film end. Growing the film never stretches or loops sound.
+- Music with a known source duration is placed again when the film changes length. Older music without that duration keeps its placement and stops at the film end.
 - Moving shots keeps each scene's slots in order. Other changes shift later scenes by the change in film length. Insertions on a boundary join the next scene, or the last scene when appending. Empty scenes disappear.
 - Resize a scene bounded by shot edges from its tail. Shortening can remove entire shots. Growing extends the last shot and fails if the source is too short.
+
+## Effect edits
+
+- `SetSpeed` sets an integer `speedPercent` from 25 through 400, with 100 restoring normal playback. The source span in milliseconds is the frame duration times the playback rate. A speed change rounds the new duration and each title, graphic or narration anchor on that shot to the closest film frame.
+- `SetTransition` takes the incoming shot ID and `transitionIn` with a kind and a duration of at least two frames. The timeline retains the edit point. A `MissingHandle` problem names the shot, side and missing source milliseconds. `SetFilmFades` takes `fadeInFrames` and `fadeOutFrames`, zero to disable.
+- `SetColour`, `SetMovement` and `SetSound` replace one setting on a shot. Pass null to clear a setting or transition. The schemas in [cut.ts](src/cut.ts) define the ranges. Absent keys keep the previous playback defaults.
 
 ## Voice-over and music
 
@@ -19,7 +25,6 @@ A line in `voiceScript` says what is spoken, where it should start and, once rec
 - `narrationUse(cut)` says what the narration that plays allows, which credits it needs and which lines limit it.
 - `setRecording(script, lineId, recording)` gives a line a recording or takes it away. Place the result with `placeVoice`.
 - `placeMusic(cut, track, version)` makes music end with the film. A longer file stops there. A shorter one repeats, except when the last repeat would be under 3 seconds: then the film opens without music and the song's own ending closes it.
-- `editCut` leaves music where it was. To fit it to a new length, call `placeMusic` with `musicOf(cut)`.
 - `musicSearchWords(brief)` gives words for a music library.
 
 `diffCuts(before, after)` matches stable IDs within each track. Use the signed duration delta for the summary, the before/after records for details and their clip IDs for highlights. A start-only change is `Shifted`, including a move. The UI can group these separately from content changes.

@@ -1,5 +1,12 @@
 import {
   AssetId,
+  SpeedPercent,
+  Colour,
+  Movement,
+  Transition,
+  FadeFrames,
+  ShotSound,
+  sourceSpanMs,
   Framing,
   ClipId,
   findCutProblems,
@@ -31,6 +38,8 @@ import { Schema, Effect, Option } from "effect";
 const text = Schema.String.check(Schema.isMaxLength(4000));
 const offset = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 86_400_000 }));
 const draftFields = {
+  fadeInFrames: FadeFrames,
+  fadeOutFrames: FadeFrames,
   music: Schema.NullOr(
     Schema.Struct({
       description: text,
@@ -55,6 +64,11 @@ const draftFields = {
           durationMs: Schema.Finite,
           item: text,
           framing: Schema.NullOr(Framing),
+          transitionIn: Schema.NullOr(Transition),
+          speedPercent: Schema.NullOr(SpeedPercent),
+          colour: Schema.NullOr(Colour),
+          movement: Schema.NullOr(Movement),
+          sound: Schema.NullOr(ShotSound),
           label: text,
           startMs: offset,
         }),
@@ -174,6 +188,11 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
       const durationFrames = Math.max(1, frames(shot.durationMs));
       const description = asset && context.descriptions.get(asset.id);
       shots.push({
+        ...(shot.speedPercent !== 100 && shot.speedPercent && { speedPercent: shot.speedPercent }),
+        ...(shot.colour && { colour: shot.colour }),
+        ...(shot.movement && { movement: shot.movement }),
+        ...(shot.transitionIn && { transitionIn: shot.transitionIn }),
+        ...(shot.sound && { sound: shot.sound }),
         ...(shot.framing && { framing: shot.framing }),
         ...(description?.subject && { subject: description.subject }),
         ...(description?.readableText !== undefined && { readableText: description.readableText }),
@@ -203,11 +222,15 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
     shots,
     previous?.video ?? [],
     [
-      (shot, old) => shot.assetId === old.assetId && shot.sourceInMs === old.sourceInMs,
       (shot, old) =>
         shot.assetId === old.assetId &&
-        shot.sourceInMs < old.sourceInMs + framesToMs(old.durationFrames, frameRate) &&
-        old.sourceInMs < shot.sourceInMs + framesToMs(shot.durationFrames, frameRate),
+        shot.livePart === old.livePart &&
+        shot.sourceInMs === old.sourceInMs,
+      (shot, old) =>
+        shot.assetId === old.assetId &&
+        shot.livePart === old.livePart &&
+        shot.sourceInMs < old.sourceInMs + sourceSpanMs(old, frameRate) &&
+        old.sourceInMs < shot.sourceInMs + sourceSpanMs(shot, frameRate),
     ],
     (index) => clipId("shot", index),
   );
@@ -306,6 +329,8 @@ export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
 
   return {
     createdAt: context.createdAt,
+    ...(draft.fadeInFrames && { fadeInFrames: draft.fadeInFrames }),
+    ...(draft.fadeOutFrames && { fadeOutFrames: draft.fadeOutFrames }),
     graphics,
     id: context.id,
     instruction: context.instruction,
@@ -356,6 +381,8 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
   const lines: ReadonlyArray<Pick<VoiceLine, "startFrame" | "text">> = cut.voiceScript ?? cut.voice;
 
   return {
+    fadeInFrames: cut.fadeInFrames ?? 0,
+    fadeOutFrames: cut.fadeOutFrames ?? 0,
     music: cut.musicBrief
       ? {
           description: cut.musicBrief.description,
@@ -374,6 +401,11 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
         label: clip.label,
         startMs: clip.sourceInMs,
         framing: clip.framing ?? null,
+        speedPercent: clip.speedPercent ?? null,
+        transitionIn: clip.transitionIn ?? null,
+        sound: clip.sound ?? null,
+        colour: clip.colour ?? null,
+        movement: clip.movement ?? null,
       })),
       titles: inScene(cut.titles, index).map((title) => ({
         durationMs: ms(title.durationFrames),
@@ -390,7 +422,11 @@ export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): 
 };
 
 /** A blocking problem can't be rendered. The others only make a worse film. */
-export type DraftProblem = { readonly blocking: boolean; readonly message: string };
+export type DraftProblem = {
+  readonly blocking: boolean;
+  readonly message: string;
+  readonly missingHandle?: boolean;
+};
 
 const LENGTH_TOLERANCE = 0.1;
 /** Two cuts from the same video closer than this look like a mistake. */
@@ -409,8 +445,20 @@ export const findDraftProblems = (
   const refs = new Map([...footage].map(([ref, { id }]) => [id, ref]));
   const at = (frame: number) => seconds(framesToMs(frame, frameRate) / 1000);
 
+  const shotNumbers = new Map(cut.video.map((shot, index) => [shot.id, index + 1]));
   const explain = (problem: CutProblem): string => {
     switch (problem._tag) {
+      case "MissingHandle":
+        return `The transition needs ${problem.missingMs} ms more footage ${problem.side} shot ${shotNumbers.get(problem.id)}. Shorten the transition or adjust the trim.`;
+      case "TransitionOnFirstShot":
+        return "Use fadeInFrames on the film. The first shot cannot have a transitionIn.";
+      case "TransitionsOverlap":
+        return `Transitions or film fades overlap on ${shotNumbers.get(problem.id)}. Shorten them.`;
+      case "SoundFadesOverlap":
+        return `Sound fades exceed the duration of shot ${shotNumbers.get(problem.id)}.`;
+      case "StillHasSound":
+      case "StillHasSpeed":
+        return `The still shot ${shotNumbers.get(problem.id)} needs null sound and speedPercent.`;
       case "EmptyFilm":
         return "The film has no shots.";
       case "GapInVideo":
@@ -419,16 +467,20 @@ export const findDraftProblems = (
         return `Two shots overlap at ${at(problem.atFrame)}.`;
       case "PastEndOfSource": {
         const length = assets.get(problem.assetId)?.durationMs;
-        return `A shot of ${refs.get(problem.assetId)} runs ${problem.overrunMs} ms past its end. startMs + durationMs may be at most ${length}.`;
+        return `A shot of ${refs.get(problem.assetId)} runs ${problem.overrunMs} ms past its end. startMs + durationMs × playback rate may be at most ${length}.`;
       }
       case "UnknownAsset":
         return `There is no footage called "${problem.assetId}".`;
     }
   };
-  const blocking = findCutProblems(cut, assets, frameRate).map(explain);
+  const blocking: Array<DraftProblem> = findCutProblems(cut, assets, frameRate).map((problem) => ({
+    blocking: true,
+    message: explain(problem),
+    ...(problem._tag === "MissingHandle" && { missingHandle: true }),
+  }));
   for (const scene of draft.scenes) {
     if (scene.shots.length === 0) {
-      blocking.push(`Scene "${scene.name}" has no shots.`);
+      blocking.push({ blocking: true, message: `Scene "${scene.name}" has no shots.` });
     }
   }
 
@@ -443,7 +495,7 @@ export const findDraftProblems = (
   for (const [index, clip] of cut.video.entries()) {
     const before = cut.video[index - 1];
     if (before?.assetId === clip.assetId) {
-      const length = (shot: VideoClip) => framesToMs(shot.durationFrames, frameRate);
+      const length = (shot: VideoClip) => sourceSpanMs(shot, frameRate);
       const gap = Math.max(
         clip.sourceInMs - before.sourceInMs - length(before),
         before.sourceInMs - clip.sourceInMs - length(clip),
@@ -465,8 +517,5 @@ export const findDraftProblems = (
     }
   }
 
-  return [
-    ...blocking.map((message) => ({ blocking: true, message })),
-    ...other.map((message) => ({ blocking: false, message })),
-  ];
+  return [...blocking, ...other.map((message) => ({ blocking: false, message }))];
 };

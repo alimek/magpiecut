@@ -1,4 +1,4 @@
-import { framesToMs, msToFrames } from "@magpiecut/core";
+import { sourceSpanMs, msToFrames, colourValues } from "@magpiecut/core";
 import type {
   AssetId,
   Cut,
@@ -87,6 +87,14 @@ export const computeCutDurationFrames = (cut: Pick<Cut, "video">): number => {
   return maxEnd;
 };
 
+/** Keep the existing trim for normal clips. Retime from the exact source
+ * millisecond so a fast camera can supply every slow-motion frame. */
+export function trimFrames(clip: VideoClip, rate: FrameRate) {
+  return clip.speedPercent
+    ? (clip.sourceInMs * frameRateToFps(rate)) / 1000
+    : msToFrames(clip.sourceInMs, rate);
+}
+
 /**
  * Resolves which video clip and exact source timestamp are on screen at `frame`.
  * Used by tests and by the composition so preview and rendered MP4 agree on every frame.
@@ -120,7 +128,7 @@ export const resolveVideoMomentAtFrame = (
         };
       }
 
-      const rawSourceTimeMs = clip.sourceInMs + framesToMs(clipFrame, frameRate);
+      const rawSourceTimeMs = clip.sourceInMs + sourceSpanMs(clip, frameRate, clipFrame);
       const sourceTimeMs =
         media.durationMs === undefined
           ? rawSourceTimeMs
@@ -132,7 +140,7 @@ export const resolveVideoMomentAtFrame = (
         kind: "video",
         media,
         sourceTimeMs,
-        trimBeforeFrames: msToFrames(clip.sourceInMs, frameRate),
+        trimBeforeFrames: trimFrames(clip, frameRate),
       };
     }
   }
@@ -260,3 +268,59 @@ export const computeMusicVolumeAtFrame = (
 
   return baseGain * duckFactor * edgeFactor;
 };
+
+export function shotFilter(clip: VideoClip) {
+  if (!clip.colour) {
+    return undefined;
+  }
+  const { brightness, contrast, saturation, warmth } = colourValues(clip.colour);
+  const filters = [
+    `brightness(${100 + brightness}%)`,
+    `contrast(${100 + contrast}%)`,
+    `saturate(${100 + saturation}%)`,
+  ];
+  if (warmth) {
+    filters.push(`url(#temperature-${warmth})`);
+  }
+  return filters.join(" ");
+}
+
+const ramp = (frame: number, frames: number) =>
+  frames ? Math.min(1, Math.max(0, frame / Math.max(1, frames - 1))) : 1;
+
+/** A dissolve needs just one varying opacity, on the top picture. A dip covers
+ * the switch at the cut with a solid colour. Both crossfade source audio. */
+export function transitionAt(clip: VideoClip, frame: number) {
+  const transition = clip.transitionIn;
+  if (!transition) {
+    return { opacity: 1, cover: 0 };
+  }
+  const before = Math.floor(transition.durationFrames / 2);
+  if (transition.kind === "dissolve") {
+    return { opacity: ramp(frame + before, transition.durationFrames), cover: 0 };
+  }
+  const entering = frame >= 0;
+  return {
+    opacity: entering ? 1 : 0,
+    cover: entering
+      ? 1 - ramp(frame, transition.durationFrames - before)
+      : (frame + before) / before,
+  };
+}
+
+export function shotGain(clip: VideoClip, frame: number, outgoing: VideoClip["transitionIn"]) {
+  const { sound, durationFrames } = clip;
+  if (sound?.muted) {
+    return 0;
+  }
+  const incoming = clip.transitionIn?.durationFrames ?? 0;
+  const tail = outgoing?.durationFrames ?? 0;
+  const remaining = durationFrames - 1 - frame;
+  return (
+    dbToLinearGain(sound?.gainDb ?? 0) *
+    ramp(frame + Math.floor(incoming / 2), incoming) *
+    ramp(remaining + Math.ceil(tail / 2), tail) *
+    ramp(frame, sound?.fadeInFrames ?? 0) *
+    ramp(remaining, sound?.fadeOutFrames ?? 0)
+  );
+}

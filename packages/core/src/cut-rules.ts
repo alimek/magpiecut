@@ -1,7 +1,23 @@
-import type { Cut } from "./cut.ts";
+import { handles, playbackRate } from "./effects.ts";
+import type { ClipId, Cut, VideoClip } from "./cut.ts";
 import type { AssetId, FrameRate, MediaAsset } from "./media.ts";
 
 export type CutProblem =
+  | {
+      readonly _tag: "MissingHandle";
+      readonly id: ClipId;
+      readonly side: "before" | "after";
+      readonly missingMs: number;
+    }
+  | {
+      readonly _tag:
+        | "TransitionOnFirstShot"
+        | "TransitionsOverlap"
+        | "SoundFadesOverlap"
+        | "StillHasSound"
+        | "StillHasSpeed";
+      readonly id: ClipId;
+    }
   | { readonly _tag: "EmptyFilm" }
   | { readonly _tag: "GapInVideo"; readonly atFrame: number }
   | { readonly _tag: "OverlappingVideo"; readonly atFrame: number }
@@ -13,6 +29,50 @@ export const framesToMs = (frames: number, { denominator, numerator }: FrameRate
 
 export const msToFrames = (ms: number, { denominator, numerator }: FrameRate): number =>
   Math.round((ms * numerator) / (1000 * denominator));
+
+export const sourceSpanMs = (
+  clip: Pick<VideoClip, "durationFrames" | "speedPercent">,
+  rate: FrameRate,
+  frames = clip.durationFrames,
+) => framesToMs(frames, rate) * playbackRate(clip);
+
+/** The part of a moving source needed for playback, including both handles.
+ * The actual length of a Live Photo movie may only be known at export. */
+export function sourceRange(
+  clip: VideoClip,
+  next: VideoClip | undefined,
+  rate: FrameRate,
+  durationMs?: number,
+) {
+  const { before, after } = handles(clip, next);
+  const { id, sourceInMs, durationFrames } = clip;
+  const start = sourceInMs - sourceSpanMs(clip, rate, before);
+  const stop = sourceInMs + sourceSpanMs(clip, rate, durationFrames + after);
+  const problems: Array<CutProblem> = [];
+  // Ignore floating point noise at a frame boundary.
+  if (start < -0.000001) {
+    problems.push({ _tag: "MissingHandle", id, side: "before", missingMs: Math.ceil(-start) });
+  }
+  if (durationMs !== undefined) {
+    const overrunMs = sourceInMs + sourceSpanMs(clip, rate) - durationMs;
+    // A nominal end may round up by less than one playback frame.
+    if (overrunMs >= sourceSpanMs(clip, rate, 1)) {
+      problems.push({
+        _tag: "PastEndOfSource",
+        assetId: clip.assetId,
+        overrunMs: Math.round(overrunMs),
+      });
+    } else if (after && stop - durationMs > 0.000001) {
+      problems.push({
+        _tag: "MissingHandle",
+        id,
+        side: "after",
+        missingMs: Math.ceil(stop - durationMs),
+      });
+    }
+  }
+  return { start, stop, problems };
+}
 
 /** A film ends with its last video clip, whatever the other tracks do. */
 export const filmLengthFrames = ({ video }: Pick<Cut, "video">): number =>
@@ -28,7 +88,7 @@ export type NewVersion = Pick<Cut, "createdAt" | "id" | "instruction" | "version
  * returns reaches the timeline before passing this check.
  */
 export const findCutProblems = (
-  cut: Pick<Cut, "video">,
+  cut: Pick<Cut, "video" | "fadeInFrames" | "fadeOutFrames">,
   assets: ReadonlyMap<AssetId, MediaAsset>,
   frameRate: FrameRate,
 ): ReadonlyArray<CutProblem> => {
@@ -37,10 +97,10 @@ export const findCutProblems = (
   }
 
   const problems: Array<CutProblem> = [];
-  const oneFrameMs = framesToMs(1, frameRate);
+  const shots = cut.video.toSorted((a, b) => a.startFrame - b.startFrame);
   let expectedStart = 0;
 
-  for (const clip of cut.video.toSorted((a, b) => a.startFrame - b.startFrame)) {
+  for (const [index, clip] of shots.entries()) {
     if (clip.startFrame > expectedStart) {
       problems.push({ _tag: "GapInVideo", atFrame: expectedStart });
     } else if (clip.startFrame < expectedStart) {
@@ -48,24 +108,39 @@ export const findCutProblems = (
     }
     expectedStart = Math.max(expectedStart, clip.startFrame + clip.durationFrames);
 
+    const { id, sound, durationFrames } = clip;
+    const next = shots[index + 1];
+    const enter =
+      index === 0
+        ? (cut.fadeInFrames ?? 0)
+        : Math.ceil((clip.transitionIn?.durationFrames ?? 0) / 2);
+    const leave = next
+      ? Math.floor((next.transitionIn?.durationFrames ?? 0) / 2)
+      : (cut.fadeOutFrames ?? 0);
+    if (index === 0 && clip.transitionIn) {
+      problems.push({ _tag: "TransitionOnFirstShot", id });
+    }
+    if (enter + leave > durationFrames) {
+      problems.push({ _tag: "TransitionsOverlap", id });
+    }
+    if (sound && sound.fadeInFrames + sound.fadeOutFrames > durationFrames) {
+      problems.push({ _tag: "SoundFadesOverlap", id });
+    }
     const asset = assets.get(clip.assetId);
     if (!asset) {
       problems.push({ _tag: "UnknownAsset", assetId: clip.assetId });
-    } else if (
-      asset.durationMs !== undefined &&
-      !(asset.kind === "livePhoto" && clip.livePart === "photo")
-    ) {
-      const overrunMs =
-        clip.sourceInMs + framesToMs(clip.durationFrames, frameRate) - asset.durationMs;
-      // Rounding to whole frames may overshoot by less than one frame. That is not an error.
-      if (overrunMs >= oneFrameMs) {
-        problems.push({
-          _tag: "PastEndOfSource",
-          assetId: clip.assetId,
-          overrunMs: Math.round(overrunMs),
-        });
-      }
+      continue;
     }
+    if (asset.kind === "photo" || clip.livePart === "photo") {
+      if (clip.speedPercent !== undefined) {
+        problems.push({ _tag: "StillHasSpeed", id });
+      }
+      if (sound) {
+        problems.push({ _tag: "StillHasSound", id });
+      }
+      continue;
+    }
+    problems.push(...sourceRange(clip, next, frameRate, asset.durationMs).problems);
   }
 
   return problems;

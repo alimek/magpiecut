@@ -77,3 +77,56 @@ describe("checking a cut planned by AI", () => {
     expect(findCutProblems({ video: [clip(road, 0, 300)] }, footage, ntsc)).toEqual([]);
   });
 });
+
+it("reserves the odd transition frame after the cut and checks both source speeds", () => {
+  const outgoing = { ...clip(road, 0, 25, 8000), speedPercent: 200 };
+  const incoming = {
+    ...clip(road, 25, 50, 10),
+    speedPercent: 25,
+    transitionIn: { kind: "dipWhite" as const, durationFrames: 5 },
+  };
+  expect(findCutProblems({ video: [outgoing, incoming] }, footage, pal)).toEqual([
+    { _tag: "MissingHandle", id: outgoing.id, side: "after", missingMs: 240 },
+    { _tag: "MissingHandle", id: incoming.id, side: "before", missingMs: 10 },
+  ]);
+  expect(
+    findCutProblems(
+      {
+        video: [
+          { ...outgoing, sourceInMs: 7760 },
+          { ...incoming, sourceInMs: 20 },
+        ],
+      },
+      footage,
+      pal,
+    ),
+  ).toEqual([]);
+});
+
+it("keeps film fades and transitions apart even when both pictures are stills", () => {
+  const first = clip(cabin, 0, 10);
+  const last = {
+    ...clip(cabin, 10, 10),
+    transitionIn: { kind: "dipBlack" as const, durationFrames: 8 },
+  };
+  const video = [first, last];
+  expect(findCutProblems({ video, fadeInFrames: 6, fadeOutFrames: 6 }, footage, pal)).toEqual([]);
+  expect(findCutProblems({ video, fadeInFrames: 7, fadeOutFrames: 7 }, footage, pal)).toEqual([
+    { _tag: "TransitionsOverlap", id: first.id },
+    { _tag: "TransitionsOverlap", id: last.id },
+  ]);
+});
+
+it("only the movie part of a Live Photo has a speed and sound", () => {
+  const live = new Map([[road, { ...asset(road, 1000)[1], kind: "livePhoto" as const }]]);
+  const shot = {
+    ...clip(road, 0, 100),
+    speedPercent: 25,
+    sound: { gainDb: -9, muted: true, fadeInFrames: 0, fadeOutFrames: 0 },
+  };
+  expect(findCutProblems({ video: [{ ...shot, livePart: "photo" }] }, live, pal)).toEqual([
+    { _tag: "StillHasSpeed", id: shot.id },
+    { _tag: "StillHasSound", id: shot.id },
+  ]);
+  expect(findCutProblems({ video: [{ ...shot, livePart: "video" }] }, live, pal)).toEqual([]);
+});
