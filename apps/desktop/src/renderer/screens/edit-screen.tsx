@@ -53,7 +53,6 @@ export interface EditScreenProps {
   readonly selectedVoiceId: string;
   readonly onSelectVoiceId: (voiceId: string) => void;
   readonly notice?: ReactNode;
-  readonly destination: string | null;
   readonly correction: Correction | undefined;
   readonly onCancel: () => void;
   readonly onBack: () => void;
@@ -62,6 +61,8 @@ export interface EditScreenProps {
   readonly preparingMedia: boolean;
   readonly recordingVoice: boolean;
   readonly busyReason: string | null;
+  readonly canRevise: boolean;
+  readonly revisionToolLine?: ReactNode;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly onManualEdit: (edit: CutEdit) => Promise<boolean>;
@@ -100,7 +101,6 @@ export function EditScreen({
   onSelectVoiceId,
   notice,
   correction,
-  destination,
   onCancel,
   onBack,
   onEditRequest,
@@ -108,6 +108,8 @@ export function EditScreen({
   preparingMedia,
   recordingVoice,
   busyReason,
+  canRevise,
+  revisionToolLine,
   onSelectVersion,
   onRevise,
   onManualEdit,
@@ -313,12 +315,13 @@ export function EditScreen({
           changedIds={changedIds}
           changesByCutId={changesByCutId}
           correction={correction}
-          destination={destination}
           onCancel={onCancel}
           onBack={onBack}
           onEditRequest={onEditRequest}
           revisingStartedAt={revisingStartedAt}
           busyReason={busyReason}
+          canRevise={canRevise}
+          toolLine={revisionToolLine}
           onSelectVersion={onSelectVersion}
           onRevise={onRevise}
           t={t}

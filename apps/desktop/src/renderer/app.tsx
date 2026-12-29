@@ -39,9 +39,10 @@ import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
 import { needsDescription } from "@magpiecut/core";
 import { SettingsDialog } from "./components/settings-dialog.tsx";
 import { LiveJobStatus } from "./components/job-progress.tsx";
-import { buildPausedJobModel } from "./rules/tool-rules.ts";
 import { ToolChoiceDialog } from "./components/tool-choice-dialog.tsx";
+import { ToolLine } from "./components/tool-line.tsx";
 import { TopBar } from "./components/top-bar.tsx";
+import { buildPausedJobModel } from "./rules/tool-rules.ts";
 import type { ScreenTab } from "./components/top-bar.tsx";
 import { correctionDraft } from "./hooks/correction-draft.ts";
 import { useEditSession } from "./hooks/use-edit-session.ts";
@@ -56,6 +57,7 @@ import { useUpdates } from "./hooks/use-updates.ts";
 import { getInitialLanguage, getMessages, persistLanguage } from "./i18n/index.ts";
 import type { Language } from "./i18n/index.ts";
 import { cutDurationFrames, describeCutContents, formatFramesShort } from "./rules/edit-rules.ts";
+import type { RemovedFootageEntry } from "./rules/footage-rules.ts";
 import { carryDrafts, changeDraft, NO_LINE_DRAFTS } from "./rules/voice-drafts.ts";
 import type { VoiceDrafts } from "./rules/voice-drafts.ts";
 import { EditScreen } from "./screens/edit-screen.tsx";
@@ -153,6 +155,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [rememberedAlbums, setRememberedAlbums] = useState<
     ReadonlyMap<string, ReadonlyArray<AlbumId>>
   >(() => new Map());
+  const [albumTitlesByAsset, setAlbumTitlesByAsset] = useState<ReadonlyMap<AssetId, string>>(
+    () => new Map(),
+  );
+  // Only advances when switching to another film or starting a new one (not when autosave assigns
+  // an ID to the current draft), so open UI like Chosen files and Undo stays intact.
+  const [filmSessionKey, setFilmSessionKey] = useState(0);
 
   const switchTab = useCallback((tab: ScreenTab, moveFocus = true) => {
     shouldFocusTabRef.current = moveFocus;
@@ -637,6 +645,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     } else if (action === "new-film") {
       void proj.startNewFilm().then((ok) => {
         if (ok) {
+          setFilmSessionKey((n) => n + 1);
           edit.setActiveCutVersion(null);
           switchTab("film", true);
         }
@@ -813,12 +822,32 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     }
   }, [api, showError]);
 
+  const { removeAsset, removeAllAssets, restoreAssets } = proj;
+
   const handleRemoveAsset = useCallback(
     async (assetId: AssetId) => {
-      await proj.removeAsset(assetId);
+      await removeAsset(assetId);
       toaster.show(t.footage.removedToast, { tone: "neutral" });
     },
-    [proj, toaster, t],
+    [removeAsset, toaster, t],
+  );
+
+  const handleRemoveFilmAsset = useCallback(
+    (assetId: AssetId) => {
+      void removeAsset(assetId);
+    },
+    [removeAsset],
+  );
+
+  const handleRemoveAllFilmAssets = useCallback(() => {
+    void removeAllAssets();
+  }, [removeAllAssets]);
+
+  const handleRestoreFilmAssets = useCallback(
+    (entries: ReadonlyArray<RemovedFootageEntry>) => {
+      void restoreAssets(entries);
+    },
+    [restoreAssets],
   );
 
   const handleFilmContextMenu = useCallback(
@@ -831,10 +860,14 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         return;
       }
       if (reply.value === "open") {
-        await proj.selectProject(projectId);
+        const ok = await proj.selectProject(projectId);
+        if (ok) {
+          setFilmSessionKey((n) => n + 1);
+        }
       } else if (reply.value === "new") {
         const ok = await proj.startNewFilm();
         if (ok) {
+          setFilmSessionKey((n) => n + 1);
           edit.setActiveCutVersion(null);
         }
       }
@@ -996,8 +1029,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const correction = activeCut ? jobs.corrections.get(activeCut.id) : undefined;
   // The conversation already shows this job, with its own Cancel.
   const correctionShown = activeTab === "edit" && !!correction && !correction.error;
-  // Editing a paused request must not silently change its destination after a settings refresh.
-  const correctionTool = correction?.pause?.tool ?? tools.plan?.tool ?? null;
   const recovery = (cut: Cut, projectId: ProjectId) => {
     const paused = correction?.pause;
     const issue = paused ?? jobs.skipped.get(cut.id);
@@ -1131,6 +1162,7 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         <NewFilmScreen
           projects={proj.projects}
           activeProjectId={proj.activeProjectId}
+          filmSessionKey={filmSessionKey}
           damagedCount={proj.damagedCount}
           saveFailed={proj.saveFailed}
           filmName={proj.filmName}
@@ -1138,22 +1170,33 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onFilmNameChange={proj.updateFilmName}
           onBriefChange={proj.updateBrief}
           onFlushBrief={() => void proj.flushProjectUpdate()}
-          onSelectProject={(id) => void proj.selectProject(id)}
+          onSelectProject={(id) =>
+            void proj.selectProject(id).then((ok) => {
+              if (ok) {
+                setFilmSessionKey((n) => n + 1);
+              }
+            })
+          }
           onFilmContextMenu={(id) => void handleFilmContextMenu(id)}
           onStartNewFilm={() =>
             void proj.startNewFilm().then((ok) => {
               if (ok) {
+                setFilmSessionKey((n) => n + 1);
                 edit.setActiveCutVersion(null);
               }
             })
           }
           selectedAssets={proj.selectedAssets}
+          albumTitlesByAsset={albumTitlesByAsset}
           descriptions={proj.descriptions}
           quality={descriptionQuality}
           photosAccess={photosAccess}
           onOpenPhotosSettings={() => void handleOpenPhotosSettings()}
           onOpenPickPhotos={openPickPhotos}
           onAddFromDisk={() => void proj.addFromDisk()}
+          onRemoveAsset={handleRemoveFilmAsset}
+          onRemoveAllAssets={handleRemoveAllFilmAssets}
+          onRestoreAssets={handleRestoreFilmAssets}
           tools={tools}
           toolsLoaded={toolsLoaded}
           toolGuides={toolGuides}
@@ -1223,7 +1266,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onSelectVoiceId={edit.setSelectedVoiceId}
           notice={activeCut && recovery(activeCut, proj.activeProject.id)}
           correction={correction}
-          destination={correctionTool ? t.tools.fullNames[correctionTool] : null}
           onCancel={() => void jobs.cancelJob()}
           onEditRequest={() => {
             if (activeCut) {
@@ -1234,17 +1276,34 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           preparingMedia={jobs.activeJob?.kind === "prepare"}
           recordingVoice={jobs.activeJob?.kind === "voice" && ownVoice.line?.step._tag !== "Saving"}
           busyReason={busyReason}
+          canRevise={tools.plan !== null}
+          revisionToolLine={
+            (busyReason && jobs.activeJob?.kind !== "revise") ||
+            (correction?.pause && tools.plan === null) ? undefined : (
+              <ToolLine
+                job={{ kind: "revise" }}
+                tools={tools}
+                toolsLoaded={toolsLoaded}
+                layout="stacked"
+                onOpenSettings={openSettings}
+                onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
+                t={t}
+              />
+            )
+          }
           onSelectVersion={edit.setActiveCutVersion}
           onBack={edit.undo}
           onRevise={(instruction) => {
             if (!proj.activeProject || !edit.activeCut) {
               return;
             }
-            const tool =
-              correction?.text === instruction && correction.tool
-                ? correction.tool
-                : correctionTool;
-            void jobs.startRevise(proj.activeProject.id, edit.activeCut, instruction, tool);
+            void jobs.startRevise(
+              proj.activeProject.id,
+              edit.activeCut,
+              instruction,
+              // The one the line under the field names.
+              tools.plan?.tool ?? null,
+            );
           }}
           onManualEdit={handleManualEdit}
           onTimelineClipContextMenu={(clip, fps, onJump) =>
@@ -1294,8 +1353,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           initialAlbumIds={rememberedAlbums.get(projectAlbumKey) ?? []}
           quality={descriptionQuality}
           onQualityChange={setDescriptionQuality}
-          onConfirm={(ids, chosenAlbumIds) => {
+          onConfirm={(ids, chosenAlbumIds, confirmedAlbumTitles) => {
             setRememberedAlbums((prev) => new Map(prev).set(projectAlbumKey, chosenAlbumIds));
+            if (confirmedAlbumTitles.size > 0) {
+              setAlbumTitlesByAsset((prev) => {
+                const next = new Map(prev);
+                for (const [assetId, title] of confirmedAlbumTitles) {
+                  next.set(assetId, title);
+                }
+                return next;
+              });
+            }
             handlePickPhotosOpenChange(false);
             void proj.confirmPhotosSelection(ids);
           }}

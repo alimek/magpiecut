@@ -1,4 +1,39 @@
-import type { AssetId } from "@magpiecut/core";
+import type { AssetId, FootageItem } from "@magpiecut/core";
+
+export interface RemovedFootageEntry {
+  readonly index: number;
+  readonly item: FootageItem;
+}
+
+/**
+ * Restores one or more previously removed items near their original positions without
+ * duplicating items that were added back in the meantime.
+ */
+export function restoreRemovedAssets(
+  current: ReadonlyArray<FootageItem>,
+  removed: ReadonlyArray<RemovedFootageEntry>,
+): ReadonlyArray<FootageItem> {
+  if (removed.length === 0) {
+    return current;
+  }
+  const existingIds = new Set(current.map((item) => item.id));
+  const toInsert = [...removed]
+    .filter((entry) => !existingIds.has(entry.item.id))
+    .sort((a, b) => a.index - b.index);
+  if (toInsert.length === 0) {
+    return current;
+  }
+  const next = [...current];
+  for (const entry of toInsert) {
+    if (existingIds.has(entry.item.id)) {
+      continue;
+    }
+    existingIds.add(entry.item.id);
+    const targetIndex = Math.max(0, Math.min(entry.index, next.length));
+    next.splice(targetIndex, 0, entry.item);
+  }
+  return next;
+}
 
 /**
  * Inspector always follows the active search/filter: keep the current selection only if it matches,

@@ -9,6 +9,7 @@ import {
 import type { ConversationMessage } from "@magpiecut/ui";
 import type { Correction } from "../../hooks/use-jobs.ts";
 import { useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { correctionDraft } from "../../hooks/correction-draft.ts";
 import { useElapsedSeconds } from "../../hooks/use-elapsed.ts";
 import type { Messages } from "../../i18n/index.ts";
@@ -28,13 +29,14 @@ export interface ConversationPanelProps {
   readonly fps: number;
   readonly changedIds: CutHighlightSet;
   readonly changesByCutId: ReadonlyMap<string, ReadonlyArray<string>>;
-  readonly destination: string | null;
   readonly correction: Correction | undefined;
   readonly onCancel: () => void;
   readonly onBack: () => void;
   readonly onEditRequest: () => void;
   readonly revisingStartedAt: number | null;
   readonly busyReason: string | null;
+  readonly canRevise?: boolean;
+  readonly toolLine?: ReactNode;
   readonly onSelectVersion: (version: number) => void;
   readonly onRevise: (instruction: string) => void;
   readonly t: Messages;
@@ -70,16 +72,17 @@ function Draft({
   cut,
   input,
   busyReason,
+  canRevise,
   correction,
-  destination,
   onEditRequest,
   onRevise,
   t,
 }: Pick<
   ConversationPanelProps,
-  "cut" | "busyReason" | "correction" | "destination" | "onEditRequest" | "onRevise" | "t"
+  "cut" | "busyReason" | "correction" | "onEditRequest" | "onRevise" | "t"
 > & {
-  input: React.RefObject<HTMLTextAreaElement | null>;
+  readonly canRevise: boolean;
+  readonly input: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const draft = correctionDraft(cut);
   const [value, setValue] = useState(correction ? draft.read : draft.recover);
@@ -87,7 +90,6 @@ function Draft({
     <PromptField
       inputRef={input}
       value={value}
-      {...(destination && { description: t.history.sending(destination) })}
       onValueChange={(next) => {
         setValue(next);
         draft.write(next);
@@ -101,7 +103,7 @@ function Draft({
       placeholder={t.edit.promptPlaceholder}
       ariaLabel={t.edit.promptAriaLabel}
       sendLabel={t.edit.sendLabel}
-      sendDisabled={!!busyReason || (!!correction && !correction.error)}
+      sendDisabled={!!busyReason || !canRevise || (!!correction && !correction.error)}
       onSubmit={(text) => {
         input.current?.focus();
         onRevise(text);
@@ -120,12 +122,13 @@ export function ConversationPanel({
   changedIds,
   changesByCutId,
   correction,
-  destination,
   onCancel,
   onBack,
   onEditRequest,
   revisingStartedAt,
   busyReason,
+  canRevise = true,
+  toolLine,
   onSelectVersion,
   onRevise,
   t,
@@ -182,7 +185,7 @@ export function ConversationPanel({
     : suggestions.map((label, idx) => ({
         id: `sug-${idx + 1}`,
         label,
-        disabled: Boolean(busyReason),
+        disabled: Boolean(busyReason) || !canRevise,
         onClick: () => {
           const current = input.current?.value ?? "";
           fill(current ? current + "\n" + label : label);
@@ -193,7 +196,8 @@ export function ConversationPanel({
   const conversationMessages: Array<ConversationMessage> = request
     ? [{ id: "request-" + cut.id, role: "user", text: request.text }]
     : [
-        { id: `u-${cut.id}`, role: "user", text: prompt },
+        // A film can be made from footage alone.
+        ...(prompt ? [{ id: `u-${cut.id}`, role: "user" as const, text: prompt }] : []),
         {
           id: `a-${cut.id}`,
           role: "assistant",
@@ -254,17 +258,20 @@ export function ConversationPanel({
           ) : null
         }
         footer={
-          <Draft
-            key={cut.id + "-" + draftRevision + (request?.text ?? "")}
-            cut={cut}
-            input={input}
-            busyReason={busyReason}
-            correction={correction}
-            destination={destination}
-            onEditRequest={onEditRequest}
-            onRevise={onRevise}
-            t={t}
-          />
+          <div className="flex flex-col gap-2">
+            <Draft
+              key={cut.id + "-" + draftRevision + (request?.text ?? "")}
+              cut={cut}
+              input={input}
+              busyReason={busyReason}
+              canRevise={canRevise}
+              correction={correction}
+              onEditRequest={onEditRequest}
+              onRevise={onRevise}
+              t={t}
+            />
+            {toolLine}
+          </div>
         }
       />
     </aside>

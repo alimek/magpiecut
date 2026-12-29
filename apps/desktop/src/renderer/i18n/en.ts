@@ -103,15 +103,6 @@ export const en: Messages = {
       codex: "Describes footage, plans cuts and generates pictures",
       antigravity: "Describes footage, plans cuts and generates pictures",
     },
-    roles: {
-      scriptAndEdit: "Script & edit",
-      describe: "Descriptions",
-      pictures: "Pictures",
-      voiceOver: "Voice-over",
-      music: "Music",
-    },
-    macosVoice: "macOS voices",
-    musicFile: "Audio file",
     checking: "Checking…",
     noneInstalledTitle: "No AI tool found on this Mac",
     noneInstalledDescription:
@@ -160,6 +151,28 @@ export const en: Messages = {
           : "Check your AI tool account in Settings.",
       failed: (_role, toolName) =>
         toolName ? `${toolName} stopped last time.` : "The AI tool stopped last time.",
+    },
+    toolLine: {
+      checking: "Checking installed AI tools…",
+      describe: (count, renew, quality, toolName) => {
+        const pictures = quality === "high" ? "as larger pictures" : "as small pictures";
+        const newCount = Math.max(0, count - renew);
+        if (renew === 0) {
+          return `${count} new ${pluralEn(count, "file", "files")}, ${pictures}, to ${toolName}.`;
+        }
+        if (newCount === 0) {
+          return `${renew} ${pluralEn(renew, "file", "files")} again, ${pictures}, to ${toolName}.`;
+        }
+        return `${count} ${pluralEn(count, "file", "files")} (${renew} again), ${pictures}, to ${toolName}.`;
+      },
+      plan: (describedCount, toolName) =>
+        `${describedCount === 1 ? "Description of 1 file" : `Descriptions of ${describedCount} files`}, as text, to ${toolName}.`,
+      revise: (toolName) => `Goes to ${toolName} as text.`,
+      cost: {
+        subscription: "Uses your subscription.",
+        free: "Free on this Mac.",
+        perUse: "Paid per use.",
+      },
     },
   },
   settings: {
@@ -271,6 +284,14 @@ export const en: Messages = {
     diskRowNone: "Disk: no files added",
     diskRowSubtitle: "Originals stay in place until copied for a film",
     addFromDisk: "Add from disk",
+    chosenFilesHeading: (count) => `${count} chosen ${pluralEn(count, "file", "files")}`,
+    chosenFilesListLabel: "Chosen files",
+    removeAll: "Remove all",
+    removeFileAriaLabel: (filename) => `Remove ${filename} from film`,
+    removedFileStatus: (filename) => `Removed ${filename}.`,
+    removedAllStatus: (count) => `Removed ${count} ${pluralEn(count, "file", "files")}.`,
+    undo: "Undo",
+    originalsStay: "The originals stay where they are.",
     lengthLabel: "Length",
     lengthOptions: {
       auto: "Auto",
@@ -292,8 +313,6 @@ export const en: Messages = {
       pl: "Polish",
       none: "No voice-over",
     },
-    describeSummary: (count, reused, renew) =>
-      `AI will describe ${count} ${pluralEn(count, "file", "files")}${renew ? `, including ${renew} again` : ""}.${reused ? ` Saved descriptions will be reused for ${reused}.` : ""}`,
     allDescribedSummary: (count) =>
       `All ${count} selected ${pluralEn(count, "file is", "files are")} already described. Ready to review footage or build a cut.`,
     noFootageSummary: "Pick footage from Photos or add files from disk to start.",
@@ -307,7 +326,6 @@ export const en: Messages = {
     photosLimitedTitle: "Limited Photos access",
     photosLimitedDescription:
       "MagpieCut can only see the items you selected. Open System Settings to allow more, or add files from disk.",
-    grantPhotosAccess: "Allow Photos access",
     openSystemSettings: "Open System Settings",
     unusableFilesToast: (count) =>
       `${count} ${pluralEn(count, "file was", "files were")} skipped because the format is unsupported.`,
@@ -341,6 +359,7 @@ export const en: Messages = {
     qualityHigh: "High",
     qualityHint: "High quality sends larger frames again for items described from previews.",
     useSelected: (count) => `Use ${count} selected`,
+    removeFromFilm: "Remove from film",
     clearSelection: "Clear selection",
     emptyTitle: "No matching items",
     emptyDescription: "Choose another album or clear the active filter.",
@@ -402,8 +421,6 @@ export const en: Messages = {
       inCloud: "In iCloud",
       onThisMac: "On this Mac",
     },
-    footerNote:
-      "We save the description and ID. The original is only downloaded when the shot is used in a film.",
     buildFilm: "Build film",
     buildingFilm: "Building film…",
     buildNeedsFootage: "Add footage to this film before building a cut.",
@@ -451,7 +468,6 @@ export const en: Messages = {
     ...historyDates("en"),
     count: (done, total) => done + " of " + total,
     from: (n) => ", from version " + n,
-    sending: (name) => "Goes to " + name + " as text. Uses your subscription.",
     failureTitle: "The correction didn’t work",
     unchangedFilm: "The film hasn’t changed.",
     stopped: (name) => name + " stopped before it answered.",
@@ -515,7 +531,6 @@ export const en: Messages = {
     promptAriaLabel: "Ask for an edit change",
     sendLabel: "Send revision",
     thinkingLabel: "Revising cut…",
-    thinkingWithElapsed: (elapsed) => `Revising cut… ${elapsed}`,
     suggestions: {
       shortenScene: (name) => `Shorten "${name}"`,
       shorterOverall: "Make the whole film shorter",

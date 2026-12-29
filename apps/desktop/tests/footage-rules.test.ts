@@ -1,11 +1,12 @@
 import { AssetId, ClipId, CutId, ProjectId } from "@magpiecut/core";
-import type { Project } from "@magpiecut/core";
+import type { FootageItem, Project } from "@magpiecut/core";
 import { describe, expect, it } from "vite-plus/test";
 import { projectReferences } from "../src/main/storage.ts";
 import {
   canConfirmPickerSelection,
   nextSelectionAfterRemove,
   resolveInspectorSelection,
+  restoreRemovedAssets,
 } from "../src/renderer/rules/footage-rules.ts";
 
 const a1 = AssetId.make("a1");
@@ -76,5 +77,46 @@ describe("inspector selection", () => {
     expect(nextSelectionAfterRemove([a1, a2, a3], a2)).toBe(a3);
     expect(nextSelectionAfterRemove([a1, a2, a3], a3)).toBe(a2);
     expect(nextSelectionAfterRemove([a1], a1)).toBeNull();
+  });
+});
+
+function makeItem(id: AssetId, filename: string): FootageItem {
+  return {
+    id,
+    kind: "video",
+    filename,
+    width: 1920,
+    height: 1080,
+    durationMs: 12_000,
+    source: "Disk",
+    availability: "local",
+    isFavorite: false,
+  };
+}
+
+describe("undoing removed chosen files", () => {
+  const item1 = makeItem(a1, "a.mov");
+  const item2 = makeItem(a2, "b.mov");
+  const item3 = makeItem(a3, "c.mov");
+
+  it("restores a single removed file at its original position", () => {
+    expect(restoreRemovedAssets([item1, item3], [{ index: 1, item: item2 }])).toEqual([
+      item1,
+      item2,
+      item3,
+    ]);
+  });
+
+  it("restores all removed files in order and skips duplicates already present", () => {
+    expect(
+      restoreRemovedAssets(
+        [item2],
+        [
+          { index: 2, item: item3 },
+          { index: 0, item: item1 },
+          { index: 1, item: item2 },
+        ],
+      ),
+    ).toEqual([item1, item2, item3]);
   });
 });

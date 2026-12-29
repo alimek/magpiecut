@@ -17,6 +17,8 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 Settings lists one row each for describing footage, planning and revising cuts, generating pictures, and voice-over. Each row shows the chosen tool, a native-menu selector (`Automatic`, verified tools, `Off`), and one line explaining what stops the job and what to do (with an **Install guide** or **Voice guide** button where one helps). Unverified tools are not offered.
 
+Before each AI step (beside **Describe**, above **Build film**, and under the correction field in Edit), one line states what leaves the Mac, which tool receives it, and who pays (when verified from `ToolOption.cost`), or why no tool can run with a direct action to fix it.
+
 When describing stops because of a limit, sign-out or another tool error, the Footage screen keeps completed descriptions and shows a paused banner with **Choose what's next**, opening a dialog of verified tools, who pays and why any tool can't be used.
 
 The top bar shows the running job, its progress or elapsed time and Cancel on every screen. A correction shows them in the conversation instead while its version is open. Progress goes directly to the controls that display it.

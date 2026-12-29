@@ -25,10 +25,10 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
   await mkdir(pictures, { recursive: true });
 
   await madeUp.start("pl");
-  await says(pl.tools.names.claude);
+  await shows(pl.newFilm.heading);
   await keepPicture("start-pl");
   await madeUp.start("en");
-  await says(en.tools.names.claude);
+  await shows(en.newFilm.heading);
   await keepPicture("start-en");
   await madeUp.makeFilm("Colours");
 
@@ -44,7 +44,7 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         open: async () => {
           await openTab(t.app.nav.film);
           await says(t.newFilm.diskRowTitle(3));
-          await says(t.tools.names.claude);
+          await says(t.newFilm.chosenFilesHeading(3));
         },
       },
       {
@@ -52,6 +52,9 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         open: async () => {
           await openTab(t.app.nav.footage);
           await shows(t.footage.momentsHeading);
+          await expect(
+            screen.getByText(t.tools.toolLine.plan(3, t.tools.fullNames.claude), { exact: false }),
+          ).toBeVisible();
         },
       },
       {
@@ -59,6 +62,9 @@ test("the app starts and shows its screens", async ({ madeUp, screen }) => {
         open: async () => {
           await openTab(t.app.nav.edit);
           await shows(t.edit.conversationTitle);
+          await expect(
+            screen.getByText(t.tools.toolLine.revise(t.tools.fullNames.claude), { exact: false }),
+          ).toBeVisible();
         },
       },
       {

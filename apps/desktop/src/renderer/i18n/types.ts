@@ -1,4 +1,5 @@
 import type {
+  DescriptionQuality,
   DesktopError,
   ExportFormat,
   ExportOptions,
@@ -11,7 +12,7 @@ import type {
 import type { TimelineProps } from "@magpiecut/ui";
 import type { VoiceRejection } from "../hooks/use-own-voice.ts";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
-import type { JobBlockReasonKind, SettingsJobRole } from "../rules/tool-rules.ts";
+import type { JobBlockReasonKind, SettingsJobRole, ToolLineCost } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -98,15 +99,6 @@ export interface Messages {
     readonly names: Record<Tool, string>;
     readonly fullNames: Record<Tool, string>;
     readonly guideDescriptions: Record<Tool, string>;
-    readonly roles: {
-      readonly scriptAndEdit: string;
-      readonly describe: string;
-      readonly pictures: string;
-      readonly voiceOver: string;
-      readonly music: string;
-    };
-    readonly macosVoice: string;
-    readonly musicFile: string;
     readonly checking: string;
     readonly noneInstalledTitle: string;
     readonly noneInstalledDescription: string;
@@ -121,6 +113,18 @@ export interface Messages {
       JobBlockReasonKind,
       (role: "describe" | "plan", toolName?: string) => string
     >;
+    readonly toolLine: {
+      readonly checking: string;
+      readonly describe: (
+        count: number,
+        renew: number,
+        quality: DescriptionQuality,
+        toolName: string,
+      ) => string;
+      readonly plan: (describedCount: number, toolName: string) => string;
+      readonly revise: (toolName: string) => string;
+      readonly cost: Record<Exclude<ToolLineCost, "unknown">, string>;
+    };
   };
   readonly settings: {
     readonly title: string;
@@ -196,6 +200,14 @@ export interface Messages {
     readonly diskRowNone: string;
     readonly diskRowSubtitle: string;
     readonly addFromDisk: string;
+    readonly chosenFilesHeading: (count: number) => string;
+    readonly chosenFilesListLabel: string;
+    readonly removeAll: string;
+    readonly removeFileAriaLabel: (filename: string) => string;
+    readonly removedFileStatus: (filename: string) => string;
+    readonly removedAllStatus: (count: number) => string;
+    readonly undo: string;
+    readonly originalsStay: string;
     readonly lengthLabel: string;
     readonly lengthOptions: {
       readonly auto: string;
@@ -217,7 +229,6 @@ export interface Messages {
       readonly pl: string;
       readonly none: string;
     };
-    readonly describeSummary: (toDescribe: number, reused: number, renew: number) => string;
     readonly allDescribedSummary: (count: number) => string;
     readonly noFootageSummary: string;
     readonly describeCta: (count: number) => string;
@@ -228,7 +239,6 @@ export interface Messages {
     readonly photosDeniedDescription: string;
     readonly photosLimitedTitle: string;
     readonly photosLimitedDescription: string;
-    readonly grantPhotosAccess: string;
     readonly openSystemSettings: string;
     readonly unusableFilesToast: (count: number) => string;
   };
@@ -259,6 +269,7 @@ export interface Messages {
     readonly qualityHigh: string;
     readonly qualityHint: string;
     readonly useSelected: (count: number) => string;
+    readonly removeFromFilm: string;
     readonly clearSelection: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;
@@ -312,7 +323,6 @@ export interface Messages {
       readonly inCloud: string;
       readonly onThisMac: string;
     };
-    readonly footerNote: string;
     readonly buildFilm: string;
     readonly buildingFilm: string;
     readonly buildNeedsFootage: string;
@@ -356,7 +366,6 @@ export interface Messages {
   readonly history: {
     readonly from: (n: number) => string;
     readonly count: (done: number, total: number) => string;
-    readonly sending: (name: string) => string;
     readonly failureTitle: string;
     readonly unchangedFilm: string;
     readonly stopped: (name: string) => string;
@@ -416,7 +425,6 @@ export interface Messages {
     readonly promptAriaLabel: string;
     readonly sendLabel: string;
     readonly thinkingLabel: string;
-    readonly thinkingWithElapsed: (elapsed: string) => string;
     readonly suggestions: RevisionSuggestionTemplates;
     readonly recordScriptLaneInvite: string;
     readonly tracks: {

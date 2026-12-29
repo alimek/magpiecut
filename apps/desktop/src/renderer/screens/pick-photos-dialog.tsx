@@ -48,6 +48,7 @@ export interface PickPhotosDialogProps {
   readonly onConfirm: (
     selectedIds: ReadonlyArray<AssetId>,
     chosenAlbumIds: ReadonlyArray<AlbumId>,
+    albumTitlesByAsset: ReadonlyMap<AssetId, string>,
   ) => void;
   readonly onError: (code: DesktopError) => void;
   readonly t: Messages;
@@ -477,9 +478,25 @@ export function PickPhotosDialog({
             <Button
               variant="primary"
               disabled={!canConfirm}
-              onClick={() => onConfirm(selectedIdsArray, [...inFilmAlbumIdSet])}
+              onClick={() => {
+                const albumTitlesByAsset = new Map<AssetId, string>();
+                for (const album of albums) {
+                  const items = assetsByAlbum.get(album.id);
+                  if (!items) {
+                    continue;
+                  }
+                  for (const item of items) {
+                    if (selectedSet.has(item.id) && !albumTitlesByAsset.has(item.id)) {
+                      albumTitlesByAsset.set(item.id, album.title);
+                    }
+                  }
+                }
+                onConfirm(selectedIdsArray, [...inFilmAlbumIdSet], albumTitlesByAsset);
+              }}
             >
-              {t.pickPhotos.useSelected(selectedIdsArray.length)}
+              {selectedIdsArray.length === 0 && initialSelectedIds.length > 0
+                ? t.pickPhotos.removeFromFilm
+                : t.pickPhotos.useSelected(selectedIdsArray.length)}
             </Button>
           </div>
         </>

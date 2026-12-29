@@ -15,7 +15,11 @@ import type {
 import {
   Banner,
   Button,
+  CloseIcon,
+  Disclosure,
   FilmIcon,
+  IconButton,
+  LazyGrid,
   LogoMark,
   PlusIcon,
   ScrollArea,
@@ -25,15 +29,221 @@ import {
   ThumbnailImage,
   ToolGuideCard,
   ToolGuideRow,
+  UndoIcon,
 } from "@magpiecut/ui";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
+import { ToolLine } from "../components/tool-line.tsx";
 import type { Messages } from "../i18n/index.ts";
-import { cutDurationFrames, formatFramesShort } from "../rules/edit-rules.ts";
+import { cutDurationFrames, formatDurationMs, formatFramesShort } from "../rules/edit-rules.ts";
+import type { RemovedFootageEntry } from "../rules/footage-rules.ts";
 import { getJobBlockReason } from "../rules/tool-rules.ts";
+
+interface UndoRemoval {
+  readonly message: string;
+  readonly entries: ReadonlyArray<RemovedFootageEntry>;
+}
+
+const SourceFileRow = memo(function SourceFileRow({
+  item,
+  albumTitle,
+  onRegisterButton,
+  onRemove,
+  t,
+}: {
+  readonly item: FootageItem;
+  readonly albumTitle: string | undefined;
+  readonly onRegisterButton: (id: AssetId, node: HTMLSpanElement | null) => void;
+  readonly onRemove: (item: FootageItem) => void;
+  readonly t: Messages;
+}) {
+  const sourceLabel = item.source === "Disk" ? t.common.disk : (albumTitle ?? t.common.photos);
+  const lengthLabel =
+    item.kind === "livePhoto"
+      ? t.common.livePhoto
+      : item.kind === "photo"
+        ? t.common.photo
+        : formatDurationMs(item.durationMs);
+
+  return (
+    <div className="flex h-12 items-center justify-between gap-3 rounded-md px-2 transition-colors duration-100 hover:bg-card motion-reduce:transition-none">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="h-thumb-sm-h w-thumb-sm-w shrink-0 overflow-hidden rounded-xs bg-control">
+          <ThumbnailImage src={thumbnailUrl(item.id)} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span title={item.filename} className="truncate text-sm font-medium text-ink">
+            {item.filename}
+          </span>
+          <span className="truncate text-xs text-secondary">{`${sourceLabel}, ${lengthLabel}`}</span>
+        </div>
+      </div>
+      <span ref={(node) => onRegisterButton(item.id, node)} className="shrink-0">
+        <IconButton
+          size="sm"
+          variant="ghost"
+          icon={<CloseIcon size={14} />}
+          label={t.newFilm.removeFileAriaLabel(item.filename)}
+          onClick={() => onRemove(item)}
+        />
+      </span>
+    </div>
+  );
+});
+
+const SourceFiles = memo(function SourceFiles({
+  assets,
+  albumTitlesByAsset,
+  onRemoveAsset,
+  onRemoveAllAssets,
+  onRestoreAssets,
+  t,
+}: {
+  readonly assets: ReadonlyArray<FootageItem>;
+  readonly albumTitlesByAsset: ReadonlyMap<AssetId, string>;
+  readonly onRemoveAsset: (assetId: AssetId) => void;
+  readonly onRemoveAllAssets: () => void;
+  readonly onRestoreAssets: (entries: ReadonlyArray<RemovedFootageEntry>) => void;
+  readonly t: Messages;
+}) {
+  const [undoStack, setUndoStack] = useState<ReadonlyArray<UndoRemoval>>([]);
+  const undoContainerRef = useRef<HTMLDivElement>(null);
+  const rowButtonsRef = useRef<Map<AssetId, HTMLSpanElement>>(new Map());
+
+  const registerButton = useCallback((id: AssetId, node: HTMLSpanElement | null) => {
+    if (node) {
+      rowButtonsRef.current.set(id, node);
+    } else {
+      rowButtonsRef.current.delete(id);
+    }
+  }, []);
+
+  const focusUndo = useCallback(() => {
+    requestAnimationFrame(() => {
+      undoContainerRef.current?.querySelector("button")?.focus();
+    });
+  }, []);
+
+  const handleRemoveOne = useCallback(
+    (item: FootageItem) => {
+      const index = assets.findIndex((entry) => entry.id === item.id);
+      if (index < 0) {
+        return;
+      }
+      const nextId = assets[index + 1]?.id ?? assets[index - 1]?.id ?? null;
+      setUndoStack((prev) => [
+        ...prev,
+        {
+          message: t.newFilm.removedFileStatus(item.filename),
+          entries: [{ index, item }],
+        },
+      ]);
+      onRemoveAsset(item.id);
+      if (nextId) {
+        requestAnimationFrame(() => {
+          rowButtonsRef.current.get(nextId)?.querySelector("button")?.focus();
+        });
+      } else {
+        focusUndo();
+      }
+    },
+    [assets, focusUndo, onRemoveAsset, t],
+  );
+
+  const handleRemoveAll = useCallback(() => {
+    if (assets.length === 0) {
+      return;
+    }
+    setUndoStack((prev) => [
+      ...prev,
+      {
+        message: t.newFilm.removedAllStatus(assets.length),
+        entries: assets.map((item, index) => ({ index, item })),
+      },
+    ]);
+    onRemoveAllAssets();
+    focusUndo();
+  }, [assets, focusUndo, onRemoveAllAssets, t]);
+
+  const latestUndo = undoStack.at(-1) ?? null;
+
+  const handleUndo = useCallback(() => {
+    const latest = undoStack.at(-1);
+    if (!latest) {
+      return;
+    }
+    setUndoStack((prev) => prev.slice(0, -1));
+    onRestoreAssets(latest.entries);
+  }, [onRestoreAssets, undoStack]);
+
+  if (assets.length === 0 && undoStack.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="px-4 py-3">
+      <Disclosure
+        label={t.newFilm.chosenFilesHeading(assets.length)}
+        action={
+          assets.length > 0 ? (
+            <Button size="sm" variant="ghost" onClick={handleRemoveAll}>
+              {t.newFilm.removeAll}
+            </Button>
+          ) : null
+        }
+      >
+        {latestUndo ? (
+          <div
+            ref={undoContainerRef}
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-panel px-3 py-1.5"
+          >
+            <span className="min-w-0 truncate text-xs text-secondary">{latestUndo.message}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={<UndoIcon size={13} />}
+              onClick={handleUndo}
+            >
+              {t.newFilm.undo}
+            </Button>
+          </div>
+        ) : null}
+
+        {assets.length > 0 ? (
+          <ScrollArea
+            ariaLabel={t.newFilm.chosenFilesListLabel}
+            className={`rounded-md border border-border-subtle bg-panel px-1 py-1 ${assets.length > 4 ? "h-60" : ""}`}
+          >
+            <LazyGrid
+              items={assets}
+              ariaLabel={t.newFilm.chosenFilesListLabel}
+              className="grid-cols-1 gap-0.5"
+            >
+              {(item) => (
+                <SourceFileRow
+                  item={item}
+                  albumTitle={albumTitlesByAsset.get(item.id)}
+                  onRegisterButton={registerButton}
+                  onRemove={handleRemoveOne}
+                  t={t}
+                />
+              )}
+            </LazyGrid>
+          </ScrollArea>
+        ) : null}
+
+        <p className="m-0 text-xs text-muted">{t.newFilm.originalsStay}</p>
+      </Disclosure>
+    </div>
+  );
+});
 
 export interface NewFilmScreenProps {
   readonly projects: ReadonlyArray<Project>;
   readonly activeProjectId: ProjectId | null;
+  readonly filmSessionKey: number;
   readonly damagedCount: number;
   readonly saveFailed: boolean;
   readonly filmName: string;
@@ -45,12 +255,16 @@ export interface NewFilmScreenProps {
   readonly onFilmContextMenu: (projectId: ProjectId) => void;
   readonly onStartNewFilm: () => void;
   readonly selectedAssets: ReadonlyArray<FootageItem>;
+  readonly albumTitlesByAsset: ReadonlyMap<AssetId, string>;
   readonly quality: DescriptionQuality;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly photosAccess: PhotosAccess;
   readonly onOpenPhotosSettings: () => void;
   readonly onOpenPickPhotos: () => void;
   readonly onAddFromDisk: () => void;
+  readonly onRemoveAsset: (assetId: AssetId) => void;
+  readonly onRemoveAllAssets: () => void;
+  readonly onRestoreAssets: (entries: ReadonlyArray<RemovedFootageEntry>) => void;
   readonly tools: Tools;
   readonly toolsLoaded: boolean;
   readonly toolGuides: ReadonlyArray<{ readonly id: Tool; readonly name: string }>;
@@ -67,6 +281,7 @@ export interface NewFilmScreenProps {
 export function NewFilmScreen({
   projects,
   activeProjectId,
+  filmSessionKey,
   damagedCount,
   saveFailed,
   filmName,
@@ -78,12 +293,16 @@ export function NewFilmScreen({
   onFilmContextMenu,
   onStartNewFilm,
   selectedAssets,
+  albumTitlesByAsset,
   descriptions,
   quality,
   photosAccess,
   onOpenPhotosSettings,
   onOpenPickPhotos,
   onAddFromDisk,
+  onRemoveAsset,
+  onRemoveAllAssets,
+  onRestoreAssets,
   tools,
   toolsLoaded,
   toolGuides,
@@ -97,36 +316,38 @@ export function NewFilmScreen({
   t,
 }: NewFilmScreenProps) {
   const hasCut = projects.some(({ id, cuts }) => id === activeProjectId && cuts.length > 0);
-  const photosAssets = selectedAssets.filter((item) => item.source === "Photos");
-  const diskAssets = selectedAssets.filter((item) => item.source === "Disk");
+  const { photosAssets, diskAssets } = useMemo(() => {
+    const photos: Array<FootageItem> = [];
+    const disk: Array<FootageItem> = [];
+    for (const item of selectedAssets) {
+      if (item.source === "Photos") {
+        photos.push(item);
+      } else {
+        disk.push(item);
+      }
+    }
+    return { photosAssets: photos, diskAssets: disk };
+  }, [selectedAssets]);
 
-  const {
-    send: toDescribeCount,
-    reuse,
-    renew,
-  } = descriptionCounts(
-    selectedAssets.map((item) => item.id),
-    descriptions,
-    quality,
+  const { send: toDescribeCount, renew } = useMemo(
+    () =>
+      descriptionCounts(
+        selectedAssets.map((item) => item.id),
+        descriptions,
+        quality,
+      ),
+    [selectedAssets, descriptions, quality],
   );
 
   const canDescribe = toDescribeCount > 0 && tools.describe !== null;
   const describeBlock =
     toDescribeCount > 0 ? getJobBlockReason("describe", tools, toolsLoaded) : null;
-  const describeGuideId = describeBlock?.action === "guide" ? describeBlock.guideToolId : undefined;
   const primaryLabel =
     toDescribeCount > 0
       ? t.newFilm.describeCta(toDescribeCount)
       : selectedAssets.length > 0
         ? t.newFilm.openFootageCta
         : t.newFilm.buildFilmCta;
-
-  const summaryText =
-    selectedAssets.length === 0
-      ? t.newFilm.noFootageSummary
-      : toDescribeCount > 0
-        ? t.newFilm.describeSummary(toDescribeCount, reuse, renew)
-        : t.newFilm.allDescribedSummary(selectedAssets.length);
 
   const lengthValue = String(brief.lengthSeconds ?? "auto");
   const voiceValue =
@@ -274,7 +495,7 @@ export function NewFilmScreen({
                 />
               ))}
             </ToolGuideCard>
-          ) : toolsLoaded && allAiBlocked ? (
+          ) : toolsLoaded && allAiBlocked && !describeBlock ? (
             <Banner
               tone="warning"
               title={t.tools.needsAttentionTitle}
@@ -426,6 +647,16 @@ export function NewFilmScreen({
                 {t.newFilm.addFromDisk}
               </Button>
             </div>
+
+            <SourceFiles
+              key={filmSessionKey}
+              assets={selectedAssets}
+              albumTitlesByAsset={albumTitlesByAsset}
+              onRemoveAsset={onRemoveAsset}
+              onRemoveAllAssets={onRemoveAllAssets}
+              onRestoreAssets={onRestoreAssets}
+              t={t}
+            />
           </div>
 
           {/* 2x2 Brief parameters */}
@@ -508,91 +739,56 @@ export function NewFilmScreen({
             </div>
           </div>
 
-          {/* AI tools summary strip */}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="grid cursor-pointer grid-cols-2 gap-4 rounded-lg border border-border-subtle bg-transparent px-4 py-3 text-left transition-colors duration-100 hover:bg-card focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:grid-cols-4"
-          >
-            <div>
-              <div className="text-xs text-muted">{t.tools.roles.scriptAndEdit}</div>
-              <div className="mt-0.5 text-sm font-semibold text-ink">
-                {!toolsLoaded
-                  ? t.tools.checking
-                  : tools.plan
-                    ? t.tools.names[tools.plan.tool]
-                    : t.common.off}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-muted">{t.tools.roles.pictures}</div>
-              <div className="mt-0.5 text-sm font-semibold text-ink">
-                {!toolsLoaded
-                  ? t.tools.checking
-                  : tools.pictures
-                    ? t.tools.names[tools.pictures]
-                    : t.common.off}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-muted">{t.tools.roles.voiceOver}</div>
-              <div className="mt-0.5 text-sm font-semibold text-ink">
-                {brief.voiceLanguage === "none" ? t.common.off : t.tools.macosVoice}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-muted">{t.tools.roles.music}</div>
-              <div className="mt-0.5 text-sm font-semibold text-ink">{t.tools.musicFile}</div>
-            </div>
-          </button>
-
           {/* Footer CTA */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
-            <p className="m-0 max-w-md text-xs text-secondary">
-              {busyReason && !primaryBusy
-                ? busyReason
-                : describeBlock
-                  ? t.tools.blockReasons[describeBlock.kind]("describe", describeBlock.toolName)
-                  : summaryText}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {busyReason && !primaryBusy ? null : selectedAssets.length === 0 ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={photosAccess === "denied" ? onAddFromDisk : onOpenPickPhotos}
-                >
-                  {t.newFilm.chooseFootageAction}
-                </Button>
-              ) : describeBlock ? (
-                describeGuideId ? (
+            <div className="min-w-0 flex-1">
+              {busyReason && !primaryBusy ? (
+                <p className="m-0 text-xs text-secondary">{busyReason}</p>
+              ) : selectedAssets.length === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="m-0 text-xs text-secondary">{t.newFilm.noFootageSummary}</p>
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => onOpenToolGuide(describeGuideId)}
+                    onClick={photosAccess === "denied" ? onAddFromDisk : onOpenPickPhotos}
                   >
-                    {t.tools.installGuide}
+                    {t.newFilm.chooseFootageAction}
                   </Button>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={onOpenSettings}>
-                    {t.common.openSettings}
-                  </Button>
-                )
-              ) : null}
-              <Button
-                variant="primary"
-                loading={primaryBusy}
-                disabled={
-                  Boolean(busyReason) ||
-                  selectedAssets.length === 0 ||
-                  (toDescribeCount > 0 && !canDescribe)
-                }
-                {...(busyReason ? { title: busyReason } : null)}
-                onClick={onPrimaryAction}
-              >
-                {primaryLabel}
-              </Button>
+                </div>
+              ) : toDescribeCount > 0 ? (
+                <ToolLine
+                  job={{
+                    kind: "describe",
+                    count: toDescribeCount,
+                    renew,
+                    quality,
+                  }}
+                  tools={tools}
+                  toolsLoaded={toolsLoaded}
+                  layout="inline"
+                  onOpenSettings={onOpenSettings}
+                  onOpenToolGuide={onOpenToolGuide}
+                  t={t}
+                />
+              ) : (
+                <p className="m-0 text-xs text-secondary">
+                  {t.newFilm.allDescribedSummary(selectedAssets.length)}
+                </p>
+              )}
             </div>
+            <Button
+              variant="primary"
+              loading={primaryBusy}
+              disabled={
+                Boolean(busyReason) ||
+                selectedAssets.length === 0 ||
+                (toDescribeCount > 0 && !canDescribe)
+              }
+              {...(busyReason ? { title: busyReason } : null)}
+              onClick={onPrimaryAction}
+            >
+              {primaryLabel}
+            </Button>
           </div>
         </div>
       </main>

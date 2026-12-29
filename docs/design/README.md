@@ -90,29 +90,29 @@ These states have no picture here:
 
 Drawn in the [interface review](https://github.com/alimek/magpiecut/issues/37). The version list, corrections, job status, film list and export are in the app. Other rows note which parts are already available.
 
-| State                                  | Figma                                                                             | What it settles                                                                                                           |
-| -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Versions of the film                   | [84:24274](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24274) | A button with the current version opens the list. It replaces one button per version                                      |
-| 24 versions in the smallest window     | [84:24295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24295) | The list scrolls and ends above the correction field, which always stays visible                                          |
-| A correction in progress               | [84:24316](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24316) | The user’s words, the time so far and Cancel                                                                              |
-| A correction that failed               | [84:24337](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24337) | The words stay, with the reason, Try again and Edit                                                                       |
-| Dragging a shot                        | [84:24358](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24358) | A line shows where the shot lands and its neighbours make room. The app has this, except the look of the dragged shot     |
-| A very short film                      | [84:24379](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24379) | The film fills the width of the timeline. The app has this already                                                        |
-| A job running, seen from Edit          | [84:24400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24400) | The top bar shows a job on every screen except the one that already shows it                                              |
-| A job running, seen from Footage       | [84:24421](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24421) | The same, for a correction                                                                                                |
-| Your films, with when each was changed | [84:24471](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24471) | Opening a film that has a cut goes to Edit                                                                                |
-| Chosen files, open                     | [84:24527](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24527) | The user can take out one file or all. Originals stay where they are                                                      |
-| A file taken out                       | [84:24583](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24583) | Undo is in the list                                                                                                       |
-| Nothing selected in Photos             | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | The picker can still apply, which removes the source from the film. The app has this, with “Use 0 selected” on the button |
-| No tool can describe the footage       | [84:24766](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24766) | The line beside the button says so and has a button that fixes it. The app shows a reason and a button, not yet this line |
-| Before building the film               | [84:24822](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24822) | One line says which tool gets what and who pays                                                                           |
-| Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this, in a smaller dialog                                              |
-| Picking from Photos, limited access    | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already                                      |
-| Export, more options and a project     | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time                          |
-| Exported, only the film                | [84:25160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25160) | The finished window lists only what was made. The app has this already                                                    |
-| Exported, only a project               | [84:25177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25177) | The same, for Final Cut Pro. The app has this already                                                                     |
-| Exported, the film and a project       | [84:25194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25194) | The same, for both. The app has this already                                                                              |
-| Voice-over with changed words          | [84:25211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25211) | Apply and Discard are on the changed line. The app has this already                                                       |
+| State                                  | Figma                                                                             | What it settles                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Versions of the film                   | [84:24274](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24274) | A button with the current version opens the list. It replaces one button per version                                  |
+| 24 versions in the smallest window     | [84:24295](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24295) | The list scrolls and ends above the correction field, which always stays visible                                      |
+| A correction in progress               | [84:24316](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24316) | The user’s words, the time so far and Cancel                                                                          |
+| A correction that failed               | [84:24337](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24337) | The words stay, with the reason, Try again and Edit                                                                   |
+| Dragging a shot                        | [84:24358](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24358) | A line shows where the shot lands and its neighbours make room. The app has this, except the look of the dragged shot |
+| A very short film                      | [84:24379](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24379) | The film fills the width of the timeline. The app has this already                                                    |
+| A job running, seen from Edit          | [84:24400](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24400) | The top bar shows a job on every screen except the one that already shows it                                          |
+| A job running, seen from Footage       | [84:24421](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24421) | The same, for a correction                                                                                            |
+| Your films, with when each was changed | [84:24471](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24471) | Opening a film that has a cut goes to Edit                                                                            |
+| Chosen files, open                     | [84:24527](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24527) | The user can take out one file or all. Originals stay where they are. The app has this already                        |
+| A file taken out                       | [84:24583](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24583) | Undo is in the list. The app has this already                                                                         |
+| Nothing selected in Photos             | [84:24639](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24639) | The picker can still apply, which removes the source from the film. The app has this already                          |
+| No tool can describe the footage       | [84:24766](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24766) | The line beside the button says so and has a button that fixes it. The app has this already                           |
+| Before building the film               | [84:24822](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24822) | One line says which tool gets what and who pays. The app has this already                                             |
+| Picking from Photos, no access         | [84:24872](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24872) | Open System Settings or Add from disk. The app has this, in a smaller dialog                                          |
+| Picking from Photos, limited access    | [84:24999](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-24999) | Only what the user shared, with the same way to share more. The app has this already                                  |
+| Export, more options and a project     | [85:36956](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=85-36956) | Codec and resolution are under More options. A project is a second choice, for one app at a time                      |
+| Exported, only the film                | [84:25160](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25160) | The finished window lists only what was made. The app has this already                                                |
+| Exported, only a project               | [84:25177](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25177) | The same, for Final Cut Pro. The app has this already                                                                 |
+| Exported, the film and a project       | [84:25194](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25194) | The same, for both. The app has this already                                                                          |
+| Voice-over with changed words          | [84:25211](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-25211) | Apply and Discard are on the changed line. The app has this already                                                   |
 
 ## Keeping Figma and code in step
 
@@ -183,6 +183,7 @@ From the design system:
 | ToolGuideCard          | [55:2651](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2651)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)               |
 | ToolGuideRow           | [55:2570](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2570)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)               |
 | ToolJobRow             | [57:3005](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-3005)   | [`tool-job-row.tsx`](../../packages/ui/src/components/tool-job-row.tsx)           |
+| Disclosure             | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875)   | [`disclosure.tsx`](../../packages/ui/src/components/disclosure.tsx)               |
 | VersionRow             | [82:2712](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2712)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)       |
 | VersionList            | [82:2808](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2808)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)       |
 | CorrectionStatus       | [82:2852](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2852)   | [`correction-status.tsx`](../../packages/ui/src/components/correction-status.tsx) |
@@ -205,6 +206,8 @@ From the app's screens:
 | Component       | Figma                                                                             | Code                                                                                       |
 | --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | TopBar          | [32:858](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-858)     | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                    |
+| FolderRow       | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
+| ToolLine        | [84:2765](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2765)   | [`tool-line.tsx`](../../apps/desktop/src/renderer/components/tool-line.tsx)                |
 | SettingsCard    | [33:1443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1443)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
 | SettingRow      | [33:1426](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1426)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
 | FilmSidebar     | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
@@ -213,9 +216,9 @@ From the app's screens:
 | BriefField      | [32:1037](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1037)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | SourceCard      | [32:1136](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1136)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | SourceRow       | [32:1086](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1086)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| SourceFiles     | [84:2860](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2860)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
+| SourceFileRow   | [84:2790](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2790)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | ChoiceGroup     | [32:1152](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1152)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ToolStrip       | [32:1210](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1210)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
-| ToolCell        | [32:1161](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1161)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | StepFooter      | [32:1227](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1227)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | SectionLabel    | [35:2388](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2388)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
 | AlbumHeading    | [33:1492](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1492)   | [`pick-photos-dialog.tsx`](../../apps/desktop/src/renderer/screens/pick-photos-dialog.tsx) |
@@ -243,14 +246,9 @@ From the app's screens:
 
 Drawn first, not in the code yet:
 
-| Component     | Figma                                                                           | For                                    | Data or place in code                                                                |
-| ------------- | ------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
-| LevelMeter    | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user | `packages/ui`, to add                                                                |
-| ToolLine      | [84:2765](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2765) | Which tool gets what, or why none can  | `tool-line.tsx`, to add in the app                                                   |
-| SourceFileRow | [84:2790](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2790) | One chosen file and its remove button  | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx) |
-| SourceFiles   | [84:2860](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2860) | The chosen files, closed or open       | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx) |
-| Disclosure    | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875) | Shows or hides more options            | [`disclosure.tsx`](../../packages/ui/src/components/disclosure.tsx)                  |
-| FolderRow     | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882) | Where the export goes, with Change…    | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)     |
+| Component  | Figma                                                                           | For                                    | Data or place in code |
+| ---------- | ------------------------------------------------------------------------------- | -------------------------------------- | --------------------- |
+| LevelMeter | [62:2569](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=62-2569) | How loud the microphone hears the user | `packages/ui`, to add |
 
 Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.
 
@@ -258,5 +256,5 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
-- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. TimelineClip has a look for being dragged, and StepFooter and SourceCard have room for the new parts from the interface review. The app doesn't do these yet.
+- **Ahead of the code.** Figma has the first start with the logo, a paid voice with its price, and a level meter for the microphone. TimelineClip has a look for being dragged. The app doesn't do these yet.
 - **Built, but not quite as drawn.** An update notice has its buttons side by side and no red surface when it fails. Under a tool that can't do its job, the reason stands without a box.
