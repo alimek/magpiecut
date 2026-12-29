@@ -53,7 +53,7 @@ Keep dependencies on their newest compatible versions. Check with `pnpm outdated
 
 ## Interface
 
-- Design comes first: a new screen or component is drawn in Figma from our components, then built. See `docs/design/README.md`.
+- Design comes first: a new screen or component is drawn in Figma from our components, then built. A change to a token or a component is made in `packages/ui` and in Figma in the same piece of work. See `docs/design/README.md`.
 - Use the native macOS control where people expect the system's own: the menu bar and its shortcuts, context menus, open and save panels, confirming something destructive, notifications, progress on the Dock icon, the About window. Everything inside the window that shows films, footage or edits comes from our design system.
 - Screens are built from `packages/ui`. When a screen needs a control that isn't there, add it to the design system first.
 - Behaviour (focus, keyboard, selection, dragging, popups) comes from UI SDK. Compose its behaviours before writing your own. It is in beta, so versions are pinned and only `packages/ui` imports it.
