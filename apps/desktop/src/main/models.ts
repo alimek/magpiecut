@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { checkModel, listModels, modelAsk, modelChat, ToolFailed } from "@magpiecut/ai";
 import type { AiTool } from "@magpiecut/ai";
-import { modelAddress } from "@magpiecut/core";
-import type { ModelServer, ToolOption, ToolRole } from "@magpiecut/core";
-import { Effect } from "effect";
+import { modelAddress, sameModelServer } from "@magpiecut/core";
+import type { ModelKeyAction, ModelServer, ToolOption, ToolRole } from "@magpiecut/core";
+import { Effect, Fiber, Schema } from "effect";
 import type { Consent, Preferences, Store } from "./storage";
 import type { modelKeys } from "./model-key";
 
@@ -68,51 +68,63 @@ export function modelServers(
   ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
   const get = store.preferences.pipe(Effect.map((p) => status(p.own)));
-  const configure = Effect.fnUntraced(function* (input: ModelServer | null, useKey: boolean) {
+  const configure = Effect.fnUntraced(function* (input: ModelServer | null, key: ModelKeyAction) {
     const prefs = yield* store.preferences;
-    const { own: old, ...rest } = prefs;
-    const next = {
-      ...rest,
-      consents: (prefs.consents ?? []).filter((c) => c.tool !== "own"),
-      ...(prefs.describe === "own" && { describe: null }),
-      ...(prefs.plan === "own" && { plan: null }),
-    };
-    if (next.planModel?.tool === "own") {
-      delete next.planModel;
-    }
-    if (next.describeModel?.tool === "own") {
-      delete next.describeModel;
+    const { own: old, ...next } = prefs;
+    const same = input && sameModelServer(old?.server, input);
+    if (!same) {
+      next.consents = (prefs.consents ?? []).filter((c) => c.tool !== "own");
+      if (next.plan === "own") {
+        next.plan = null;
+      }
+      if (next.describe === "own") {
+        next.describe = null;
+      }
+      if (next.planModel?.tool === "own") {
+        delete next.planModel;
+      }
+      if (next.describeModel?.tool === "own") {
+        delete next.describeModel;
+      }
     }
     let own: Saved | undefined;
     if (input) {
       const endpoint = modelAddress(input.address);
       if (!endpoint) {
-        return yield* Effect.fail("InvalidRequest" as const);
+        return yield* Effect.fail("WrongAddress" as const);
       }
       const server = { ...input, address: endpoint.address };
-      if (
-        !endpoint.local &&
-        !(yield* ask({ role: "models", tool: "own", destination: endpoint.address }))
-      ) {
-        return yield* Effect.fail("ConsentRequired" as const);
+      if (!endpoint.local && !(same && approved(prefs))) {
+        const grant = { role: "models", tool: "own", destination: endpoint.address } as const;
+        if (!(yield* ask(grant))) {
+          return yield* Effect.fail("ConsentRequired" as const);
+        }
+        next.consents = [...(next.consents ?? []), grant];
       }
-      if (!endpoint.local) {
-        next.consents.push({ role: "models", tool: "own", destination: endpoint.address });
+      let keyId = same && key._tag === "Keep" ? old?.keyId : undefined;
+      if (key._tag === "Set") {
+        keyId = randomUUID();
+        yield* keys.save(server, keyId, key.value);
       }
-      const keyId = useKey ? randomUUID() : undefined;
-      if (keyId) {
-        yield* keys.save(server, keyId);
-      }
-      own = { server, models: [], checked: [], ...(keyId && { keyId }) };
+      // A replacement credential may refer to a different account and model catalogue.
+      const prior = same && old?.keyId === keyId ? old : undefined;
+      own = {
+        server,
+        models: prior?.models ?? [],
+        checked: prior?.checked ?? [],
+        ...(keyId && { keyId }),
+      };
     }
     yield* store
       .savePreferences({ ...next, ...(own && { own }) })
       .pipe(
         Effect.onError(() =>
-          own?.keyId ? keys.remove(own.server, own.keyId).pipe(Effect.ignore) : Effect.void,
+          own?.keyId && own.keyId !== old?.keyId
+            ? keys.remove(own.server, own.keyId).pipe(Effect.ignore)
+            : Effect.void,
         ),
       );
-    if (old?.keyId) {
+    if (old?.keyId && old.keyId !== own?.keyId) {
       yield* keys.remove(old.server, old.keyId);
     }
     return status(own);
@@ -130,7 +142,9 @@ export function modelServers(
       return yield* Effect.fail("ConsentRequired" as const);
     }
     const models = yield* listModels(yield* connect(prefs.own));
-    yield* store.savePreferences({ ...prefs, own: { ...prefs.own, models } });
+    yield* Effect.uninterruptible(
+      store.savePreferences({ ...prefs, own: { ...prefs.own, models } }),
+    );
     return models;
   });
   const check = Effect.fnUntraced(function* (model: string) {
@@ -141,19 +155,16 @@ export function modelServers(
     if (!approved(prefs)) {
       return yield* Effect.fail("ConsentRequired" as const);
     }
-    const cached = prefs.own.checked.find((c) => c.model === model);
-    // A busy server can fail one test. Only a full pass is final, so the user can check again.
-    if (cached?.pictures && cached.tools) {
-      return cached;
-    }
     const result = yield* checkModel(yield* connect(prefs.own), model);
-    yield* store.savePreferences({
-      ...prefs,
-      own: {
-        ...prefs.own,
-        checked: [...prefs.own.checked.filter((c) => c.model !== model), result],
-      },
-    });
+    yield* Effect.uninterruptible(
+      store.savePreferences({
+        ...prefs,
+        own: {
+          ...prefs.own,
+          checked: [...prefs.own.checked.filter((c) => c.model !== model), result],
+        },
+      }),
+    );
     return result;
   });
   function tools(own: Preferences["own"]): Array<AiTool> {
@@ -186,5 +197,30 @@ export function modelServers(
       },
     ];
   }
-  return { get, configure, list, check, tools };
+  // Scope interruption to the network request. A preferences write must finish atomically.
+  let active: Fiber.Fiber<unknown, unknown> | undefined;
+  function cancellable<A, E>(work: Effect.Effect<A, E>) {
+    return Effect.withFiber((fiber) => {
+      active = fiber;
+      return work.pipe(
+        Effect.mapError((error) =>
+          Schema.is(ToolFailed)(error) ? (error.serverError ?? "ToolFailed") : error,
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            active = undefined;
+          }),
+        ),
+      );
+    });
+  }
+  const cancel = Effect.suspend(() => (active ? Fiber.interrupt(active) : Effect.void));
+  return {
+    get,
+    configure,
+    list: cancellable(list),
+    check: (model: string) => cancellable(check(model)),
+    cancel,
+    tools,
+  };
 }

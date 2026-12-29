@@ -4,42 +4,34 @@ import { Button } from "./button.tsx";
 import { Select } from "./select.tsx";
 import type { SelectEntry } from "./select.tsx";
 
-export type ToolJobStatusTone = "neutral" | "warning" | "danger";
+export type SettingStatusTone = "neutral" | "warning" | "danger";
 
-export interface ToolJobStatus {
-  readonly tone: ToolJobStatusTone;
+export interface SettingStatus {
+  readonly tone: SettingStatusTone;
   readonly message: string;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
   readonly externalAction?: boolean;
 }
 
-export interface ToolJobRowProps {
-  readonly jobLabel: string;
-  readonly chosenLabel: string;
-  readonly chosenTone?: "default" | "muted" | "warning";
-  readonly selectLabel: string;
+export interface SettingSelectRowProps {
+  readonly title: string;
+  readonly hint: string;
   readonly options: ReadonlyArray<SelectEntry>;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
   readonly disabled?: boolean;
-  readonly status?: ToolJobStatus | null;
+  readonly status?: SettingStatus | null;
   readonly className?: string;
 }
 
-const CHOSEN_TONES = {
-  default: "text-secondary",
-  muted: "text-muted",
-  warning: "text-warning-ink",
-} as const;
-
-const STATUS_TONES: Record<ToolJobStatusTone, string> = {
+const STATUS_TONES: Record<SettingStatusTone, string> = {
   neutral: "border-border-subtle bg-panel text-secondary",
   warning: "border-warning/40 bg-warning-bg text-warning-ink",
   danger: "border-danger/40 bg-danger-bg text-danger-ink",
 };
 
-function renderStatusIcon(tone: ToolJobStatusTone) {
+function renderStatusIcon(tone: SettingStatusTone) {
   switch (tone) {
     case "danger":
       return <AlertCircleIcon size={14} className="mt-0.5 shrink-0 text-danger" />;
@@ -50,35 +42,31 @@ function renderStatusIcon(tone: ToolJobStatusTone) {
   }
 }
 
-export function ToolJobRow({
-  jobLabel,
-  chosenLabel,
-  chosenTone = "default",
-  selectLabel,
+export function SettingSelectRow({
+  title,
+  hint,
   options,
   value,
   onValueChange,
   disabled = false,
   status,
   className,
-}: ToolJobRowProps) {
+}: SettingSelectRowProps) {
   return (
-    <div className={cx("flex flex-col gap-2 py-3 first:pt-0 last:pb-0", className)}>
+    <div className={cx("flex flex-col gap-2 px-4 py-3", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-md font-medium text-ink">{jobLabel}</div>
-          <div className={cx("mt-0.5 truncate text-xs", CHOSEN_TONES[chosenTone])}>
-            {chosenLabel}
-          </div>
+          <div className="text-md font-medium text-ink">{title}</div>
+          <div className="mt-0.5 text-xs text-muted">{hint}</div>
         </div>
         <Select
-          size="sm"
-          ariaLabel={selectLabel}
+          embedded
+          ariaLabel={title}
           options={options}
           value={value}
           onValueChange={onValueChange}
           disabled={disabled}
-          className="w-48 shrink-0"
+          className="w-60 shrink-0"
         />
       </div>
 
@@ -99,7 +87,7 @@ export function ToolJobRow({
               size="sm"
               variant="secondary"
               trailingIcon={status.externalAction ? <ExternalLinkIcon size={13} /> : undefined}
-              aria-label={`${status.actionLabel}: ${jobLabel}`}
+              aria-label={`${status.actionLabel}: ${title}`}
               onClick={status.onAction}
               className="shrink-0"
             >

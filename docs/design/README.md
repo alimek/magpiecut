@@ -99,20 +99,18 @@ The menu bar, context menus, open and save panels, confirming a transfer to an A
 
 ## Components
 
-The [component sheet](new-components.png) shows the accepted chat, timeline and library components. These four are not in the code yet. Move each row to the app list below when it is built.
+The [component sheet](new-components.png) shows the accepted chat, timeline and library components. These two are not in the code yet. Move each row to the corresponding list below when it is built.
 
 | Component        | Figma                                                                               | Belongs to |
 | ---------------- | ----------------------------------------------------------------------------------- | ---------- |
 | LibrarySourceRow | [116:3017](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3017)   | the app    |
-| ModelJobRow      | [116:3157](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3157)   | the app    |
-| OwnModelCard     | [116:3198](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3198)   | the app    |
 | FilmWorkspace    | [116:37297](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-37297) | the app    |
 
 The code still has some components of the screens this design replaces, such as `EditWorkspace` or `ChoiceGroup`. They are gone from Figma and go from the code with issue #102.
 
 From the design system:
 
-[`ChatColumn`](../../packages/ui/src/components/conversation.tsx) combines messages and changes with steps, questions, shots and the message field. The library components take their labels, times and actions from the caller.
+[`ChatColumn`](../../packages/ui/src/components/conversation.tsx) combines messages and changes with steps, questions, shots and the message field. The library components take their labels, times and actions from the caller. In Settings, Figma’s ModelJobRow uses SettingSelectRow and OwnModelCard uses ConnectionCard.
 
 | Component              | Figma                                                                             | Code                                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -167,7 +165,8 @@ From the design system:
 | Toast                  | [23:467](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-467)     | [`toast.tsx`](../../packages/ui/src/components/toast.tsx)                               |
 | ToolGuideCard          | [55:2651](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2651)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)                     |
 | ToolGuideRow           | [55:2570](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=55-2570)   | [`tool-guide.tsx`](../../packages/ui/src/components/tool-guide.tsx)                     |
-| ToolJobRow             | [57:3005](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=57-3005)   | [`tool-job-row.tsx`](../../packages/ui/src/components/tool-job-row.tsx)                 |
+| SettingSelectRow       | [116:3157](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3157) | [`setting-select-row.tsx`](../../packages/ui/src/components/setting-select-row.tsx)     |
+| ConnectionCard         | [116:3198](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=116-3198) | [`connection-card.tsx`](../../packages/ui/src/components/connection-card.tsx)           |
 | Disclosure             | [84:2875](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2875)   | [`disclosure.tsx`](../../packages/ui/src/components/disclosure.tsx)                     |
 | VersionRow             | [82:2712](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2712)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)             |
 | VersionList            | [82:2808](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=82-2808)   | [`history-picker.tsx`](../../packages/ui/src/components/history-picker.tsx)             |
@@ -194,8 +193,6 @@ From the app's screens:
 | TopBar          | [32:858](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-858)     | [`top-bar.tsx`](../../apps/desktop/src/renderer/components/top-bar.tsx)                    |
 | FolderRow       | [84:2882](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2882)   | [`export-dialog.tsx`](../../apps/desktop/src/renderer/screens/export-dialog.tsx)           |
 | ToolLine        | [84:2765](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=84-2765)   | [`tool-line.tsx`](../../apps/desktop/src/renderer/components/tool-line.tsx)                |
-| SettingsCard    | [33:1443](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1443)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
-| SettingRow      | [33:1426](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=33-1426)   | [`settings-dialog.tsx`](../../apps/desktop/src/renderer/components/settings-dialog.tsx)    |
 | FilmSidebar     | [32:1016](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-1016)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | EmptyState      | [32:927](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=32-927)     | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
 | PageHeading     | [35:2381](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=35-2381)   | [`new-film-screen.tsx`](../../apps/desktop/src/renderer/screens/new-film-screen.tsx)       |
@@ -226,6 +223,8 @@ Drawn first, not in the code yet:
 Five components exist only in Figma: MacWindowButtons and NativeRow stand for what macOS draws, Picture holds sample photos, SheetHeading titles the explaining frames, and MediaGrid is a plain grid of thumbnails.
 
 ## Where Figma and the app differ
+
+- **Settings.** The app puts Language beside Models and adds context size next to the key. It keeps the version, guide buttons, and the automatic and off choices.
 
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.

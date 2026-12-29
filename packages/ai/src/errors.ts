@@ -1,10 +1,11 @@
-import { AssetId, ToolId } from "@magpiecut/core";
+import { AssetId, ModelServerError, ToolId } from "@magpiecut/core";
 import { Schema } from "effect";
 
 export { ToolId };
 
 /** The tool could not be started or stopped with an error, such as a missing sign-in or a used-up limit. */
 export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", {
+  serverError: Schema.optionalKey(ModelServerError),
   message: Schema.String,
   tool: ToolId,
 }) {}

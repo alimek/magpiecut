@@ -140,7 +140,45 @@ export interface Messages {
     readonly automaticOption: string;
     readonly offOption: string;
     readonly chosenAutomatic: (toolName: string) => string;
-    readonly chosenOff: string;
+    readonly noCompatibleModel: string;
+    readonly hints: Record<SettingsJobRole, string>;
+    readonly server: {
+      readonly title: string;
+      readonly hint: string;
+      readonly api: string;
+      readonly address: string;
+      readonly model: string;
+      readonly modelHint: string;
+      readonly pick: string;
+      readonly key: string;
+      readonly optional: string;
+      readonly kept: string;
+      readonly remove: string;
+      readonly removing: string;
+      readonly keep: string;
+      readonly context: string;
+      readonly contextHint: string;
+      readonly test: string;
+      readonly again: string;
+      readonly loading: string;
+      readonly saving: string;
+      readonly listing: string;
+      readonly checking: string;
+      readonly both: string;
+      readonly describe: string;
+      readonly edit: string;
+      readonly neither: string;
+      readonly local: string;
+      readonly errors: {
+        readonly https: string;
+        readonly name: string;
+        readonly cancelled: string;
+        readonly StorageFailed: string;
+        readonly InvalidRequest: string;
+        readonly ConsentRequired: string;
+        readonly ToolFailed: string;
+      };
+    };
     readonly chosenUnavailable: string;
     readonly optionDisabledReason: {
       readonly missing: string;
