@@ -270,11 +270,7 @@ export function FootageScreen({
 
   const buildFooterState = (() => {
     if (busyReason && !planning) {
-      return {
-        reason: busyReason,
-        actionLabel: t.common.cancel,
-        onAction: onCancelJob,
-      };
+      return { reason: busyReason };
     }
     // The banner and the toolbar above already have the button for these two.
     if (assets.length === 0) {

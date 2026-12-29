@@ -70,6 +70,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobKinds: {
       describe: "Footage descriptions are ready.",
       plan: "First cut is ready.",
+      pictures: "Picture request finished.",
       revise: "Revised cut is ready.",
       export: "Export is ready.",
       prepare: "Originals downloaded from iCloud.",
@@ -108,6 +109,7 @@ const LABELS: Record<UiLanguage, NativeMenuLabels> = {
     jobKinds: {
       describe: "Opisy materiałów są gotowe.",
       plan: "Pierwszy montaż jest gotowy.",
+      pictures: "Zakończono pracę nad ilustracją.",
       revise: "Poprawiona wersja jest gotowa.",
       export: "Eksport jest gotowy.",
       prepare: "Pobrano oryginały z iCloud.",
@@ -127,6 +129,7 @@ export function setApplicationMenu(
   canExport: boolean,
   onAction: (action: MenuAction) => void,
   checkForUpdates: () => void,
+  history?: { textFocus: boolean; canUndo: boolean; canRedo: boolean },
 ): void {
   const l = LABELS[language];
 
@@ -180,8 +183,22 @@ export function setApplicationMenu(
     {
       label: l.edit,
       submenu: [
-        { role: "undo", label: l.undo },
-        { role: "redo", label: l.redo },
+        history?.textFocus
+          ? { role: "undo", label: l.undo }
+          : {
+              label: l.undo,
+              accelerator: "CmdOrCtrl+Z",
+              enabled: history?.canUndo ?? false,
+              click: () => onAction("undo"),
+            },
+        history?.textFocus
+          ? { role: "redo", label: l.redo }
+          : {
+              label: l.redo,
+              accelerator: "CmdOrCtrl+Shift+Z",
+              enabled: history?.canRedo ?? false,
+              click: () => onAction("redo"),
+            },
         { type: "separator" },
         { role: "cut", label: l.cut },
         { role: "copy", label: l.copy },

@@ -113,3 +113,6 @@ export {
 } from "./components/update-notice.tsx";
 export * from "./icons.tsx";
 export { computeCheckedState, type CheckedState } from "./rules/selection.ts";
+export { HistoryPicker } from "./components/history-picker.tsx";
+export { CorrectionStatus } from "./components/correction-status.tsx";
+export { JobStatus } from "./components/job-status.tsx";

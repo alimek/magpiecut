@@ -8,11 +8,13 @@ import {
   toolOptions,
   toolFailureReason,
   needsDescription,
+  addPictures,
   planCut,
   reviseCut,
 } from "@magpiecut/ai";
-import type { ToolInfo } from "@magpiecut/ai";
+import type { ToolInfo, PendingPictures, PlanOptions } from "@magpiecut/ai";
 import type {
+  Cut,
   AssetId,
   DescriptionQuality,
   MediaAsset,
@@ -98,6 +100,7 @@ function consentFor(choices: Tools, role: ToolRole): Consent | undefined {
 export function hasConsent(preferences: Preferences, { role, tool }: Consent) {
   return preferences.consents?.some((entry) => entry.role === role && entry.tool === tool) ?? false;
 }
+const keyFor = (project: Project, cut: Cut) => JSON.stringify([project.id, cut.id]);
 export function editing(
   store: Store,
   library: MediaLibrary["Service"],
@@ -282,17 +285,93 @@ export function editing(
       Effect.tapErrorTag("ToolTimedOut", remember("describe")),
     );
   });
+  // Only retry prompts from an accepted plan, never picture data supplied by the window.
+  const pendingPictures = new Map<string, PendingPictures>();
+
+  function pictureAttempt() {
+    let skipped: { tool: Tool; reason: ToolBlock; pending: PendingPictures } | undefined;
+    const onSkipped: NonNullable<PlanOptions["pictures"]>["onSkipped"] = (error, pending) => {
+      if (Schema.is(Tool)(error.tool)) {
+        const failure = {
+          tool: error.tool,
+          reason: toolFailureReason(error.message) ?? ("failed" as const),
+        };
+        failures.set("pictures", failure);
+        skipped = { ...failure, pending };
+      }
+    };
+    return {
+      onSkipped,
+      finish(project: Project, cut: Cut, added: boolean) {
+        if (skipped) {
+          const { pending, ...pictureSkipped } = skipped;
+          pendingPictures.set(keyFor(project, cut), pending);
+          return { pictureSkipped };
+        }
+        if (added) {
+          failures.delete("pictures");
+        }
+        return {};
+      },
+    };
+  }
+
+  const retryPictures = Effect.fnUntraced(function* (
+    project: Project,
+    from: Cut,
+    next: Cut,
+    expected: Tool,
+    report: Report,
+    publish: Publish,
+  ) {
+    const requests = pendingPictures.get(keyFor(project, from));
+    if (!requests) {
+      return yield* Effect.fail("InvalidRequest" as const);
+    }
+    const { tools, choices, preferences } = yield* withChoices(known);
+    const tool = tools.find((item) => item.info.id === expected);
+    if (!tool || choices.pictures !== expected || shown?.pictures !== expected) {
+      return yield* Effect.fail("ToolMissing" as const);
+    }
+    if (!hasConsent(preferences, { role: "pictures", tool: expected })) {
+      return yield* Effect.fail("ConsentRequired" as const);
+    }
+    const attempt = pictureAttempt();
+    report("planning", 0, 1);
+    const result = yield* addPictures(next, requests, project.brief, {
+      tool,
+      folder: store.directory(project.id),
+      onSkipped: attempt.onSkipped,
+    });
+    const added = result.graphics.length > from.graphics.length;
+    const cut = added ? result : from;
+    if (added) {
+      yield* store.write({ ...project, cuts: [...project.cuts, cut] });
+    }
+    publish({
+      _tag: "CutReady",
+      cut: publicCut(cut),
+      changes: [],
+      voiceProblems: findVoiceProblems(cut, project.frameRate),
+      ...attempt.finish(project, cut, added),
+    });
+    report("planning", 1, 1);
+  });
+
   const plan = Effect.fnUntraced(function* (
     project: Project,
     assets: ReadonlyArray<MediaAsset>,
     report: Report,
     publish: Publish,
-    revision?: { version: number; instruction: string },
+    revision?: { version: number; instruction: string; tool: Tool },
   ) {
     report("planning", 0, 1);
     const { tool, model, pictureTool } = yield* select("plan");
+    if (revision && revision.tool !== tool.info.id) {
+      return yield* Effect.fail("ToolMissing" as const);
+    }
     const descriptions = yield* store.descriptions(assets.map((asset) => asset.id));
-    let pictureSkipped: { tool: typeof Tool.Type; reason: ToolBlock } | undefined;
+    const attempt = pictureAttempt();
     const options = {
       ...project,
       assets,
@@ -310,15 +389,7 @@ export function editing(
             );
           }).pipe(Effect.orElseSucceed(() => false)),
           folder: store.directory(project.id),
-          onSkipped: (error: { tool: ToolId; message: string }) => {
-            if (Schema.is(Tool)(error.tool)) {
-              pictureSkipped = {
-                tool: error.tool,
-                reason: toolFailureReason(error.message) ?? "failed",
-              };
-              failures.set("pictures", pictureSkipped);
-            }
-          },
+          onSkipped: attempt.onSkipped,
         },
       }),
     };
@@ -335,18 +406,24 @@ export function editing(
       Effect.tapErrorTag("ToolFailed", remember("plan")),
       Effect.tapErrorTag("ToolTimedOut", remember("plan")),
     );
-    if (!pictureSkipped && cut.graphics.length > (from?.graphics.length ?? 0)) {
-      failures.delete("pictures");
-    }
     yield* store.write({ ...project, cuts: [...project.cuts, cut] });
     publish({
       _tag: "CutReady",
       cut: publicCut(cut),
       voiceProblems: findVoiceProblems(cut, project.frameRate),
       changes,
-      ...(pictureSkipped && { pictureSkipped }),
+      ...attempt.finish(project, cut, cut.graphics.length > (from?.graphics.length ?? 0)),
     });
     report("planning", 1, 1);
   });
-  return { requestConsent, chooseTool, getTools, refreshTools, describe, plan, speech };
+  return {
+    requestConsent,
+    retryPictures,
+    chooseTool,
+    getTools,
+    refreshTools,
+    describe,
+    plan,
+    speech,
+  };
 }

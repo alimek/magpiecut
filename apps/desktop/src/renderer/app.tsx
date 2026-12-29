@@ -18,14 +18,32 @@ import type {
   Tools,
   VideoClip,
 } from "@magpiecut/core";
-import { LogoMark, ToastViewport, UpdateNotice, createToastController } from "@magpiecut/ui";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  Banner,
+  LogoMark,
+  ToastViewport,
+  UpdateNotice,
+  createToastController,
+} from "@magpiecut/ui";
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentProps } from "react";
 import { CloudDescribeDialog } from "./components/cloud-describe-dialog.tsx";
 import { needsDescription } from "@magpiecut/core";
 import { SettingsDialog } from "./components/settings-dialog.tsx";
+import { LiveJobStatus } from "./components/job-progress.tsx";
+import { buildPausedJobModel } from "./rules/tool-rules.ts";
+import { ToolChoiceDialog } from "./components/tool-choice-dialog.tsx";
 import { TopBar } from "./components/top-bar.tsx";
 import type { ScreenTab } from "./components/top-bar.tsx";
+import { correctionDraft } from "./hooks/correction-draft.ts";
 import { useEditSession } from "./hooks/use-edit-session.ts";
 import { useLiveValue } from "./hooks/live-value.ts";
 import type { LiveValue } from "./hooks/live-value.ts";
@@ -49,6 +67,8 @@ import { FootageScreen } from "./screens/footage-screen.tsx";
 import { NewFilmScreen } from "./screens/new-film-screen.tsx";
 import { PickPhotosDialog } from "./screens/pick-photos-dialog.tsx";
 
+const TEXT_FIELD =
+  'textarea,input:not([type]),input:is([type="text"],[type="search"],[type="email"],[type="url"],[type="password"],[type="tel"],[type="number"]),[contenteditable]:not([contenteditable="false"])';
 const EMPTY_TOOLS: Tools = { installed: [], describe: null, plan: null, pictures: null };
 
 function isFocusableElement(el: Element | null): el is HTMLElement {
@@ -228,10 +248,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     onError: showError,
     onWarning: showWarning,
     onUnsavedChange: setFilmUnsaved,
-    onProjectLoaded: useCallback((project) => {
-      const latest = project.cuts.at(-1);
-      setCutVersionRef.current(latest ? latest.version : null);
-    }, []),
+    onProjectLoaded: useCallback(
+      (project) => {
+        const saved = localStorage.getItem("magpiecut.version." + project.id);
+        const cut = project.cuts.find(({ id }) => id === saved) ?? project.cuts.at(-1);
+        setCutVersionRef.current(cut?.version ?? null);
+        switchTab(cut ? "edit" : "film", false);
+        setEditTab("script");
+        setLimitsShownFrom(null);
+      },
+      [switchTab],
+    ),
     t,
   });
 
@@ -276,7 +303,14 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     onDescribed: proj.mergeDescription,
     onCutReady: useCallback(
       (cut, kind, source) => {
-        void proj.reloadProjects(false);
+        if (source) {
+          if (source.version === cut.version) {
+            return;
+          }
+          appendCutToProject(source.projectId, cut);
+        } else {
+          void proj.reloadProjects(false);
+        }
         const from = proj.projects
           .find(({ id }) => id === source?.projectId)
           ?.cuts.find(({ version }) => version === source?.version);
@@ -286,12 +320,15 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
         if (source && source.projectId !== activeProjectIdRef.current) {
           return;
         }
+        if (source?.version && source.version !== edit.activeCut?.version) {
+          return;
+        }
         edit.setActiveCutVersion(cut.version);
         if (kind === "plan") {
           switchTab("edit", false);
         }
       },
-      [proj, edit, switchTab],
+      [proj, edit, switchTab, appendCutToProject],
     ),
     onPrepareCompleted: useCallback((jobProjectId) => {
       if (jobProjectId && jobProjectId !== activeProjectIdRef.current) {
@@ -300,6 +337,12 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
       refreshPreviewRef.current();
     }, []),
     onEnded: (event) => {
+      if (event.kind === "revise" || event.kind === "pictures" || event.kind === "plan") {
+        void reloadTools();
+      }
+      if (event.kind === "revise") {
+        return;
+      }
       if (voiceEndRef.current(event)) {
         return;
       }
@@ -472,10 +515,45 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   const canOpenExport = Boolean(proj.activeProject && edit.activeCut);
 
-  // Keep native macOS menu language & enabled state synchronized
+  // Switching films or replacing the focused control (Send, Cancel, a retry) removes it.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) {
+      document
+        .querySelector<HTMLElement>('nav [role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true });
+    }
+  }, [activeTab, activeCut?.id, jobs.activeJob, proj.activeProjectId, jobs.corrections]);
+  const canUndo = activeTab === "edit" && !!edit.previousCut;
+  const canRedo = activeTab === "edit" && edit.canRedo;
+  // Give native text controls their own undo manager. A sheet never changes the cut behind it.
   useEffect(() => {
-    void api.setMenuState({ language, canExport: canOpenExport });
-  }, [api, language, canOpenExport]);
+    let last: string | undefined;
+    const sync = () => {
+      const focused = document.activeElement;
+      const textFocus = !!focused?.closest(TEXT_FIELD);
+      const modal = !!focused?.closest('[role="dialog"],[role="listbox"]');
+      const mode = textFocus ? "text" : modal ? "modal" : "history";
+      if (mode === last) {
+        return;
+      }
+      last = mode;
+      void api.setMenuState({
+        language,
+        canExport: canOpenExport,
+        textFocus,
+        canUndo: canUndo && !modal,
+        canRedo: canRedo && !modal,
+      });
+    };
+    const afterBlur = () => queueMicrotask(sync);
+    sync();
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", afterBlur);
+    return () => {
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", afterBlur);
+    };
+  }, [api, language, canOpenExport, canUndo, canRedo]);
 
   const fetchExportInfo = useCallback(
     async (projectId: ProjectId, version: number) => {
@@ -529,7 +607,17 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   // Listen for native macOS application menu shortcuts (⌘N, ⌘,, ⌘E)
   const handleMenuAction = useEffectEvent((action: MenuAction) => {
-    if (action === "settings") {
+    if (action === "undo" || action === "redo") {
+      if (document.activeElement?.closest(TEXT_FIELD + ',[role="dialog"],[role="listbox"]')) {
+        return;
+      }
+      if (action === "undo" && canUndo) {
+        edit.undo();
+      }
+      if (action === "redo" && canRedo) {
+        edit.redo();
+      }
+    } else if (action === "settings") {
       openSettings();
     } else if (action === "new-film") {
       void proj.startNewFilm().then((ok) => {
@@ -885,6 +973,64 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
     [api, t, handleManualEdit],
   );
 
+  const correction = activeCut ? jobs.corrections.get(activeCut.id) : undefined;
+  // Editing a paused request must not silently change its destination after a settings refresh.
+  const correctionTool = correction?.pause?.tool ?? tools.plan?.tool ?? null;
+  const recovery = (cut: Cut, projectId: ProjectId) => {
+    const paused = correction?.pause;
+    const issue = paused ?? jobs.skipped.get(cut.id);
+    const role = paused ? "plan" : "pictures";
+    const model = issue && buildPausedJobModel(role, tools, issue);
+    if (!issue || !model) {
+      return null;
+    }
+    const text = t.history;
+    const description =
+      t.tools.fullNames[issue.tool] + " · " + t.footage.paused.reasons[issue.reason] + ".";
+    return (
+      <Banner
+        className="w-full max-w-3xl"
+        tone={paused ? "warning" : "neutral"}
+        title={paused ? text.paused : text.skipped}
+        description={description + (paused ? " " + text.unchanged(cut.version) : "")}
+        action={
+          <ToolChoiceDialog
+            model={model}
+            onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
+            t={t}
+            disabled={!!busyReason}
+            label={paused ? text.choose : text.another}
+            title={paused ? text.planTitle : text.pictureTitle}
+            description={description}
+            onContinue={async (tool) => {
+              const draft = paused ? correctionDraft(cut).read().trim() : "";
+              if (paused && !draft) {
+                return false;
+              }
+              const reply = await api.chooseTool(role, tool);
+              if (reply._tag !== "Ok") {
+                showError(reply.error);
+                return false;
+              }
+              setTools(reply.value);
+              // A declined native confirmation returns the previous assignment.
+              const choice = reply.value.jobs.find((item) => item.role === role);
+              if (choice?.preference !== tool || choice.selected !== tool || choice.lastFailure) {
+                return false;
+              }
+              if (paused && correction) {
+                await jobs.startRevise(projectId, cut, draft, tool);
+              } else {
+                await jobs.retryPictures(projectId, cut.version, tool);
+              }
+              return true;
+            }}
+          />
+        }
+      />
+    );
+  };
+
   const activeFps = proj.activeProject
     ? proj.activeProject.frameRate.numerator / proj.activeProject.frameRate.denominator
     : 25;
@@ -927,7 +1073,20 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
+      <span className="sr-only" role="status">
+        {activeTab === "edit" && activeCut ? t.edit.versionLabel(activeCut.version) : ""}
+      </span>
       <TopBar
+        status={
+          jobs.activeJob && (
+            <LiveJobStatus
+              job={jobs.activeJob}
+              progress={jobs.progress}
+              onCancel={() => void jobs.cancelJob()}
+              t={t}
+            />
+          )
+        }
         filmTitle={proj.filmName || proj.activeProject?.name || t.app.name}
         activeTab={exportDialogOpen || jobs.exportedResult ? "export" : activeTab}
         canOpenFootage={proj.selectedAssets.length > 0 || proj.activeProject !== null}
@@ -977,7 +1136,6 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           toolGuides={toolGuides}
           onOpenToolGuide={(toolId) => void handleOpenToolGuide(toolId)}
           onOpenSettings={openSettings}
-          onCancelJob={() => void jobs.cancelJob()}
           updateNotice={updateNoticeNode}
           mainRef={filmMainRef}
           onPrimaryAction={() => requestDescribe()}
@@ -1040,21 +1198,30 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
           onlyBasicVoices={edit.onlyBasicVoices}
           selectedVoiceId={edit.selectedVoiceId}
           onSelectVoiceId={edit.setSelectedVoiceId}
-          revising={jobs.activeJob?.kind === "revise"}
+          notice={activeCut && recovery(activeCut, proj.activeProject.id)}
+          correction={correction}
+          destination={correctionTool ? t.tools.fullNames[correctionTool] : null}
+          onCancel={() => void jobs.cancelJob()}
+          onEditRequest={() => {
+            if (activeCut) {
+              jobs.updateCorrection(activeCut.id, null);
+            }
+          }}
           revisingStartedAt={jobs.activeJob?.kind === "revise" ? jobs.activeJob.startedAt : null}
           preparingMedia={jobs.activeJob?.kind === "prepare"}
           recordingVoice={jobs.activeJob?.kind === "voice" && ownVoice.line?.step._tag !== "Saving"}
           busyReason={busyReason}
           onSelectVersion={edit.setActiveCutVersion}
+          onBack={edit.undo}
           onRevise={(instruction) => {
             if (!proj.activeProject || !edit.activeCut) {
               return;
             }
-            const projectId = proj.activeProject.id;
-            const version = edit.activeCut.version;
-            requireAiConsent("plan", () => {
-              void jobs.startRevise(projectId, version, instruction);
-            });
+            const tool =
+              correction?.text === instruction && correction.tool
+                ? correction.tool
+                : correctionTool;
+            void jobs.startRevise(proj.activeProject.id, edit.activeCut, instruction, tool);
           }}
           onManualEdit={handleManualEdit}
           onTimelineClipContextMenu={(clip, fps, onJump) =>

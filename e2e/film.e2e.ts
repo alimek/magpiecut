@@ -14,11 +14,13 @@ test("a film and its versions are still there after a restart", async ({ madeUp,
   await expect(version(2)).toBeVisible();
 
   await madeUp.start();
-  await expect(screen.getByRole("textbox", en.newFilm.titleLabel)).toHaveValue("Colours");
-  await screen.getByRole("tab", en.app.nav.edit).click();
+  await expect(version(2)).toBeVisible();
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();
   await expect(screen.getByText("Make it shorter")).toBeVisible();
-  await version(1).click();
+  await version(2).click();
+  await screen.getByRole("option", /Version 1/u).click();
+  await expect(version(1)).toBeVisible();
+  await madeUp.start();
   await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
 });
 
@@ -58,14 +60,10 @@ test("a film can be worked on after an AI tool fails", async ({ madeUp, screen }
 
   await madeUp.breakTool("claude");
   await madeUp.correctFilm("Make it shorter");
-  await expect(
-    screen.getByRole("listitem").filter({ hasText: en.errors.ToolFailed }),
-  ).toBeVisible();
+  await expect(screen.getByText(en.history.paused)).toBeVisible();
+  await expect(screen.getByRole("textbox", en.edit.promptAriaLabel)).toHaveValue("Make it shorter");
   await expect(screen.getByRole("heading", /version 1/iu)).toBeVisible();
-
-  await screen.getByRole("button", en.app.settingsLabel).click();
-  await screen.getByRole("combobox", en.settings.planRole).selectOption({ value: "codex" });
-  await screen.getByRole("button", en.common.done).click();
-  await madeUp.correctFilm("Make it shorter");
+  await screen.getByRole("button", en.history.choose).click();
+  await screen.getByRole("button", en.footage.paused.continueWith("Codex")).click();
   await expect(screen.getByRole("heading", /version 2/iu)).toBeVisible();
 });

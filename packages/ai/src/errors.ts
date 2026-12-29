@@ -41,7 +41,7 @@ export function toolFailureReason(message: string) {
     return "signedOut" as const;
   }
   if (
-    /(?:rate|usage) limit (?:reached|exceeded)|quota exceeded|out of credits|hit your usage limit/iu.test(
+    /(?:rate|usage) limit (?:reached|exceeded)|quota exceeded|out of credits|hit your usage limit|you have reached your (?:usage )?limit/iu.test(
       message,
     )
   ) {
