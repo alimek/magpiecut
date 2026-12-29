@@ -17,7 +17,7 @@ The desktop process checks installed tools when the window regains focus. Descri
 
 Settings lists one row each for describing footage, planning and revising cuts, generating pictures, and voice-over. Each row shows the chosen tool, a native-menu selector (`Automatic`, verified tools, `Off`), and one line explaining what stops the job and what to do (with an **Install guide** or **Voice guide** button where one helps). Unverified tools are not offered.
 
-Still to be built from the [drawings](../design/README.md#screens): a paused job with a choice of what comes next, and the notice about a skipped picture. Choosing another tool in a paused job starts it only when the button says so, such as “Continue with Codex”.
+When describing stops because of a limit, sign-out or another tool error, the Footage screen keeps completed descriptions and shows a paused banner with **Choose what's next**, opening a dialog of verified tools, who pays and why any tool can't be used. Choosing another tool starts it only when the button says so, such as “Continue with Codex”, and still goes through native consent when needed. Still to be built from the [drawings](../design/README.md#screens): a paused correction and the notice about a skipped picture.
 
 Use `getTools` on opening and after a change reported by `onToolsChanged`. A background change cannot authorise a new destination. Keep the original three assignments for the film screen and native confirmation. Each entry in `jobs` has the saved `preference`, the currently `selected` tool or null, and ordered `options`. Send a tool ID, `"automatic"` or null (off) to `chooseTool`.
 

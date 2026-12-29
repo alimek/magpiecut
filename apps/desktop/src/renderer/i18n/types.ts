@@ -4,12 +4,13 @@ import type {
   FramingReason,
   JobEvent,
   Tool,
+  ToolBlock,
   UpdateFailure,
 } from "@magpiecut/core";
 import type { TimelineProps } from "@magpiecut/ui";
 import type { VoiceRejection } from "../hooks/use-own-voice.ts";
 import type { CutContents, FilmLimit, RevisionSuggestionTemplates } from "../rules/edit-rules.ts";
-import type { SettingsJobRole } from "../rules/tool-rules.ts";
+import type { JobBlockReasonKind, SettingsJobRole } from "../rules/tool-rules.ts";
 
 export type JobStage = Extract<JobEvent, { _tag: "Progress" }>["stage"];
 
@@ -59,6 +60,7 @@ export interface Messages {
     readonly newFilm: string;
     readonly inspectClip: string;
     readonly describeClip: string;
+    readonly removeFromFilm: string;
     readonly jumpToClip: string;
     readonly trimShorter: string;
     readonly trimLonger: string;
@@ -107,6 +109,10 @@ export interface Messages {
     readonly oneToolReadyNoPictures: string;
     readonly needsAttentionTitle: string;
     readonly needsAttentionDescription: string;
+    readonly blockReasons: Record<
+      JobBlockReasonKind,
+      (role: "describe" | "plan", toolName?: string) => string
+    >;
   };
   readonly settings: {
     readonly title: string;
@@ -209,11 +215,13 @@ export interface Messages {
     readonly describeCta: (count: number) => string;
     readonly openFootageCta: string;
     readonly buildFilmCta: string;
+    readonly chooseFootageAction: string;
     readonly photosDeniedTitle: string;
     readonly photosDeniedDescription: string;
     readonly photosLimitedTitle: string;
     readonly photosLimitedDescription: string;
     readonly grantPhotosAccess: string;
+    readonly openSystemSettings: string;
     readonly unusableFilesToast: (count: number) => string;
   };
   readonly pickPhotos: {
@@ -243,11 +251,18 @@ export interface Messages {
     readonly qualityHigh: string;
     readonly qualityHint: string;
     readonly useSelected: (count: number) => string;
+    readonly clearSelection: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;
     readonly accessNeededTitle: string;
     readonly accessNeededDescription: string;
     readonly allowPhotos: string;
+    readonly accessDeniedTitle: string;
+    readonly accessDeniedDescription: string;
+    readonly openSystemSettings: string;
+    readonly addFromDisk: string;
+    readonly limitedNoticeTitle: string;
+    readonly limitedNoticeDescription: string;
   };
   readonly footage: {
     readonly searchPlaceholder: string;
@@ -264,11 +279,17 @@ export interface Messages {
     readonly describeRemaining: (count: number, renew: number) => string;
     readonly nothingDescribedTitle: string;
     readonly nothingDescribedDescription: string;
+    readonly remainingBannerTitle: (count: number) => string;
+    readonly remainingBannerDescription: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;
     readonly inspectorAriaLabel: string;
     readonly inspectorEmpty: string;
     readonly notDescribedYet: string;
+    readonly removeFromFilm: string;
+    readonly removeOriginalsNote: string;
+    readonly removeUsedInVersionsNote: (versions: ReadonlyArray<number>) => string;
+    readonly removedToast: string;
     readonly momentsHeading: string;
     readonly momentQuality: {
       readonly strong: string;
@@ -286,6 +307,43 @@ export interface Messages {
     readonly footerNote: string;
     readonly buildFilm: string;
     readonly buildingFilm: string;
+    readonly buildNeedsFootage: string;
+    readonly buildNeedsDescriptions: string;
+    readonly paused: {
+      readonly bannerTitle: string;
+      readonly bannerDescription: (
+        toolName: string,
+        reason: string,
+        done: number,
+        total: number,
+      ) => string;
+      readonly chooseWhatsNext: string;
+      readonly dialogTitle: string;
+      readonly dialogDescription: (
+        toolName: string,
+        reason: string,
+        done: number,
+        remaining: number,
+      ) => string;
+      readonly toolsGroupLabel: string;
+      readonly stoppedHereBadge: string;
+      readonly costSubscription: string;
+      readonly costSubscriptionQuota: string;
+      readonly costPerUse: string;
+      readonly costFree: string;
+      readonly copies: {
+        readonly local: string;
+        readonly images: string;
+        readonly conversationsAndImages: string;
+        readonly noSession: string;
+        readonly provider: string;
+      };
+      readonly reasons: Record<ToolBlock | "perUse", string>;
+      readonly continueWith: (toolName: string) => string;
+      readonly tryAgainWith: (toolName: string) => string;
+      readonly keepWhatsDone: string;
+      readonly noReadyToolsNote: string;
+    };
   };
   readonly edit: {
     readonly tabs: {

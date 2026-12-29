@@ -10,7 +10,7 @@ export interface TopBarProps {
   readonly canOpenFootage: boolean;
   readonly canOpenEdit: boolean;
   readonly canOpenExport: boolean;
-  readonly onSelectTab: (tab: ScreenTab) => void;
+  readonly onSelectTab: (tab: ScreenTab, reason?: string) => void;
   readonly onOpenSettings: () => void;
   readonly t: Messages;
 }
@@ -46,9 +46,9 @@ export function TopBar({
           ariaLabel={t.app.navAriaLabel}
           items={navItems}
           value={activeTab}
-          onValueChange={(value) => {
+          onValueChange={(value, reason) => {
             if (value === "film" || value === "footage" || value === "edit" || value === "export") {
-              onSelectTab(value);
+              onSelectTab(value, reason);
             }
           }}
           variant="pill"

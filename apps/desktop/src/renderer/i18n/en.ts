@@ -51,6 +51,7 @@ export const en: Messages = {
     newFilm: "New film",
     inspectClip: "Show details",
     describeClip: "Describe this clip",
+    removeFromFilm: "Remove from film",
     jumpToClip: "Jump to clip",
     trimShorter: "Trim 1 s shorter",
     trimLonger: "Extend 1 s longer",
@@ -122,6 +123,42 @@ export const en: Messages = {
     needsAttentionTitle: "AI tool needs attention",
     needsAttentionDescription:
       "An installed AI tool can't run right now. Open Settings to see what's wrong.",
+    blockReasons: {
+      turnedOff: (role) =>
+        role === "describe"
+          ? "Describing is turned off in Settings."
+          : "Planning is turned off in Settings.",
+      roleUnsupported: (role) =>
+        role === "describe"
+          ? "Installed AI tools can't describe footage."
+          : "Installed AI tools can't plan cuts.",
+      missingAll: (role) =>
+        role === "describe"
+          ? "Install an AI tool to describe footage."
+          : "Install an AI tool to plan a cut.",
+      missingChoice: (_role, toolName) =>
+        toolName
+          ? `${toolName} is not installed. Pick another tool in Settings.`
+          : "Chosen AI tool is not installed.",
+      incompatible: (_role, toolName) =>
+        toolName
+          ? `${toolName} needs an update before it can run.`
+          : "Chosen AI tool needs an update.",
+      signedOut: (_role, toolName) =>
+        toolName ? `${toolName} is signed out.` : "The AI tool is signed out.",
+      limitReached: (_role, toolName) =>
+        toolName ? `${toolName} reached its limit.` : "The AI tool reached its limit.",
+      perUse: (_role, toolName) =>
+        toolName
+          ? `${toolName} is billed per use, so Automatic skips it.`
+          : "Billed per use, so Automatic skips it.",
+      checkAccount: (_role, toolName) =>
+        toolName
+          ? `Check ${toolName}'s account in Settings.`
+          : "Check your AI tool account in Settings.",
+      failed: (_role, toolName) =>
+        toolName ? `${toolName} stopped last time.` : "The AI tool stopped last time.",
+    },
   },
   settings: {
     title: "Settings",
@@ -261,13 +298,15 @@ export const en: Messages = {
     describeCta: (count) => `Describe ${count} ${pluralEn(count, "file", "files")}`,
     openFootageCta: "Review footage",
     buildFilmCta: "Build film",
+    chooseFootageAction: "Choose footage",
     photosDeniedTitle: "No access to Apple Photos",
     photosDeniedDescription:
       "Allow Photos access in System Settings, or add clips directly from disk.",
     photosLimitedTitle: "Limited Photos access",
     photosLimitedDescription:
-      "MagpieCut can only see the items you selected. You can allow more items or add files from disk.",
+      "MagpieCut can only see the items you selected. Open System Settings to allow more, or add files from disk.",
     grantPhotosAccess: "Allow Photos access",
+    openSystemSettings: "Open System Settings",
     unusableFilesToast: (count) =>
       `${count} ${pluralEn(count, "file was", "files were")} skipped because the format is unsupported.`,
   },
@@ -300,12 +339,21 @@ export const en: Messages = {
     qualityHigh: "High",
     qualityHint: "High quality sends larger frames again for items described from previews.",
     useSelected: (count) => `Use ${count} selected`,
+    clearSelection: "Clear selection",
     emptyTitle: "No matching items",
     emptyDescription: "Choose another album or clear the active filter.",
     accessNeededTitle: "Allow access to Apple Photos",
     accessNeededDescription:
-      "MagpieCut reads thumbnails and only downloads originals for shots used in your film.",
+      "MagpieCut reads thumbnails and only downloads originals for shots used in your film. Nothing in Photos is changed.",
     allowPhotos: "Allow Photos access",
+    accessDeniedTitle: "No access to Apple Photos",
+    accessDeniedDescription:
+      "Photos access is turned off in System Settings. Turn it on and return to MagpieCut, or add files from disk.",
+    openSystemSettings: "Open System Settings",
+    addFromDisk: "Add from disk",
+    limitedNoticeTitle: "Limited Photos access",
+    limitedNoticeDescription:
+      "Only the items you allowed appear here. Open System Settings to allow more.",
   },
   footage: {
     searchPlaceholder: "Search descriptions",
@@ -324,11 +372,20 @@ export const en: Messages = {
     nothingDescribedTitle: "Nothing described yet",
     nothingDescribedDescription:
       "Describe the selected files so MagpieCut can find strong moments and plan the film.",
+    remainingBannerTitle: (count) =>
+      `${count} ${pluralEn(count, "file still needs", "files still need")} a description`,
+    remainingBannerDescription:
+      "Describe the remaining files so AI can include them in the next cut.",
     emptyTitle: "No footage matches",
     emptyDescription: "Clear your search or add more clips to this film.",
     inspectorAriaLabel: "Clip details",
     inspectorEmpty: "Select a clip to inspect its description and moments.",
     notDescribedYet: "Not described yet",
+    removeFromFilm: "Remove from film",
+    removeOriginalsNote: "Originals stay where they are.",
+    removeUsedInVersionsNote: (versions) =>
+      `Used in ${pluralEn(versions.length, "version", "versions")} ${joinEn.format(versions.map(String))}. Removing it leaves existing versions and the original untouched.`,
+    removedToast: "Removed from film. Original stays where it is.",
     momentsHeading: "Moments in this shot",
     momentQuality: {
       strong: "Strong",
@@ -347,6 +404,46 @@ export const en: Messages = {
       "We save the description and ID. The original is only downloaded when the shot is used in a film.",
     buildFilm: "Build film",
     buildingFilm: "Building film…",
+    buildNeedsFootage: "Add footage to this film before building a cut.",
+    buildNeedsDescriptions: "Describe at least one clip before building a film.",
+    paused: {
+      bannerTitle: "Describing is paused",
+      bannerDescription: (toolName, reason, done, total) =>
+        `${toolName}: ${reason}. ${done} of ${total} kept. Nothing was sent to another tool.`,
+      chooseWhatsNext: "Choose what's next",
+      dialogTitle: "Describing is paused",
+      dialogDescription: (toolName, reason, done, remaining) =>
+        `${toolName} stopped (${reason}). ${done} ${pluralEn(done, "description is", "descriptions are")} kept and ${remaining} ${pluralEn(remaining, "file is", "files are")} left. Nothing moves to another company unless you continue with it.`,
+      toolsGroupLabel: "Tools that can describe footage",
+      stoppedHereBadge: "Stopped here",
+      costSubscription: "Included in your plan",
+      costSubscriptionQuota: "Uses your account allowance",
+      costPerUse: "Paid per use — never automatic",
+      costFree: "Free on this Mac",
+      copies: {
+        local: "Stays on this Mac",
+        images: "Retains image copies",
+        conversationsAndImages: "Retains conversations and images",
+        noSession: "Does not keep this session",
+        provider: "Subject to provider terms",
+      },
+      reasons: {
+        missing: "Not installed",
+        incompatible: "Needs an update",
+        signedOut: "Signed out",
+        limitReached: "Reached its limit",
+        checkAccount: "Could not verify the account",
+        unverified: "Not verified for this job",
+        noVoices: "No system voices installed",
+        failed: "Stopped with an error",
+        perUse: "Billed per use — Automatic skips it",
+      },
+      continueWith: (toolName) => `Continue with ${toolName}`,
+      tryAgainWith: (toolName) => `Try again with ${toolName}`,
+      keepWhatsDone: "Keep what's done",
+      noReadyToolsNote:
+        "No tool is ready right now. Sign in, wait for a reset or install a tool, then return to MagpieCut.",
+    },
   },
   edit: {
     tabs: {

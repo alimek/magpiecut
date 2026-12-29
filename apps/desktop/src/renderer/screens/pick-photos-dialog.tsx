@@ -29,6 +29,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Messages } from "../i18n/index.ts";
 import { formatDurationMs } from "../rules/edit-rules.ts";
+import { canConfirmPickerSelection, pickerVisibleAlbumIds } from "../rules/footage-rules.ts";
 
 export interface PickPhotosDialogProps {
   readonly api: DesktopApi;
@@ -36,13 +37,20 @@ export interface PickPhotosDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly photosAccess: PhotosAccess;
   readonly onPhotosAccessChange: (access: PhotosAccess) => void;
+  readonly onOpenPhotosSettings: () => void;
+  readonly onAddFromDisk: () => void;
   readonly descriptions: ReadonlyMap<AssetId, AssetDescription>;
   readonly onDescriptionsLoaded: (items: ReadonlyArray<AssetDescription>) => void;
   readonly initialSelectedIds: ReadonlyArray<AssetId>;
+  readonly initialAlbumIds?: ReadonlyArray<AlbumId>;
   readonly quality: DescriptionQuality;
   readonly onQualityChange: (quality: DescriptionQuality) => void;
-  readonly onConfirm: (selectedIds: ReadonlyArray<AssetId>) => void;
+  readonly onConfirm: (
+    selectedIds: ReadonlyArray<AssetId>,
+    chosenAlbumIds: ReadonlyArray<AlbumId>,
+  ) => void;
   readonly onError: (code: DesktopError) => void;
+  readonly finalFocus?: () => HTMLElement | null;
   readonly t: Messages;
 }
 
@@ -54,13 +62,17 @@ export function PickPhotosDialog({
   onOpenChange,
   photosAccess,
   onPhotosAccessChange,
+  onOpenPhotosSettings,
+  onAddFromDisk,
   descriptions,
   onDescriptionsLoaded,
   initialSelectedIds,
+  initialAlbumIds = [],
   quality,
   onQualityChange,
   onConfirm,
   onError,
+  finalFocus,
   t,
 }: PickPhotosDialogProps) {
   const [albums, setAlbums] = useState<ReadonlyArray<Album>>([]);
@@ -69,14 +81,20 @@ export function PickPhotosDialog({
     () => new Map(),
   );
   const [loadingAlbumIds, setLoadingAlbumIds] = useState<Set<AlbumId>>(() => new Set());
-  const [openedAlbumIds, setOpenedAlbumIds] = useState<ReadonlyArray<AlbumId>>([]);
+  const [chosenAlbumIds, setChosenAlbumIds] = useState<ReadonlyArray<AlbumId>>(
+    () => initialAlbumIds,
+  );
+  const [browsedAlbumId, setBrowsedAlbumId] = useState<AlbumId | null>(null);
 
   const [selectedSet, setSelectedSet] = useState<Set<AssetId>>(() => new Set(initialSelectedIds));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PickerFilter>("all");
   const loadsRef = useRef<Map<AlbumId, Promise<ReadonlyArray<FootageItem>>>>(new Map());
-  const loadingAlbums =
-    open && (photosAccess === "granted" || photosAccess === "limited") && !albumsLoaded;
+  const sectionRefs = useRef<Map<AlbumId, HTMLElement>>(new Map());
+  const initialAlbumsRef = useRef(initialAlbumIds);
+
+  const hasAccess = photosAccess === "granted" || photosAccess === "limited";
+  const loadingAlbums = open && hasAccess && !albumsLoaded;
 
   // Everything here stays the same between renders: the effect below must run once per opening,
   // or each loaded album would throw the user back to the first one.
@@ -119,9 +137,9 @@ export function PickPhotosDialog({
     [api, onDescriptionsLoaded, onError],
   );
 
-  // Only list albums when the picker opens (never on app startup)
+  // Only list albums when the picker opens with access (never on app startup)
   useEffect(() => {
-    if (!open || (photosAccess !== "granted" && photosAccess !== "limited")) {
+    if (!open || !hasAccess) {
       return;
     }
     let cancelled = false;
@@ -135,16 +153,25 @@ export function PickPhotosDialog({
         return;
       }
       setAlbums(reply.value);
-      const first = reply.value[0];
-      if (first) {
-        setOpenedAlbumIds([first.id]);
-        void loadAlbumAssets(first.id);
+      const validIds = new Set(reply.value.map((album) => album.id));
+      const remembered = initialAlbumsRef.current.filter((id) => validIds.has(id));
+      if (remembered.length > 0) {
+        setChosenAlbumIds(remembered);
+        for (const id of remembered) {
+          void loadAlbumAssets(id);
+        }
+      } else {
+        const first = reply.value[0];
+        if (first) {
+          setBrowsedAlbumId(first.id);
+          void loadAlbumAssets(first.id);
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [open, photosAccess, api, loadAlbumAssets, onError]);
+  }, [open, hasAccess, api, loadAlbumAssets, onError]);
 
   const handleRequestAccess = async () => {
     const reply = await api.requestPhotosAccess();
@@ -163,24 +190,48 @@ export function PickPhotosDialog({
     return albums.filter((album) => album.title.toLowerCase().includes(q));
   }, [albums, search]);
 
+  const inFilmAlbumIdSet = useMemo(() => {
+    const ids = new Set<AlbumId>();
+    for (const album of albums) {
+      const items = assetsByAlbum.get(album.id);
+      if (items) {
+        if (items.some((item) => selectedSet.has(item.id))) {
+          ids.add(album.id);
+        }
+      } else if (chosenAlbumIds.includes(album.id)) {
+        ids.add(album.id);
+      }
+    }
+    return ids;
+  }, [albums, assetsByAlbum, selectedSet, chosenAlbumIds]);
+
   const inFilmAlbums = useMemo(
-    () =>
-      filteredAlbums.filter((album) => {
-        const items = assetsByAlbum.get(album.id);
-        return items ? items.some((item) => selectedSet.has(item.id)) : false;
-      }),
-    [filteredAlbums, assetsByAlbum, selectedSet],
+    () => filteredAlbums.filter((album) => inFilmAlbumIdSet.has(album.id)),
+    [filteredAlbums, inFilmAlbumIdSet],
   );
 
   const otherAlbums = useMemo(
-    () => filteredAlbums.filter((album) => !inFilmAlbums.some((a) => a.id === album.id)),
-    [filteredAlbums, inFilmAlbums],
+    () => filteredAlbums.filter((album) => !inFilmAlbumIdSet.has(album.id)),
+    [filteredAlbums, inFilmAlbumIdSet],
   );
 
-  const visibleAlbums = useMemo(
-    () => albums.filter((album) => openedAlbumIds.includes(album.id)),
-    [albums, openedAlbumIds],
+  const visibleAlbumIds = useMemo(
+    () =>
+      pickerVisibleAlbumIds(
+        albums.map((album) => album.id),
+        [...inFilmAlbumIdSet],
+        browsedAlbumId,
+      ),
+    [albums, inFilmAlbumIdSet, browsedAlbumId],
   );
+
+  const visibleAlbums = useMemo(() => {
+    const byId = new Map(albums.map((album) => [album.id, album]));
+    return visibleAlbumIds.flatMap((id) => {
+      const album = byId.get(id);
+      return album ? [album] : [];
+    });
+  }, [albums, visibleAlbumIds]);
 
   const loadedVisibleItems = useMemo(() => {
     const out: Array<FootageItem> = [];
@@ -242,11 +293,15 @@ export function PickPhotosDialog({
   }, [assetsByAlbum, selectedSet]);
 
   const openAlbum = (albumId: AlbumId) => {
-    setOpenedAlbumIds([albumId]);
     void loadAlbumAssets(albumId);
+    if (inFilmAlbumIdSet.has(albumId)) {
+      sectionRefs.current.get(albumId)?.scrollIntoView({ block: "start" });
+      return;
+    }
+    setBrowsedAlbumId(albumId);
   };
 
-  const toggleAsset = (id: AssetId) => {
+  const toggleAsset = (albumId: AlbumId, id: AssetId) => {
     setSelectedSet((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -256,10 +311,16 @@ export function PickPhotosDialog({
       }
       return next;
     });
+    setChosenAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev, albumId]));
   };
 
   const toggleAlbum = async (albumId: AlbumId, selectAll: boolean) => {
-    setOpenedAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev.slice(-2), albumId]));
+    if (selectAll) {
+      setChosenAlbumIds((prev) => (prev.includes(albumId) ? prev : [...prev, albumId]));
+    } else {
+      setChosenAlbumIds((prev) => prev.filter((id) => id !== albumId));
+      setBrowsedAlbumId((prev) => prev ?? albumId);
+    }
     const items = await loadAlbumAssets(albumId);
     setSelectedSet((prev) => {
       const next = new Set(prev);
@@ -272,6 +333,15 @@ export function PickPhotosDialog({
       }
       return next;
     });
+  };
+
+  const handleClearSelection = () => {
+    const fallbackAlbum = visibleAlbumIds[0] ?? albums[0]?.id ?? null;
+    setSelectedSet(new Set());
+    setChosenAlbumIds([]);
+    if (fallbackAlbum) {
+      setBrowsedAlbumId(fallbackAlbum);
+    }
   };
 
   const matchesFilter = (item: FootageItem) => {
@@ -290,6 +360,56 @@ export function PickPhotosDialog({
     return true;
   };
 
+  if (!hasAccess) {
+    const isDenied = photosAccess === "denied";
+    return (
+      <Dialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t.pickPhotos.title}
+        closeLabel={t.common.close}
+        size="md"
+        layout="padded"
+        {...(finalFocus !== undefined ? { finalFocus } : null)}
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onOpenChange(false);
+                onAddFromDisk();
+              }}
+            >
+              {t.pickPhotos.addFromDisk}
+            </Button>
+            {isDenied ? (
+              <Button variant="primary" onClick={onOpenPhotosSettings}>
+                {t.pickPhotos.openSystemSettings}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => void handleRequestAccess()}>
+                {t.pickPhotos.allowPhotos}
+              </Button>
+            )}
+          </div>
+        }
+      >
+        <Banner
+          tone={isDenied ? "warning" : "neutral"}
+          title={isDenied ? t.pickPhotos.accessDeniedTitle : t.pickPhotos.accessNeededTitle}
+          description={
+            isDenied ? t.pickPhotos.accessDeniedDescription : t.pickPhotos.accessNeededDescription
+          }
+        />
+      </Dialog>
+    );
+  }
+
+  const canConfirm = canConfirmPickerSelection(selectedIdsArray.length, initialSelectedIds.length);
+
   return (
     <Dialog
       open={open}
@@ -297,8 +417,11 @@ export function PickPhotosDialog({
       title={t.pickPhotos.title}
       closeLabel={t.common.close}
       size="xl"
+      layout="edgeToEdge"
+      {...(finalFocus !== undefined ? { finalFocus } : null)}
       headerAction={
         <TextField
+          size="sm"
           type="search"
           value={search}
           onValueChange={setSearch}
@@ -310,17 +433,24 @@ export function PickPhotosDialog({
         />
       }
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-ink">
-              {t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
-            </span>
+        <>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-ink">
+                {t.pickPhotos.footerSelected(selectedIdsArray.length, toDescribe, renew)}
+              </span>
+              {selectedIdsArray.length > 0 ? (
+                <Button size="sm" variant="ghost" onClick={handleClearSelection}>
+                  {t.pickPhotos.clearSelection}
+                </Button>
+              ) : null}
+            </div>
             <span className="text-xs text-muted">
               {t.pickPhotos.footerDetails(alreadyDescribed, loadedCloudOnlySelected)}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <div className="flex flex-col items-end gap-0.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-secondary">{t.pickPhotos.qualityLabel}</span>
@@ -346,68 +476,85 @@ export function PickPhotosDialog({
             </Button>
             <Button
               variant="primary"
-              disabled={selectedIdsArray.length === 0}
-              onClick={() => onConfirm(selectedIdsArray)}
+              disabled={!canConfirm}
+              onClick={() => onConfirm(selectedIdsArray, [...inFilmAlbumIdSet])}
             >
               {t.pickPhotos.useSelected(selectedIdsArray.length)}
             </Button>
           </div>
-        </div>
+        </>
       }
     >
-      {photosAccess === "denied" || photosAccess === "notDetermined" ? (
-        <Banner
-          tone="warning"
-          title={t.pickPhotos.accessNeededTitle}
-          description={t.pickPhotos.accessNeededDescription}
-          action={
-            <Button variant="primary" size="sm" onClick={() => void handleRequestAccess()}>
-              {t.pickPhotos.allowPhotos}
-            </Button>
-          }
-        />
-      ) : loadingAlbums ? (
-        <div className="flex h-96 items-center justify-center gap-2 text-sm text-secondary">
+      {loadingAlbums ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-secondary">
           <LoaderIcon size={16} className="animate-spin motion-reduce:animate-none" />
           <span>{t.common.loading}</span>
         </div>
       ) : (
-        <div className="flex h-128 min-h-0 gap-4 overflow-hidden">
-          {/* Left album sidebar */}
-          <ScrollArea
-            ariaLabel={t.pickPhotos.inThisFilm}
-            className="w-72 shrink-0 border-r border-border-subtle pr-3"
-          >
-            <div className="flex flex-col gap-4">
-              {inFilmAlbums.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <div className="px-2 text-xs font-medium text-muted">
-                    {t.pickPhotos.inThisFilm}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* Left album sidebar on bg-sidebar, edge-to-edge */}
+          <aside className="flex w-76 shrink-0 flex-col border-r border-border-subtle bg-sidebar p-3">
+            <ScrollArea ariaLabel={t.pickPhotos.inThisFilm} className="min-h-0 flex-1">
+              <div className="flex flex-col gap-4">
+                {inFilmAlbums.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="px-2 text-xs font-medium text-muted">
+                      {t.pickPhotos.inThisFilm}
+                    </div>
+                    <LazyGrid
+                      items={inFilmAlbums}
+                      ariaLabel={t.pickPhotos.inThisFilm}
+                      className="grid-cols-1 gap-1"
+                    >
+                      {(album) => {
+                        const loaded = assetsByAlbum.get(album.id);
+                        const selectedInAlbum = loaded
+                          ? loaded.filter((item) => selectedSet.has(item.id)).length
+                          : 0;
+                        const checked = loaded
+                          ? computeCheckedState(selectedInAlbum, loaded.length)
+                          : true;
+                        return (
+                          <SidebarRow
+                            title={album.title}
+                            meta={
+                              loaded
+                                ? t.pickPhotos.albumCount(selectedInAlbum, loaded.length)
+                                : String(album.assetCount)
+                            }
+                            checked={checked}
+                            onCheckedChange={(next) => void toggleAlbum(album.id, next)}
+                            selected={visibleAlbumIds.includes(album.id)}
+                            onClick={() => openAlbum(album.id)}
+                            thumbnail={
+                              album.coverAssetId ? (
+                                <ThumbnailImage src={thumbnailUrl(album.coverAssetId)} />
+                              ) : undefined
+                            }
+                          />
+                        );
+                      }}
+                    </LazyGrid>
                   </div>
-                  <LazyGrid
-                    items={inFilmAlbums}
-                    ariaLabel={t.pickPhotos.inThisFilm}
-                    className="grid-cols-1 gap-1"
-                  >
-                    {(album) => {
-                      const loaded = assetsByAlbum.get(album.id);
-                      const selectedInAlbum = loaded
-                        ? loaded.filter((item) => selectedSet.has(item.id)).length
-                        : 0;
-                      const checked = loaded
-                        ? computeCheckedState(selectedInAlbum, loaded.length)
-                        : false;
-                      return (
+                ) : null}
+
+                {otherAlbums.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="px-2 text-xs font-medium text-muted">
+                      {t.pickPhotos.otherAlbums}
+                    </div>
+                    <LazyGrid
+                      items={otherAlbums}
+                      ariaLabel={t.pickPhotos.otherAlbums}
+                      className="grid-cols-1 gap-1"
+                    >
+                      {(album) => (
                         <SidebarRow
                           title={album.title}
-                          meta={
-                            loaded
-                              ? t.pickPhotos.albumCount(selectedInAlbum, loaded.length)
-                              : String(album.assetCount)
-                          }
-                          checked={checked}
+                          meta={String(album.assetCount)}
+                          checked={false}
                           onCheckedChange={(next) => void toggleAlbum(album.id, next)}
-                          selected={openedAlbumIds.includes(album.id)}
+                          selected={browsedAlbumId === album.id}
                           onClick={() => openAlbum(album.id)}
                           thumbnail={
                             album.coverAssetId ? (
@@ -415,46 +562,31 @@ export function PickPhotosDialog({
                             ) : undefined
                           }
                         />
-                      );
-                    }}
-                  </LazyGrid>
-                </div>
-              ) : null}
-
-              {otherAlbums.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <div className="px-2 text-xs font-medium text-muted">
-                    {t.pickPhotos.otherAlbums}
+                      )}
+                    </LazyGrid>
                   </div>
-                  <LazyGrid
-                    items={otherAlbums}
-                    ariaLabel={t.pickPhotos.otherAlbums}
-                    className="grid-cols-1 gap-1"
-                  >
-                    {(album) => (
-                      <SidebarRow
-                        title={album.title}
-                        meta={String(album.assetCount)}
-                        checked={false}
-                        onCheckedChange={(next) => void toggleAlbum(album.id, next)}
-                        selected={openedAlbumIds.includes(album.id)}
-                        onClick={() => openAlbum(album.id)}
-                        thumbnail={
-                          album.coverAssetId ? (
-                            <ThumbnailImage src={thumbnailUrl(album.coverAssetId)} />
-                          ) : undefined
-                        }
-                      />
-                    )}
-                  </LazyGrid>
-                </div>
-              ) : null}
-            </div>
-          </ScrollArea>
+                ) : null}
+              </div>
+            </ScrollArea>
+          </aside>
 
-          {/* Right asset grid for opened albums */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          {/* Right asset grid for chosen & browsed albums */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-5 pb-0">
+            {photosAccess === "limited" ? (
+              <Banner
+                tone="neutral"
+                title={t.pickPhotos.limitedNoticeTitle}
+                description={t.pickPhotos.limitedNoticeDescription}
+                action={
+                  <Button size="sm" variant="secondary" onClick={onOpenPhotosSettings}>
+                    {t.pickPhotos.openSystemSettings}
+                  </Button>
+                }
+              />
+            ) : null}
+
             <FilterChips
+              size="sm"
               ariaLabel={t.pickPhotos.title}
               value={[filter]}
               onValueChange={(next) => {
@@ -494,7 +626,7 @@ export function PickPhotosDialog({
                   {t.pickPhotos.openAlbumHint}
                 </p>
               ) : (
-                <div className="flex flex-col gap-5 pb-4">
+                <div className="flex flex-col gap-5 pb-5">
                   {visibleAlbums.map((album) => {
                     const isLoading = loadingAlbumIds.has(album.id);
                     const allItems = assetsByAlbum.get(album.id) ?? [];
@@ -505,7 +637,17 @@ export function PickPhotosDialog({
                     const allSelected = selectedInAlbum === allItems.length && allItems.length > 0;
 
                     return (
-                      <section key={album.id} className="flex flex-col gap-2">
+                      <section
+                        key={album.id}
+                        ref={(node) => {
+                          if (node) {
+                            sectionRefs.current.set(album.id, node);
+                          } else {
+                            sectionRefs.current.delete(album.id);
+                          }
+                        }}
+                        className="flex flex-col gap-2"
+                      >
                         <div className="flex items-baseline justify-between gap-2">
                           <div className="flex items-baseline gap-2">
                             <h3 className="m-0 text-md font-semibold text-ink">{album.title}</h3>
@@ -530,8 +672,8 @@ export function PickPhotosDialog({
                         </div>
 
                         {isLoading ? (
-                          <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-5">
-                            {Array.from({ length: 5 }, (_, idx) => (
+                          <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4 xl:grid-cols-6">
+                            {Array.from({ length: 6 }, (_, idx) => (
                               <MediaThumbnail key={idx} loading />
                             ))}
                           </div>
@@ -541,7 +683,7 @@ export function PickPhotosDialog({
                           <LazyGrid
                             items={items}
                             ariaLabel={album.title}
-                            className="grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-5"
+                            className="grid-cols-3 gap-2.5 md:grid-cols-4 xl:grid-cols-6"
                           >
                             {(item) => {
                               const isSelected = selectedSet.has(item.id);
@@ -561,7 +703,7 @@ export function PickPhotosDialog({
                                   type="button"
                                   aria-pressed={isSelected}
                                   aria-label={item.filename}
-                                  onClick={() => toggleAsset(item.id)}
+                                  onClick={() => toggleAsset(album.id, item.id)}
                                   className="block w-full rounded-md border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                                 >
                                   <MediaThumbnail
