@@ -6,7 +6,8 @@ Squash feature and fix pull requests into `main` with Conventional Commits title
 The Release workflow uses release-please to maintain a version pull request,
 including the desktop version and changelog. It dispatches CI for that pull
 request because GitHub suppresses pull request events from `GITHUB_TOKEN`.
-Review the versions and notes, wait for CI and merge the version pull request.
+Review the versions and notes. If the pull request says that workflows are
+waiting for approval, approve them. Wait for CI and merge the version pull request.
 
 In that same run, release-please creates a **draft** and its tag. The tag is
 public immediately so subsequent runs can find the previous version, as described

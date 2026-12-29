@@ -25,7 +25,7 @@ The user picks one or both:
 - Colour, transitions and effects are left for the editing app.
 - Resolve Free 21.2.2 imported both FCPXML 1.10 files and bundles. All six cuts matched the test MP4. A 23.976 fps shot in a 25 fps film came in as a compound clip.
 - Resolve kept the full fitted picture and the subject crop in our three test formats. Fitted pictures have black margins in Resolve. To match the MP4, add a blurred background, photo movement, graphic fades, title backings and music ducking. Check title size and placement.
-- Final Cut Pro has not been tested yet ([issue 11](https://github.com/alimek/magpiecut/issues/11)).
+- Final Cut Pro has not been tested yet ([issue 90](https://github.com/alimek/magpiecut/issues/90)).
 
 ## Code
 
