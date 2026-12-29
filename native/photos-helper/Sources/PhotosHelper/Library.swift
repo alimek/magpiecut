@@ -24,7 +24,7 @@ private func name(of status: PHAuthorizationStatus) -> String {
 }
 
 /// Any fetch would show the permission prompt when access was never decided, so ask first.
-private func requireAccess() throws {
+func requireAccess() throws {
   switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
   case .authorized, .limited: return
   default: throw Failure(.accessDenied, "MagpieCut has no access to Photos")
@@ -157,7 +157,7 @@ private func mediaOptions() -> PHFetchOptions {
   return options
 }
 
-private func fetchAssets(_ localIdentifiers: [String]) -> [PHAsset] {
+func fetchAssets(_ localIdentifiers: [String]) -> [PHAsset] {
   all(PHAsset.fetchAssets(withLocalIdentifiers: localIdentifiers, options: mediaOptions()))
 }
 
