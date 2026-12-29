@@ -1,3 +1,4 @@
+import type { ChatDriver } from "./chat/turn.ts";
 import type {
   Brief,
   ToolOption,
@@ -48,6 +49,7 @@ export type PictureRequest = {
 
 /** An AI command-line tool on this computer. What it returns is untrusted until decoded. */
 export type AiTool = {
+  readonly chat?: ChatDriver;
   readonly ask: (
     request: AskRequest,
   ) => Effect.Effect<

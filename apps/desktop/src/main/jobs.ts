@@ -12,7 +12,7 @@ export function failure(cause: Cause.Cause<unknown>): DesktopError {
 }
 type Progress = Extract<JobEvent, { _tag: "Progress" }>;
 export type Report = (stage: Progress["stage"], done: number, total: number) => void;
-type DataEvent = Extract<JobEvent, { _tag: "CutReady" | "Described" | "Exported" }>;
+type DataEvent = Extract<JobEvent, { _tag: "Chat" | "CutReady" | "Described" | "Exported" }>;
 type Payload<T> = T extends DataEvent ? Omit<T, "jobId" | "kind"> : never;
 export type Publish = (event: Payload<DataEvent>) => void;
 export function jobs(
@@ -20,9 +20,16 @@ export function jobs(
   updates: { installing: () => boolean; setBusy: (busy: boolean) => void },
 ) {
   const active = new Map<string, Fiber.Fiber<void, unknown>>();
+  // Once an atomic project save starts it must finish. A late Cancel must never announce
+  // a rollback after the file has already been replaced.
+  const committing = new Set<string>();
   const start = (
     kind: JobEvent["kind"],
-    work: (report: Report, publish: Publish) => Effect.Effect<void, unknown>,
+    work: (
+      report: Report,
+      publish: Publish,
+      beginCommit: () => void,
+    ) => Effect.Effect<void, unknown>,
   ) =>
     Effect.gen(function* () {
       if (active.size || updates.installing()) {
@@ -37,11 +44,18 @@ export function jobs(
       const report: Report = (stage, done, total) =>
         publish({ _tag: "Progress", stage, done, total });
       const fiber = Effect.runFork(
-        Effect.yieldNow.pipe(Effect.andThen(() => work(report, publish))),
+        Effect.yieldNow.pipe(
+          Effect.andThen(() =>
+            work(report, publish, () => {
+              committing.add(jobId);
+            }),
+          ),
+        ),
       );
       active.set(jobId, fiber);
       updates.setBusy(true);
       fiber.addObserver((exit) => {
+        committing.delete(jobId);
         active.delete(jobId);
         updates.setBusy(false);
         if (Exit.isSuccess(exit)) {
@@ -86,8 +100,14 @@ export function jobs(
     cancel: (id: string) =>
       Effect.suspend(() => {
         const job = active.get(id);
-        return job ? Fiber.interrupt(job) : Effect.void;
+        return job && !committing.has(id) ? Fiber.interrupt(job) : Effect.void;
       }),
-    stop: () => Fiber.interruptAll([...active.values()]),
+    stop: () =>
+      Effect.forEach(
+        [...active],
+        ([id, job]) =>
+          committing.has(id) ? Fiber.await(job).pipe(Effect.asVoid) : Fiber.interrupt(job),
+        { discard: true },
+      ),
   };
 }

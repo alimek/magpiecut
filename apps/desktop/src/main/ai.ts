@@ -204,6 +204,17 @@ export function editing(
         : tools.find((item) => item.info.id === choices.pictures);
     return { tool, model: assignment.model, pictureTool };
   });
+  const editor = Effect.fnUntraced(function* (expected: Tool) {
+    const { tools, choices, preferences } = yield* withChoices(known);
+    const tool = tools.find((item) => item.info.id === expected);
+    if (!tool?.chat || shown?.plan?.tool !== expected || choices.plan?.tool !== expected) {
+      return yield* Effect.fail("ToolMissing" as const);
+    }
+    if (!(yield* approve(preferences, { role: "chat", tool: expected }))) {
+      return yield* Effect.fail("ConsentRequired" as const);
+    }
+    return { driver: tool.chat, model: choices.plan.model };
+  });
   const remember =
     (role: ToolRole) => (error: { readonly tool: ToolId; readonly message: string }) =>
       Effect.sync(() => {
@@ -420,6 +431,7 @@ export function editing(
     report("planning", 1, 1);
   });
   return {
+    editor,
     requestConsent,
     retryPictures,
     chooseTool,

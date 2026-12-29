@@ -17,3 +17,5 @@ export { findTools, discoverTools } from "./find-tools.ts";
 export { addPictures, planCut, reviseCut } from "./plan.ts";
 export type { PendingPictures, PlanOptions, Revision, ReviseOptions } from "./plan.ts";
 export type { AiTool, PictureRequest, ToolInfo } from "./tool.ts";
+export { chat } from "./chat/turn.ts";
+export type { ChatOptions } from "./chat/turn.ts";

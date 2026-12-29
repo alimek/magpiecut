@@ -10,6 +10,8 @@ export {
 } from "./components/button.tsx";
 export { Checkbox, type CheckboxProps } from "./components/checkbox.tsx";
 export {
+  ChatColumn,
+  type ChatColumnProps,
   Conversation,
   type ConversationAction,
   type ConversationChangeItem,
@@ -117,3 +119,25 @@ export { computeCheckedState, type CheckedState } from "./rules/selection.ts";
 export { HistoryPicker } from "./components/history-picker.tsx";
 export { CorrectionStatus } from "./components/correction-status.tsx";
 export { JobStatus } from "./components/job-status.tsx";
+export { ChatStep, ChatSteps, type ChatStepProps } from "./components/chat-step.tsx";
+export { ChatShot, ChatShots, type ChatShotProps } from "./components/chat-shot.tsx";
+export {
+  ChatAnswer,
+  ChatQuestion,
+  type ChatQuestionProps,
+  type ChatChoice,
+} from "./components/chat-question.tsx";
+export { MessageField, type MessageFieldProps } from "./components/message-field.tsx";
+export { LibraryProgress, type LibraryProgressProps } from "./components/library-progress.tsx";
+export {
+  TimedMoment,
+  MomentStrip,
+  type MomentTone,
+  type MomentSegment,
+  type TimedMomentProps,
+} from "./components/timed-moment.tsx";
+export {
+  TimelineEffect,
+  TimelineTransition,
+  type TimelineMarker,
+} from "./components/timeline-markers.tsx";

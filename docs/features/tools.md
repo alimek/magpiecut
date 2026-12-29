@@ -46,3 +46,9 @@ Before export show `use.allows`, required credits and affected lines and graphic
 ## Limits
 
 Only Claude Code, Codex and Antigravity are enabled for descriptions and planning. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Cloud speech, music, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
+
+## Film chat · Built
+
+Chat uses the planning tool. Its first turn asks separately for each destination because a chat can send the conversation, film settings, edits, selected descriptions and small frame copies. The app runs one private MCP server per turn. Its six operations are in [the chat contract](../../packages/core/src/chat.ts). No original paths or arbitrary file, command or network operations are part of that contract.
+
+Claude Code runs in restricted mode with an explicit tool list. Codex and Antigravity run in temporary homes linked to the CLI sign-in only. Codex also disables shell, browser, image generation, plugins and subagents. Its tool dispatcher can still list built-ins such as patching. The permission profile blocks writes and limits reads to the empty workspace. Antigravity loads the six tools eagerly from the temporary workspace.

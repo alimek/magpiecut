@@ -1,3 +1,4 @@
+import { Conversation } from "./chat.ts";
 import { Schema } from "effect";
 import { UseTerms } from "./voice.ts";
 import { AssetId, FrameRate, Framing, pictureFields } from "./media.ts";
@@ -150,6 +151,7 @@ export const Brief = Schema.Struct({
 export type Brief = typeof Brief.Type;
 
 export const Project = Schema.Struct({
+  conversation: Schema.optionalKey(Conversation),
   assetIds: Schema.Array(AssetId),
   brief: Brief,
   cuts: Schema.Array(Cut),
