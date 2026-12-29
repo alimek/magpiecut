@@ -1,0 +1,380 @@
+import { AssetId, ClipId, findCutProblems, framesToMs, msToFrames } from "@magpiecut/core";
+import type {
+  Brief,
+  Cut,
+  CutId,
+  CutProblem,
+  FrameRate,
+  MediaAsset,
+  Scene,
+  VideoClip,
+  VoiceLine,
+} from "@magpiecut/core";
+import { Schema } from "effect";
+
+/**
+ * The form in which AI writes a film. It lists shots in order with lengths in milliseconds, and we
+ * place them on the timeline, so it can't leave gaps or get frame numbers wrong.
+ */
+const draftFields = {
+  music: Schema.NullOr(
+    Schema.Struct({ description: Schema.String, tempoBpm: Schema.NullOr(Schema.Finite) }),
+  ),
+  scenes: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      name: Schema.String,
+      note: Schema.String,
+      shots: Schema.Array(
+        Schema.Struct({
+          durationMs: Schema.Finite,
+          item: Schema.String,
+          label: Schema.String,
+          startMs: Schema.Finite,
+        }),
+      ),
+      titles: Schema.Array(
+        Schema.Struct({
+          durationMs: Schema.Finite,
+          startMs: Schema.Finite,
+          style: Schema.Literals(["opening", "subtitle", "closing"]),
+          text: Schema.String,
+        }),
+      ),
+      voice: Schema.Array(Schema.Struct({ startMs: Schema.Finite, text: Schema.String })),
+    }),
+  ),
+};
+export const Draft = Schema.Struct(draftFields);
+export type Draft = typeof Draft.Type;
+
+export const RevisedDraft = Schema.Struct({
+  ...draftFields,
+  changes: Schema.Array(Schema.String),
+});
+
+/** AI sees short references instead of our identifiers. */
+export type Footage = ReadonlyMap<string, MediaAsset>;
+
+export type DraftContext = {
+  readonly createdAt: string;
+  readonly footage: Footage;
+  readonly frameRate: FrameRate;
+  readonly id: CutId;
+  readonly instruction: string;
+  /** The version this one is made from. Voice, music and pictures it already has are kept. */
+  readonly previous?: Cut | undefined;
+  readonly version: number;
+  readonly voiceLanguage: string;
+};
+
+/** An unhurried reading speed. */
+const SPOKEN_CHARACTERS_PER_SECOND = 15;
+
+const endOf = ({ durationFrames, startFrame }: Pick<VideoClip, "durationFrames" | "startFrame">) =>
+  startFrame + durationFrames;
+
+export const nextVersion = (cuts: ReadonlyArray<Cut>): number =>
+  Math.max(0, ...cuts.map(({ version }) => version)) + 1;
+
+const sceneRef = (index: number) => `s${index + 1}`;
+
+/**
+ * Lets clips keep their ID from the previous version, so a comparison shows what really changed.
+ * Each old clip is used once, and the first rule that finds one decides.
+ */
+const keepIds = <New extends object, Old extends { readonly id: ClipId }>(
+  clips: ReadonlyArray<New>,
+  old: ReadonlyArray<Old>,
+  rules: ReadonlyArray<(clip: New, old: Old) => boolean>,
+  newId: (index: number) => ClipId,
+): ReadonlyArray<New & { readonly id: ClipId }> => {
+  const free = new Set(old);
+  const kept = new Map<New, ClipId>();
+  for (const rule of rules) {
+    for (const clip of clips) {
+      const match = kept.has(clip) ? undefined : [...free].find((other) => rule(clip, other));
+      if (match) {
+        free.delete(match);
+        kept.set(clip, match.id);
+      }
+    }
+  }
+  return clips.map((clip, index) => ({ ...clip, id: kept.get(clip) ?? newId(index) }));
+};
+
+export const cutFromDraft = (draft: Draft, context: DraftContext): Cut => {
+  const { footage, frameRate, previous, version } = context;
+  const frames = (ms: number) => Math.max(0, msToFrames(ms, frameRate));
+  const clipId = (kind: string, index: number) => ClipId.make(`v${version}-${kind}-${index + 1}`);
+
+  const shots: Array<Omit<VideoClip, "id">> = [];
+  const scenes: Array<Scene> = [];
+  const oldScenes = new Map(previous?.scenes.map((scene, index) => [sceneRef(index), scene]));
+  let position = 0;
+  for (const scene of draft.scenes) {
+    const startFrame = position;
+    for (const shot of scene.shots) {
+      const asset = footage.get(shot.item);
+      const durationFrames = Math.max(1, frames(shot.durationMs));
+      shots.push({
+        // An invented reference stays as it is, for `findCutProblems` to report.
+        assetId: asset?.id ?? AssetId.make(shot.item),
+        durationFrames,
+        label: shot.label,
+        sourceInMs:
+          asset && asset.durationMs === undefined ? 0 : Math.max(0, Math.round(shot.startMs)),
+        startFrame: position,
+      });
+      position += durationFrames;
+    }
+    scenes.push({
+      durationFrames: Math.max(1, position - startFrame),
+      id: oldScenes.get(scene.id)?.id ?? clipId("scene", scenes.length),
+      name: scene.name,
+      note: scene.note,
+      startFrame,
+    });
+    oldScenes.delete(scene.id);
+  }
+  const video = keepIds(
+    shots,
+    previous?.video ?? [],
+    [
+      (shot, old) => shot.assetId === old.assetId && shot.sourceInMs === old.sourceInMs,
+      (shot, old) =>
+        shot.assetId === old.assetId &&
+        shot.sourceInMs < old.sourceInMs + framesToMs(old.durationFrames, frameRate) &&
+        old.sourceInMs < shot.sourceInMs + framesToMs(shot.durationFrames, frameRate),
+    ],
+    (index) => clipId("shot", index),
+  );
+  const filmEnd = position;
+  const starts = scenes.map(({ startFrame }) => startFrame);
+
+  const newTitles = draft.scenes.flatMap((scene, index) =>
+    scene.titles.map((title) => {
+      const startFrame = Math.min(
+        (starts[index] ?? 0) + frames(title.startMs),
+        Math.max(0, filmEnd - 1),
+      );
+      return {
+        durationFrames: Math.max(1, Math.min(frames(title.durationMs), filmEnd - startFrame)),
+        startFrame,
+        style: title.style,
+        text: title.text,
+      };
+    }),
+  );
+  const titles = keepIds(
+    newTitles,
+    previous?.titles ?? [],
+    [(title, old) => title.text === old.text, (title, old) => title.style === old.style],
+    (index) => clipId("title", index),
+  );
+
+  const recorded = new Map(previous?.voice.map((clip) => [clip.text, clip]));
+  const lines = draft.scenes.flatMap((scene, index) =>
+    scene.voice.map(({ startMs, text }) => ({
+      startFrame: (starts[index] ?? 0) + frames(startMs),
+      text,
+    })),
+  );
+  const spokenLines =
+    context.voiceLanguage === "none" ? [] : lines.filter(({ text }) => text.trim() !== "");
+  const voiceScript: ReadonlyArray<VoiceLine> = keepIds(
+    spokenLines
+      .toSorted((a, b) => a.startFrame - b.startFrame)
+      .map((line) => ({
+        ...line,
+        durationFrames:
+          recorded.get(line.text)?.durationFrames ??
+          Math.max(1, frames((line.text.length / SPOKEN_CHARACTERS_PER_SECOND) * 1000)),
+      })),
+    previous?.voiceScript ?? previous?.voice ?? [],
+    [(line, old) => line.text === old.text],
+    (index) => clipId("line", index),
+  );
+
+  const tempoBpm = Math.round(draft.music?.tempoBpm ?? 0);
+  const musicBrief = draft.music && {
+    description: draft.music.description,
+    ...(tempoBpm > 0 && { tempoBpm }),
+  };
+  // Music was picked for its brief, so a changed brief means different music.
+  const keepsMusic =
+    previous?.musicBrief?.description === musicBrief?.description &&
+    previous?.musicBrief?.tempoBpm === musicBrief?.tempoBpm;
+
+  // A picture stays with its scene, wherever that scene has moved.
+  const graphics = (previous?.scenes ?? []).flatMap((oldScene, oldIndex) => {
+    const scene = scenes[draft.scenes.findIndex(({ id }) => id === sceneRef(oldIndex))];
+    return (previous?.graphics ?? [])
+      .filter(({ startFrame }) => startFrame >= oldScene.startFrame && startFrame < endOf(oldScene))
+      .flatMap((graphic) => {
+        const startFrame = (scene?.startFrame ?? 0) + graphic.startFrame - oldScene.startFrame;
+        return scene && startFrame < endOf(scene)
+          ? [
+              {
+                ...graphic,
+                durationFrames: Math.min(graphic.durationFrames, filmEnd - startFrame),
+                startFrame,
+              },
+            ]
+          : [];
+      });
+  });
+
+  return {
+    createdAt: context.createdAt,
+    graphics,
+    id: context.id,
+    instruction: context.instruction,
+    music: (keepsMusic ? (previous?.music ?? []) : [])
+      .filter(({ startFrame }) => startFrame < filmEnd)
+      .map((clip) => ({
+        ...clip,
+        durationFrames: Math.min(clip.durationFrames, filmEnd - clip.startFrame),
+      })),
+    ...(musicBrief && { musicBrief }),
+    scenes,
+    titles,
+    version,
+    video,
+    voice: voiceScript.flatMap(({ startFrame, text }) => {
+      const clip = recorded.get(text);
+      return clip ? [{ ...clip, startFrame }] : [];
+    }),
+    voiceScript,
+  };
+};
+
+/** Shows AI a finished cut in the form it writes itself. */
+export const draftFromCut = (cut: Cut, footage: Footage, frameRate: FrameRate): Draft => {
+  const refs = new Map([...footage].map(([ref, { id }]) => [id, ref]));
+  const ms = (frames: number) => Math.round(framesToMs(frames, frameRate));
+  const scenes = cut.scenes.length > 0 ? cut.scenes : [{ name: "Film", note: "", startFrame: 0 }];
+  const inScene = <T extends { readonly startFrame: number }>(
+    clips: ReadonlyArray<T>,
+    index: number,
+  ) =>
+    clips
+      .filter(
+        ({ startFrame }) =>
+          (index === 0 || startFrame >= (scenes[index]?.startFrame ?? 0)) &&
+          startFrame < (scenes[index + 1]?.startFrame ?? Infinity),
+      )
+      .toSorted((a, b) => a.startFrame - b.startFrame);
+
+  return {
+    music: cut.musicBrief
+      ? {
+          description: cut.musicBrief.description,
+          tempoBpm: cut.musicBrief.tempoBpm ?? null,
+        }
+      : null,
+    scenes: scenes.map(({ name, note, startFrame }, index) => ({
+      id: sceneRef(index),
+      name,
+      note,
+      shots: inScene(cut.video, index).map((clip) => ({
+        durationMs: ms(clip.durationFrames),
+        item: refs.get(clip.assetId) ?? clip.assetId,
+        label: clip.label,
+        startMs: clip.sourceInMs,
+      })),
+      titles: inScene(cut.titles, index).map((title) => ({
+        durationMs: ms(title.durationFrames),
+        startMs: ms(title.startFrame - startFrame),
+        style: title.style,
+        text: title.text,
+      })),
+      voice: inScene(cut.voiceScript ?? cut.voice, index).map((line) => ({
+        startMs: ms(line.startFrame - startFrame),
+        text: line.text,
+      })),
+    })),
+  };
+};
+
+/** A blocking problem can't be rendered. The others only make a worse film. */
+export type DraftProblem = { readonly blocking: boolean; readonly message: string };
+
+const LENGTH_TOLERANCE = 0.1;
+/** Two cuts from the same video closer than this look like a mistake. */
+const SAME_SHOT_GAP_MS = 1000;
+
+const seconds = (value: number) => `${Math.round(value * 10) / 10} s`;
+
+export const findDraftProblems = (
+  draft: Draft,
+  cut: Cut,
+  footage: Footage,
+  frameRate: FrameRate,
+  lengthSeconds?: Brief["lengthSeconds"],
+): ReadonlyArray<DraftProblem> => {
+  const assets = new Map([...footage.values()].map((asset) => [asset.id, asset]));
+  const refs = new Map([...footage].map(([ref, { id }]) => [id, ref]));
+  const at = (frame: number) => seconds(framesToMs(frame, frameRate) / 1000);
+
+  const explain = (problem: CutProblem): string => {
+    switch (problem._tag) {
+      case "EmptyFilm":
+        return "The film has no shots.";
+      case "GapInVideo":
+        return `Nothing is on screen at ${at(problem.atFrame)}.`;
+      case "OverlappingVideo":
+        return `Two shots overlap at ${at(problem.atFrame)}.`;
+      case "PastEndOfSource": {
+        const length = assets.get(problem.assetId)?.durationMs;
+        return `A shot of ${refs.get(problem.assetId)} runs ${problem.overrunMs} ms past its end. startMs + durationMs may be at most ${length}.`;
+      }
+      case "UnknownAsset":
+        return `There is no footage called "${problem.assetId}".`;
+    }
+  };
+  const blocking = findCutProblems(cut, assets, frameRate).map(explain);
+  for (const scene of draft.scenes) {
+    if (scene.shots.length === 0) {
+      blocking.push(`Scene "${scene.name}" has no shots.`);
+    }
+  }
+
+  const other: Array<string> = [];
+  const filmFrames = Math.max(0, ...cut.video.map(endOf));
+  if (lengthSeconds !== undefined) {
+    const length = framesToMs(filmFrames, frameRate) / 1000;
+    if (Math.abs(length - lengthSeconds) > lengthSeconds * LENGTH_TOLERANCE) {
+      other.push(`The film lasts ${seconds(length)} instead of ${seconds(lengthSeconds)}.`);
+    }
+  }
+  for (const [index, clip] of cut.video.entries()) {
+    const before = cut.video[index - 1];
+    if (before?.assetId === clip.assetId) {
+      const length = (shot: VideoClip) => framesToMs(shot.durationFrames, frameRate);
+      const gap = Math.max(
+        clip.sourceInMs - before.sourceInMs - length(before),
+        before.sourceInMs - clip.sourceInMs - length(clip),
+      );
+      if (assets.get(clip.assetId)?.durationMs === undefined || gap < SAME_SHOT_GAP_MS) {
+        other.push(
+          `The shots before and after the cut at ${at(clip.startFrame)} both show the same part of ${refs.get(clip.assetId)}.`,
+        );
+      }
+    }
+  }
+  const script = cut.voiceScript ?? [];
+  for (const [index, line] of script.entries()) {
+    const limit = script[index + 1]?.startFrame ?? filmFrames;
+    if (endOf(line) > limit) {
+      other.push(
+        `The voice line "${line.text}" needs ${at(line.durationFrames)}, but has only ${at(Math.max(0, limit - line.startFrame))}.`,
+      );
+    }
+  }
+
+  return [
+    ...blocking.map((message) => ({ blocking: true, message })),
+    ...other.map((message) => ({ blocking: false, message })),
+  ];
+};

@@ -50,6 +50,17 @@ export const MusicClip = Schema.Struct({
 });
 export type MusicClip = typeof MusicClip.Type;
 
+/** A line of the voice-over. It becomes a `VoiceClip` once somebody, or a tool, has spoken it. */
+export const VoiceLine = Schema.Struct({ ...placement, text: Schema.String });
+export type VoiceLine = typeof VoiceLine.Type;
+
+/** What the music should be like, for whoever picks or makes it. */
+export const MusicBrief = Schema.Struct({
+  description: Schema.String,
+  tempoBpm: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+});
+export type MusicBrief = typeof MusicBrief.Type;
+
 export const Scene = Schema.Struct({ ...placement, name: Schema.String, note: Schema.String });
 export type Scene = typeof Scene.Type;
 
@@ -61,11 +72,14 @@ export const Cut = Schema.Struct({
   /** What the user asked for to get this version. */
   instruction: Schema.String,
   music: Schema.Array(MusicClip),
+  musicBrief: Schema.optionalKey(MusicBrief),
   scenes: Schema.Array(Scene),
   titles: Schema.Array(TitleClip),
   version: Schema.Int.check(Schema.isGreaterThan(0)),
   video: Schema.Array(VideoClip),
   voice: Schema.Array(VoiceClip),
+  /** Every line of the voice-over, whether or not it has been spoken yet. */
+  voiceScript: Schema.optionalKey(Schema.Array(VoiceLine)),
 });
 export type Cut = typeof Cut.Type;
 

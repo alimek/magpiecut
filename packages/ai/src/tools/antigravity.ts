@@ -1,0 +1,167 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { Effect, Schema } from "effect";
+import { InvalidAnswer, ToolFailed } from "../errors.ts";
+import { runProcess } from "../process.ts";
+import type { AiTool } from "../tool.ts";
+import {
+  collectPicture,
+  copyPictures,
+  decodeLines,
+  failure,
+  picturePrompt,
+  temporaryFolder,
+} from "./shared.ts";
+
+/** Checked against Antigravity CLI 1.6.4. https://antigravity.google/docs/cli/headless/ */
+export const antigravityOptions = [
+  "agent",
+  "disable-slash-commands",
+  "input-format",
+  "json-schema",
+  "no-server",
+  "sandbox",
+  "settings",
+].map((option) => `--${option}`);
+
+const AGENT = "magpiecut";
+
+/** Permissions can't turn off web search or subagents. An agent that lists its tools can. */
+const agentFile = (tools: ReadonlyArray<string>) => `---
+name: ${AGENT}
+description: Answers one request from MagpieCut
+tools:
+${tools.map((name) => `  - ${name}`).join("\n")}
+mainAgent: true
+excludeDefaultComponents: true
+inheritMcp: false
+---
+You answer one request from a film editing app.
+`;
+
+/** For this run only. These replace the user's own permission rules, which may be wider. */
+const settings = (folder: string) => ({
+  agentMode: "",
+  allowNonWorkspaceAccess: false,
+  enableTerminalSandbox: true,
+  permissions: {
+    allow: [`read_file(${folder})`],
+    deny: ["write_file(*)", "command(*)", "read_url(*)", "execute_url(*)", "mcp(*)"],
+  },
+  sharedServer: "off",
+  toolPermission: "request-review",
+});
+
+const Event = Schema.Union([
+  Schema.Struct({
+    event: Schema.Literal("init"),
+    init: Schema.Struct({ model: Schema.String }),
+  }),
+  Schema.Struct({
+    event: Schema.Literal("result"),
+    result: Schema.Struct({
+      conversation_id: Schema.String,
+      error: Schema.optionalKey(Schema.String),
+      status: Schema.String,
+      structured_output: Schema.optionalKey(Schema.Unknown),
+    }),
+  }),
+]);
+
+const tool = "antigravity";
+
+const run = Effect.fnUntraced(function* (options: {
+  readonly args: ReadonlyArray<string>;
+  readonly command: string;
+  readonly folder: string;
+  readonly prompt: string;
+  readonly timeoutMs: number;
+  readonly tools: ReadonlyArray<string>;
+}) {
+  const agents = join(options.folder, ".agents/agents");
+  yield* Effect.tryPromise({
+    catch: (error) => new ToolFailed({ message: String(error), tool }),
+    try: async () => {
+      await mkdir(agents, { recursive: true });
+      await writeFile(join(agents, `${AGENT}.md`), agentFile(options.tools));
+    },
+  });
+  const result = yield* runProcess({
+    args: [
+      "--agent",
+      AGENT,
+      "--settings",
+      JSON.stringify(settings(options.folder)),
+      "--sandbox",
+      "--no-server",
+      "--disable-slash-commands",
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      ...options.args,
+    ],
+    command: options.command,
+    cwd: options.folder,
+    stdin: `${JSON.stringify({ event: "user", message: { content: options.prompt } })}\n`,
+    timeoutMs: options.timeoutMs,
+    tool,
+  });
+  const events = decodeLines(Event, result.stdout);
+  const answer = events.findLast((event) => event.event === "result")?.result;
+  if (answer?.status !== "SUCCESS") {
+    return yield* failure(tool, result, answer?.error);
+  }
+  return { ...answer, model: events.find((event) => event.event === "init")?.init.model };
+});
+
+export const askAntigravity = (command: string): AiTool["ask"] =>
+  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, timeoutMs }) {
+    const folder = yield* temporaryFolder(tool);
+    const copies = yield* copyPictures(tool, pictures, folder);
+    // It takes no attached pictures, so it opens them itself.
+    const list = copies.map(({ path }, index) => `${index + 1}. ${path}`).join("\n");
+    const answer = yield* run({
+      args: [
+        "--json-schema",
+        JSON.stringify(jsonSchema),
+        ...(model === undefined ? [] : ["--model", model]),
+      ],
+      command,
+      folder,
+      prompt:
+        copies.length === 0
+          ? prompt
+          : `First open every one of these pictures with read_file:\n${list}\n\n${prompt}`,
+      timeoutMs,
+      tools: copies.length === 0 ? ["finish"] : ["read_file", "finish"],
+    });
+    if (answer.structured_output === undefined) {
+      return yield* new InvalidAnswer({ message: "The answer was not JSON.", tool });
+    }
+    return { answer: answer.structured_output, model: answer.model ?? model ?? tool };
+  }, Effect.scoped);
+
+export const makePictureWithAntigravity = (
+  command: string,
+  timeoutMs: number,
+): AiTool["makePicture"] =>
+  Effect.fnUntraced(function* (request) {
+    const { conversation_id: conversation } = yield* run({
+      args: [],
+      command,
+      folder: yield* temporaryFolder(tool),
+      prompt: picturePrompt(request),
+      timeoutMs,
+      tools: ["generate_image"],
+    });
+    if (!/^[\da-f-]+$/iu.test(conversation)) {
+      return yield* new InvalidAnswer({ message: "The tool did not name its conversation.", tool });
+    }
+    return yield* collectPicture(
+      tool,
+      join(homedir(), ".gemini/antigravity-cli/brain", conversation),
+      request.folder,
+    );
+  }, Effect.scoped);
