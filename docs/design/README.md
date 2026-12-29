@@ -117,7 +117,6 @@ From the design system:
 | FilterChips            | [20:311](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-311)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
 | FilterChip             | [20:286](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=20-286)   | [`filter-chips.tsx`](../../packages/ui/src/components/filter-chips.tsx)           |
 | Logo mark (`LogoMark`) | [50:8064](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=50-8064) | [`logo-mark.tsx`](../../packages/ui/src/components/logo-mark.tsx)                 |
-| MediaGrid              | [28:1101](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-1101) | [`media-grid.tsx`](../../packages/ui/src/components/media-grid.tsx)               |
 | MediaThumbnail         | [28:846](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=28-846)   | [`media-thumbnail.tsx`](../../packages/ui/src/components/media-thumbnail.tsx)     |
 | Menu                   | [23:575](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-575)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |
 | MenuItem               | [23:517](https://www.figma.com/design/hOBiYt1U22nvW8BTlJjS9d/?node-id=23-517)   | [`menu.tsx`](../../packages/ui/src/components/menu.tsx)                           |

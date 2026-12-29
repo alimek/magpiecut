@@ -1,4 +1,4 @@
-import { Profiler, useMemo, useRef, useState } from "react";
+import { Profiler, useRef, useState } from "react";
 import {
   AlertCircleIcon,
   ArrowUpIcon,
@@ -25,7 +25,6 @@ import {
   InfoIcon,
   LockIcon,
   LogoMark,
-  MediaGrid,
   MediaThumbnail,
   Menu,
   MinusIcon,
@@ -56,13 +55,7 @@ import {
   computeCheckedState,
   createToastController,
 } from "../src/index.ts";
-import type {
-  ConversationMessage,
-  MediaGridItem,
-  MenuEntry,
-  TimelineClip,
-  TimelineTrack,
-} from "../src/index.ts";
+import type { ConversationMessage, MenuEntry, TimelineClip, TimelineTrack } from "../src/index.ts";
 import { SceneArt, generateWaveform } from "./artwork.tsx";
 
 const TOKEN_SWATCHES = [
@@ -364,35 +357,6 @@ export function App() {
   const [exportFcp, setExportFcp] = useState(false);
   const [selectedSidebarRow, setSelectedSidebarRow] = useState("ridge");
 
-  // MediaGrid state (10,000 synthetic items)
-  const [gridMode, setGridMode] = useState<DemoViewMode>("ready");
-  const [selectedMediaIds, setSelectedMediaIds] = useState<Array<string>>([
-    "item-00001",
-    "item-00002",
-  ]);
-
-  const tenThousandItems = useMemo<ReadonlyArray<MediaGridItem>>(() => {
-    const kinds = ["coast", "landscape", "campfire", "aurora"] as const;
-    return Array.from({ length: 10_000 }, (_, index) => {
-      const num = index + 1;
-      const id = `item-${String(num).padStart(5, "0")}`;
-      const isPhoto = index % 5 === 0;
-      const minutes = Math.floor(((index * 17) % 120) / 60);
-      const seconds = (index * 17) % 60;
-      return {
-        id,
-        label: `Clip ${num}`,
-        media: <SceneArt seed={index} variant={kinds[index % kinds.length] ?? "landscape"} />,
-        duration: isPhoto ? "Photo" : `${minutes}:${String(seconds).padStart(2, "0")}`,
-        ...(index % 3 === 0 ? { badge: "Described" } : null),
-        caption: `Synthetic shot #${num}`,
-        subcaption: isPhoto ? `IMG_${1000 + num}.HEIC` : `CLIP_${1000 + num}.MOV`,
-        cloud: index % 4 === 0,
-        highlighted: index === 3,
-      };
-    });
-  }, []);
-
   // Conversation state
   const [versionTab, setVersionTab] = useState("v2");
   const [convMode, setConvMode] = useState<DemoViewMode>("ready");
@@ -458,7 +422,7 @@ export function App() {
             ["#tokens", "Tokens"],
             ["#controls", "Controls"],
             ["#overlays", "Overlays"],
-            ["#media", "Media Grid (10k)"],
+            ["#media", "Media thumbnails"],
             ["#conversation", "Conversation"],
             ["#timeline", "Timeline"],
             ["#icons", "Icons"],
@@ -915,15 +879,12 @@ export function App() {
           </div>
         </section>
 
-        {/* 4. Media Thumbnails & 10,000-item Virtualized Media Grid */}
+        {/* 4. Media thumbnails */}
         <section id="media" className="flex scroll-mt-16 flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-2">
-            <h2 className="m-0 text-lg font-semibold">
-              Media Thumbnails & 10,000-Item Virtualized Grid
-            </h2>
+            <h2 className="m-0 text-lg font-semibold">Media thumbnails</h2>
             <p className="m-0 text-sm text-secondary">
-              Click to select, Shift+Click or Shift+Arrows for range selection, ⌘/Ctrl+Click to
-              toggle, ⌘/Ctrl+A to select all.
+              How one photo or video looks in each state.
             </p>
           </div>
 
@@ -959,40 +920,6 @@ export function App() {
             <MediaThumbnail loading caption="Loading" />
             <MediaThumbnail error="Preview unavailable" caption="Error state" />
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2 text-sm text-secondary">
-            <span>
-              <strong className="text-ink">{selectedMediaIds.length.toLocaleString()}</strong> of{" "}
-              <strong className="text-ink">{tenThousandItems.length.toLocaleString()}</strong> items
-              selected
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl
-                ariaLabel="Media grid state"
-                value={gridMode}
-                onValueChange={(v) => setGridMode(toDemoViewMode(v))}
-                options={[
-                  { value: "ready", label: "10,000 items" },
-                  { value: "loading", label: "Loading" },
-                  { value: "empty", label: "Empty" },
-                  { value: "error", label: "Error" },
-                ]}
-              />
-              <Button size="sm" variant="ghost" onClick={() => setSelectedMediaIds([])}>
-                Clear selection
-              </Button>
-            </div>
-          </div>
-
-          <MediaGrid
-            ariaLabel="Synthetic media library"
-            items={gridMode === "empty" ? [] : tenThousandItems}
-            selectedIds={selectedMediaIds}
-            onSelectedIdsChange={setSelectedMediaIds}
-            loading={gridMode === "loading"}
-            {...(gridMode === "error" ? { error: "Could not load library preview." } : null)}
-            height={380}
-          />
         </section>
 
         {/* 5. Conversation */}
