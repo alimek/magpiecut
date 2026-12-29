@@ -1,7 +1,7 @@
 export type { VideoPart } from "./moments.ts";
 export { setToolTemporaryRoot } from "./tools/shared.ts";
 export { needsDescription } from "@magpiecut/core";
-export { describeFootage } from "./describe.ts";
+export { describeFootage, requestSize } from "./describe.ts";
 export type { DescribeOptions, Frame } from "./describe.ts";
 export { FootageNotDescribed, InvalidAnswer, ToolFailed, ToolId, ToolTimedOut } from "./errors.ts";
 export { toolGuideUrl, toolGuides, toolOptions } from "./catalog.ts";

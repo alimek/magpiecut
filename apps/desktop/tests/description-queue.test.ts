@@ -2,7 +2,7 @@ import { FootageNotDescribed, ToolFailed, ToolTimedOut } from "@magpiecut/ai";
 import { AssetId } from "@magpiecut/core";
 import type { LibraryEntry } from "@magpiecut/core";
 import { describe, expect, it } from "vite-plus/test";
-import { descriptionRun, recoverRun } from "../src/main/description-queue.ts";
+import { descriptionRequests, recoverRun } from "../src/main/description-queue.ts";
 
 const options = { tool: "claude", quality: "automatic", language: "en" } as const;
 const a = AssetId.make("a"),
@@ -26,38 +26,60 @@ const entry = (
   },
 });
 
-describe("a short library run", () => {
-  it("fills both requests, skips blocked items, and keeps download consent separate from quality", () => {
-    const others = Array.from({ length: 10 }, (_, i) => entry(AssetId.make(String(i))));
-    const entries = [
-      entry(a),
-      entry(b, "cloud", true),
-      entry(c, "waiting", true),
-      entry(AssetId.make("broken"), "failed"),
-      ...others,
-    ];
-    const automatic = descriptionRun(options, entries);
-    expect(automatic.ids).toEqual([a, c, ...others.slice(0, 6).map((row) => row.item.id)]);
-    expect(automatic.downloads).toEqual(new Set([c]));
-    expect(automatic.options.quality).toBe("automatic");
-    const high = descriptionRun({ ...options, quality: "high", language: "pl" }, entries);
-    expect(high.ids).toEqual([a, c]);
-    expect(high.options).toMatchObject({ quality: "high", language: "pl" });
-    expect(high.downloads).toEqual(new Set([c]));
-    const own = descriptionRun({ ...options, tool: "own" }, entries);
-    expect(own.ids).toEqual([a, c]);
-    expect(own.options.quality).toBe("automatic");
+const video = (id: AssetId): LibraryEntry => ({
+  status: "waiting",
+  item: { ...entry(id).item, kind: "video", durationMs: 125_000 },
+});
+/** Answers like the library database: waiting items of one kind, after the last one taken. */
+const queue = (entries: ReadonlyArray<LibraryEntry>) =>
+  descriptionRequests((media, limit, afterId) =>
+    entries
+      .filter(
+        ({ item, status }) =>
+          status === "waiting" && (item.kind === "video") === (media === "video"),
+      )
+      .filter(({ item }) => afterId === undefined || item.id > afterId)
+      .slice(0, limit),
+  );
+const ids = (letters: string) => Array.from(letters, (letter) => AssetId.make(letter));
+
+describe("sharing out the library", () => {
+  it("fills a request with photos even when videos lie between them", () => {
+    const next = queue(
+      ids("abcdefghijkl").map((id) => ("bdf".includes(id) ? video(id) : entry(id))),
+    );
+    expect(next(options)?.ids).toEqual(ids("b"));
+    expect(next(options)?.ids).toEqual(ids("d"));
+    expect(next(options)?.ids).toEqual(ids("f"));
+    expect(next(options)?.ids).toEqual(ids("aceghijk"));
+    expect(next(options)?.ids).toEqual(ids("l"));
+    expect(next(options)).toBeUndefined();
   });
-  it("leaves room for only one other request when a video is in progress", () => {
-    const video = (id: AssetId): LibraryEntry => ({
-      status: "waiting",
-      item: { ...entry(id).item, kind: "video", durationMs: 125_000 },
-    });
-    const stills = Array.from({ length: 5 }, (_, i) => entry(AssetId.make(String(i))));
-    const quick = descriptionRun({ ...options, quality: "quick" }, [video(a), ...stills]);
-    expect(quick.ids).toEqual([a, ...stills.slice(0, 4).map((row) => row.item.id)]);
-    expect(descriptionRun(options, [entry(a), video(b), entry(c)]).ids).toEqual([a, b]);
-    expect(descriptionRun(options, [video(a), video(b), video(c)]).ids).toEqual([a, b]);
+
+  it("starts another video beside the photos once one is finished", () => {
+    const next = queue([
+      ...ids("abcx").map(video),
+      ...ids("defghijklmnopqrstuvw").map((id) => entry(id)),
+    ]);
+    const first = next(options);
+    expect(next(options)?.ids).toEqual(ids("b"));
+    expect(next(options)?.ids).toEqual(ids("c"));
+    expect(next(options)?.ids).toHaveLength(8);
+    first?.finish();
+    expect(next(options)?.ids).toEqual(ids("x"));
+  });
+
+  it("sends fewer items at a time in high quality and to the user's own model", () => {
+    const entries = ids("abcdefgh").map((id) => entry(id));
+    expect(queue(entries)({ ...options, quality: "high" })?.ids).toHaveLength(4);
+    expect(queue(entries)({ ...options, tool: "own" })?.ids).toEqual([a]);
+  });
+
+  it("downloads only the items approved for it", () => {
+    const next = queue([entry(a), entry(b, "cloud", true), entry(c, "waiting", true)]);
+    const request = next(options);
+    expect(request?.ids).toEqual([a, c]);
+    expect(request?.downloads).toEqual(new Set([c]));
   });
 });
 

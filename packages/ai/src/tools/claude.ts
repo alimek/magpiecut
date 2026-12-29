@@ -22,6 +22,7 @@ const LOCKED_DOWN = [
 
 export const claudeOptions = [
   ...LOCKED_DOWN.filter((option) => option.startsWith("--")),
+  "--effort",
   "--input-format",
   "--json-schema",
   "--system-prompt",
@@ -44,20 +45,24 @@ const Event = Schema.Union([
 const tool = "claude";
 
 export const askClaude = (command: string): AiTool["ask"] =>
-  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, timeoutMs }) {
+  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, thinking, timeoutMs }) {
     const folder = yield* temporaryFolder(tool);
     const copies = yield* copyPictures(tool, pictures, folder);
-    const images = yield* Effect.forEach(copies, ({ path, type }) =>
+    // Without a number beside each picture the model can mix up which one is which.
+    const images = yield* Effect.forEach(copies, ({ path, type }, index) =>
       Effect.tryPromise({
         catch: (error) => new ToolFailed({ message: String(error), tool }),
-        try: async () => ({
-          source: {
-            data: await readFile(path, "base64"),
-            media_type: `image/${type}`,
-            type: "base64",
+        try: async () => [
+          { text: `Picture ${index + 1}:`, type: "text" },
+          {
+            source: {
+              data: await readFile(path, "base64"),
+              media_type: `image/${type}`,
+              type: "base64",
+            },
+            type: "image",
           },
-          type: "image",
-        }),
+        ],
       }),
     );
     const result = yield* runProcess({
@@ -74,11 +79,12 @@ export const askClaude = (command: string): AiTool["ask"] =>
         "--system-prompt",
         "You answer one request from a film editing app.",
         ...(model === undefined ? [] : ["--model", model]),
+        ...(thinking === undefined ? [] : ["--effort", thinking]),
       ],
       command,
       cwd: folder,
       stdin: `${JSON.stringify({
-        message: { content: [...images, { text: prompt, type: "text" }], role: "user" },
+        message: { content: [...images.flat(), { text: prompt, type: "text" }], role: "user" },
         type: "user",
       })}\n`,
       timeoutMs,

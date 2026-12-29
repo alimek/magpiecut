@@ -143,8 +143,8 @@ export function editing(
   ask: (consent: Consent) => Effect.Effect<boolean, "StorageFailed">,
 ) {
   setToolTemporaryRoot(scratch);
-  // A film and the library may ask for the same note. Recheck it inside this permit.
-  const descriptions = Semaphore.makeUnsafe(1);
+  // Pictures of the next items are prepared while these requests wait for an answer.
+  const requests = Semaphore.makeUnsafe(8);
   const failures = new Map<ToolRole, Failure>();
   let found: Effect.Success<ReturnType<typeof discoverTools>> | undefined;
   const discover = discoverTools(audioHelper).pipe(
@@ -332,16 +332,20 @@ export function editing(
       }
     }
     const loadFrames = descriptionFrames(library, scratch, audioHelper, downloads, language);
-    yield* describeFootage(tool, {
-      assets,
-      existing,
-      loadFrames: (asset, input, part) =>
-        loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
-      onProgress: onPart,
-      ...((model !== "default" || tool.info.id === "own") && { model }),
-      quality,
-      language,
-    }).pipe(
+    const ask: typeof tool.ask = (request) => requests.withPermit(tool.ask(request));
+    yield* describeFootage(
+      { ...tool, ask },
+      {
+        assets,
+        existing,
+        loadFrames: (asset, input, part) =>
+          loadFrames(asset, input, part).pipe(Effect.tap(() => store.checkFile(asset.id))),
+        onProgress: onPart,
+        ...((model !== "default" || tool.info.id === "own") && { model }),
+        quality,
+        language,
+      },
+    ).pipe(
       Stream.runForEach((description) =>
         Effect.gen(function* () {
           yield* store.saveDescription(description);
@@ -352,7 +356,7 @@ export function editing(
       Effect.tapErrorTag("ToolFailed", remember("describe")),
       Effect.tapErrorTag("ToolTimedOut", remember("describe")),
     );
-  }, Semaphore.withPermit(descriptions));
+  });
   // A retry can only reuse the failed prompt and the same shot in the same version.
   type Picture = { shotId: ClipId; description: string };
   const pendingPictures = new Map<string, Picture>();

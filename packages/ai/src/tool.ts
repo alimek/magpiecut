@@ -31,6 +31,8 @@ export type AskRequest = {
   readonly jsonSchema: object;
   /** One of the tool's own model names. The tool decides when it is missing. */
   readonly model?: string | undefined;
+  /** How long to think first. The tool decides when it is missing. */
+  readonly thinking?: "low";
   /** Absolute paths of JPEG, PNG or WebP files, in the order the prompt talks about them. */
   readonly pictures: ReadonlyArray<string>;
   readonly prompt: string;

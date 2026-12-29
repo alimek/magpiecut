@@ -1,42 +1,58 @@
-import { toolFailureReason } from "@magpiecut/ai";
+import { requestSize, toolFailureReason } from "@magpiecut/ai";
 import type { FootageNotDescribed, ToolFailed, ToolTimedOut } from "@magpiecut/ai";
 import type { AssetId, DescribingOptions, LibraryEntry, PauseReason } from "@magpiecut/core";
 
-// Match describeFootage: own models have a context limit and get one item per request.
-const requestSize = (options: DescribingOptions) =>
-  options.quality === "high" || options.tool === "own" ? 1 : 4;
-const concurrent = 2;
-export const runLimit = (options: DescribingOptions) => concurrent * requestSize(options);
+/** How many requests the queue prepares at once. A model on this Mac answers them one by one. */
+export const requestsAtOnce = (options: DescribingOptions) => (options.tool === "own" ? 2 : 10);
+// Videos take longest. Photos keep most of the places, so a few long videos can't hold them up.
+const videosBesidePhotos = 3;
 
-/** One snapshot of the queue settings per run. A change interrupts it before the next snapshot. */
-export function descriptionRun(options: DescribingOptions, entries: ReadonlyArray<LibraryEntry>) {
-  const items: Array<LibraryEntry["item"]> = [];
-  let requests = 0;
-  let room = 0;
-  for (const { item, status } of entries) {
-    if (status !== "waiting") {
-      continue;
+type Waiting = (
+  media: "photo" | "video",
+  limit: number,
+  afterId: AssetId | undefined,
+) => ReadonlyArray<LibraryEntry>;
+
+/**
+ * Hands out one request at a time: photos together, or one video. It goes through the library
+ * once, so an item that stays waiting can't come back in the same pass.
+ */
+export function descriptionRequests(waiting: Waiting) {
+  const after: { photo?: AssetId; video?: AssetId } = {};
+  let videos = 0;
+  const take = (media: "photo" | "video", options: DescribingOptions) => {
+    const limit = media === "video" ? 1 : requestSize(options.quality, options.tool === "own");
+    const items = waiting(media, limit, after[media]).map(({ item }) => item);
+    const last = items.at(-1);
+    if (!last) {
+      return undefined;
     }
-    const single = item.kind === "video";
-    if (single || room === 0) {
-      if (requests === concurrent) {
-        break;
-      }
-      requests++;
-      room = single ? 1 : requestSize(options);
+    after[media] = last.id;
+    if (media === "video") {
+      videos++;
     }
-    items.push(item);
-    room--;
-  }
-  return {
-    options,
-    ids: items.map((item) => item.id),
-    // A cloud item is waiting only after its individual approval.
-    downloads: new Set(
-      items.flatMap((item) => (item.availability === "cloudOnly" ? [item.id] : [])),
-    ),
+    return {
+      options,
+      ids: items.map(({ id }) => id),
+      // A cloud item is waiting only after its individual approval.
+      downloads: new Set(
+        items.flatMap((item) => (item.availability === "cloudOnly" ? [item.id] : [])),
+      ),
+      finish: () => {
+        if (media === "video") {
+          videos--;
+        }
+      },
+    };
   };
+  return (options: DescribingOptions) =>
+    (videos < Math.min(videosBesidePhotos, requestsAtOnce(options) - 1)
+      ? take("video", options)
+      : undefined) ??
+    take("photo", options) ??
+    take("video", options);
 }
+export type DescriptionRequest = NonNullable<ReturnType<ReturnType<typeof descriptionRequests>>>;
 
 type Recovery = {
   failed: ReadonlyArray<AssetId>;

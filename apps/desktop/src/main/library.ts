@@ -1,8 +1,9 @@
 import { basename } from "node:path";
-import { descriptionRun, runLimit, recoverRun } from "./description-queue";
+import { descriptionRequests, recoverRun, requestsAtOnce } from "./description-queue";
+import type { DescriptionRequest } from "./description-queue";
 import type { AssetId, DescribingOptions, MediaAsset, PauseReason } from "@magpiecut/core";
 import type { MediaLibrary } from "@magpiecut/photos";
-import { Cause, Effect, Exit, Fiber } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import type { editing } from "./ai";
 import { database } from "./library-db";
 import type { Source } from "./library-db";
@@ -53,11 +54,13 @@ export function libraryService(
   const { db } = store;
   const inspect = scan(store, media);
   const progress = new Map<AssetId, number>();
-  let current: ReadonlyArray<AssetId> = [];
+  /** What each running request still has to describe, and how to stop it. */
+  const running = new Set<{ ids: ReadonlyArray<AssetId>; stop: Deferred.Deferred<void> }>();
   let worker: Fiber.Fiber<void, unknown> | undefined;
   let scanning: Fiber.Fiber<void, unknown> | undefined;
   let stopped = false;
   let rescan = false;
+  let read = false;
   let again = false;
   const listed = new Set<string>();
   const watchers = new Map<string, Fiber.Fiber<void, unknown>>();
@@ -74,15 +77,14 @@ export function libraryService(
       sendChange();
     }, 250);
   };
-  const setCurrent = (ids: ReadonlyArray<AssetId>) => {
-    current = ids;
-    for (const id of progress.keys()) {
-      if (!ids.includes(id)) {
-        progress.delete(id);
-      }
-    }
-    notify();
-  };
+  /** An item that left the library must stop being sent. Other requests go on. */
+  const stopRemoved = Effect.suspend(() =>
+    Effect.forEach(
+      [...running].filter(({ ids }) => ids.some((id) => !db.waiting(id))),
+      ({ stop }) => Deferred.succeed(stop, undefined),
+      { discard: true },
+    ),
+  );
   const pause = (reason: PauseReason) =>
     database(() => {
       db.pause(reason);
@@ -110,37 +112,56 @@ export function libraryService(
 
   let consecutive = 0;
   const attempt = Effect.fnUntraced(function* (
-    run: ReturnType<typeof descriptionRun>,
+    request: DescriptionRequest,
     ids: ReadonlyArray<AssetId>,
     isolated: boolean,
   ) {
+    const { options, downloads } = request;
     const waiting = yield* database(() => ids.filter(db.waiting));
     if (!waiting.length) {
       return [];
     }
-    progress.clear();
-    setCurrent(waiting);
+    const job = { ids: waiting, stop: yield* Deferred.make<void>() };
+    const finished = (id: AssetId) => {
+      job.ids = job.ids.filter((other) => other !== id);
+      progress.delete(id);
+      notify();
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        running.add(job);
+        notify();
+      }),
+      () =>
+        Effect.sync(() => {
+          running.delete(job);
+          job.ids.forEach(finished);
+        }),
+    );
     const assets = (yield* Effect.forEach(waiting, prepare, { concurrency: 4 })).flat();
-    setCurrent(assets.map((asset) => asset.id));
+    const ready = new Set(assets.map((asset) => asset.id));
+    waiting.filter((id) => !ready.has(id)).forEach(finished);
     if (!assets.length) {
       return [];
     }
     const result = yield* Effect.result(
-      ai.describe(
-        assets,
-        run.options.quality,
-        run.options.language,
-        (done) => {
-          consecutive = 0;
-          setCurrent(current.filter((id) => id !== done));
-        },
-        run.downloads,
-        run.options.tool,
-        (id, fraction) => {
-          progress.set(id, fraction);
-          notify();
-        },
-      ),
+      ai
+        .describe(
+          assets,
+          options.quality,
+          options.language,
+          (done) => {
+            consecutive = 0;
+            finished(done);
+          },
+          downloads,
+          options.tool,
+          (id, fraction) => {
+            progress.set(id, fraction);
+            notify();
+          },
+        )
+        .pipe(Effect.raceFirst(Deferred.await(job.stop))),
     );
     if (result._tag === "Success") {
       consecutive = 0;
@@ -149,13 +170,13 @@ export function libraryService(
     const error = result.failure;
     if (typeof error === "string") {
       if (error === "ToolMissing") {
-        yield* pause(yield* ai.describeBlock(run.options.tool));
+        yield* pause(yield* ai.describeBlock(options.tool));
       } else {
         yield* pause(error === "ConsentRequired" ? "consentRequired" : "storage");
       }
       return [];
     }
-    const unfinished = yield* database(() => current.filter(db.waiting));
+    const unfinished = yield* database(() => job.ids.filter(db.waiting));
     const recovery = recoverRun(error, unfinished, isolated, consecutive);
     consecutive = recovery.consecutive;
     yield* database(() => recovery.failed.forEach(db.fail));
@@ -163,37 +184,45 @@ export function libraryService(
       yield* pause(recovery.pause);
     }
     return recovery.retry;
+  }, Effect.scoped);
+  const active = Effect.gen(function* () {
+    const { paused, options } = yield* database(db.settings);
+    return stopped || paused ? null : options;
   });
   const run = Effect.gen(function* () {
-    let afterId: AssetId | undefined;
-    while (!stopped && !scanning) {
-      const { paused, options } = yield* database(db.settings);
-      if (paused || !options) {
-        return;
-      }
-      const batch = yield* database(() =>
-        descriptionRun(
-          options,
-          db.list({ status: "waiting", limit: runLimit(options), ...(afterId && { afterId }) }),
-        ),
-      );
-      if (!batch.ids.length) {
-        return;
-      }
-      afterId = batch.ids.at(-1);
-      const retry = yield* attempt(batch, batch.ids, false);
-      for (const id of retry) {
-        if ((yield* database(db.settings)).paused) {
+    const first = yield* active;
+    if (!first) {
+      return;
+    }
+    const next = descriptionRequests((media, limit, afterId) =>
+      db.list({ status: "waiting", media, limit, ...(afterId && { afterId }) }),
+    );
+    // Each place takes the next request as soon as it is free, so a long video holds up only one.
+    const work = Effect.gen(function* () {
+      for (let options = yield* active; options; options = yield* active) {
+        const settings = options;
+        const request = yield* database(() => next(settings));
+        if (!request) {
           return;
         }
-        yield* attempt(batch, [id], true);
+        for (const id of yield* attempt(request, request.ids, false)) {
+          if (!(yield* active)) {
+            return;
+          }
+          yield* attempt(request, [id], true);
+        }
+        request.finish();
+        yield* Effect.yieldNow;
       }
-      setCurrent([]);
-      yield* Effect.yieldNow;
-    }
+    });
+    yield* Effect.all(
+      Array.from({ length: requestsAtOnce(first) }, () => work),
+      { concurrency: "unbounded", discard: true },
+    );
   });
   const kick = () => {
-    if (stopped || scanning) {
+    // The first reading finds what changed while the app was closed. Later ones don't hold the queue.
+    if (stopped || !read) {
       return;
     }
     if (worker) {
@@ -203,7 +232,6 @@ export function libraryService(
     again = false;
     worker = Effect.runFork(Effect.yieldNow.pipe(Effect.andThen(run)));
     worker.addObserver((exit) => {
-      setCurrent([]);
       worker = undefined;
       if (Exit.isFailure(exit) && !stopped && !Cause.hasInterrupts(exit.cause)) {
         Effect.runSyncExit(pause("storage"));
@@ -257,9 +285,7 @@ export function libraryService(
         listed.add(info.id);
       });
       notify();
-      if (current.some((id) => !db.waiting(id))) {
-        yield* cancel;
-      }
+      yield* stopRemoved;
     }
   });
   // A notification during a scan schedules one more pass, never a competing snapshot.
@@ -276,12 +302,15 @@ export function libraryService(
     scanning.addObserver((exit) => {
       scanning = undefined;
       notify();
+      if (Exit.isSuccess(exit)) {
+        read = true;
+        kick();
+      } else if (!stopped && !rescan) {
+        Effect.runSyncExit(pause("storage"));
+      }
+      // Downloads from iCloud change the library all the time, so the queue can't wait for quiet.
       if (rescan) {
         refresh();
-      } else if (Exit.isSuccess(exit)) {
-        kick();
-      } else if (!stopped) {
-        Effect.runSyncExit(pause("storage"));
       }
     });
   }
@@ -304,9 +333,7 @@ export function libraryService(
     yield* database(() => db.remove(id));
     listed.delete(id);
     notify();
-    if (current.some((id) => !db.waiting(id))) {
-      yield* cancel;
-    }
+    yield* stopRemoved;
     refresh();
   });
   const resume = Effect.fnUntraced(function* (options: DescribingOptions) {
@@ -332,7 +359,13 @@ export function libraryService(
     refresh,
     resume,
     pause: pause("paused").pipe(Effect.andThen(cancel)),
-    state: database(() => db.state(current, Object.fromEntries(progress), !!scanning)),
+    state: database(() =>
+      db.state(
+        [...running].flatMap(({ ids }) => ids),
+        Object.fromEntries(progress),
+        !!scanning,
+      ),
+    ),
     describeAgain: (id: AssetId) =>
       database(() => {
         db.describeAgain(id);

@@ -105,7 +105,7 @@ const run = Effect.fnUntraced(function* (options: {
 });
 
 export const askCodex = (command: string): AiTool["ask"] =>
-  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, timeoutMs }) {
+  Effect.fnUntraced(function* ({ jsonSchema, model, pictures, prompt, thinking, timeoutMs }) {
     const folder = yield* temporaryFolder(tool);
     const copies = yield* copyPictures(tool, pictures, folder);
     const schemaPath = join(folder, "answer.schema.json");
@@ -121,6 +121,9 @@ export const askCodex = (command: string): AiTool["ask"] =>
         basename(schemaPath),
         ...copies.flatMap(({ path }) => ["--image", basename(path)]),
         ...(model === undefined ? [] : ["--model", model]),
+        ...(thinking === undefined
+          ? []
+          : ["--config", `model_reasoning_effort=${JSON.stringify(thinking)}`]),
       ],
       command,
       cwd: folder,

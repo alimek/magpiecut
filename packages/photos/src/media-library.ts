@@ -184,6 +184,8 @@ export class MediaLibrary extends Context.Service<
 
 /** Previews are asked for by the screenful. More processes than this only slow each other down. */
 const previewsAtOnce = 4;
+/** Waiting for iCloud takes no work here, and must not hold up the pictures on the screen. */
+const downloadsAtOnce = 12;
 const probesAtOnce = 8;
 /** Keeps a command line far below the limit of macOS, about 1 MB. */
 const argumentsAtOnce = 500;
@@ -216,6 +218,9 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fs = yield* FileSystem.FileSystem;
   const previewSlots = yield* Semaphore.make(previewsAtOnce);
+  const downloadSlots = yield* Semaphore.make(downloadsAtOnce);
+  const slots = ({ allowDownload }: PreviewOptions) =>
+    allowDownload ? downloadSlots : previewSlots;
   const runHelper = makePhotosHelper(spawner, config.helperPath);
   const probeVideo = makeVideoProbe(spawner, config.ffprobePath);
 
@@ -335,7 +340,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
       ...sourceArguments(asset),
       ...previewArguments(options),
       ...option("output", [path]),
-    ]).pipe(Semaphore.withPermit(previewSlots));
+    ]).pipe(Semaphore.withPermit(slots(options)));
     if (image === undefined) {
       return yield* new HelperFailed({ message: "magpie-photos wrote no preview" });
     }
@@ -356,7 +361,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
       ...previewArguments(options),
       ...option("folder", [target]),
       ...option("at-ms", atMs.map(String)),
-    ]).pipe(Semaphore.withPermit(previewSlots));
+    ]).pipe(Semaphore.withPermit(slots(options)));
     return images.map((image, index) => ({
       atMs: image.atMs ?? atMs[index] ?? 0,
       ...(image.framesPerSecond && { framesPerSecond: image.framesPerSecond }),
@@ -577,7 +582,7 @@ const make = Effect.fnUntraced(function* (config: MediaLibraryConfig) {
         String(part.lengthMs),
         "--interval-ms",
         String(part.intervalMs),
-      ]).pipe(Semaphore.withPermit(previewSlots));
+      ]).pipe(Semaphore.withPermit(slots(options)));
       if (!sample) {
         return yield* new HelperFailed({ message: "magpie-photos returned no sheets" });
       }
