@@ -1,10 +1,10 @@
 # What can a command-line tool make for a film?
 
-Checked 29 December 2026 on macOS 27.2. **T** means tried with the existing sign-in or locally, with a file decoded. **D** means documented, not tried. **Text** means documented headless text output only, a candidate for describing graphics. **—** means no verified headless route in this check. It says nothing about a provider's website, plug-ins or what arbitrary shell commands could do.
+Checked 29–30 December 2026 on macOS 27.2. **T** means tried with the existing sign-in or locally, with a file decoded. **D** means documented, not tried. **Text** means documented headless text output only, a candidate for describing graphics. **—** means no verified headless route in this check. It says nothing about a provider's website, plug-ins or what arbitrary shell commands could do.
 
 | Tool and version checked                                                                                         | Picture | Edit reference | Alpha | Graphics from code | Speech | Music | Effects | Video |
 | ---------------------------------------------------------------------------------------------------------------- | ------- | -------------- | ----- | ------------------ | ------ | ----- | ------- | ----- |
-| [Codex](https://developers.openai.com/codex/noninteractive/) 0.180.0                                             | T       | T              | T     | Text               | —      | —     | —       | —     |
+| [Codex](https://developers.openai.com/codex/noninteractive/) 0.180.0                                             | T       | T              | T     | Text               | T      | T     | T       | —     |
 | [Antigravity](https://antigravity.google/docs/cli/headless/) 1.6.4                                               | T       | T              | T     | Text               | —      | —     | —       | —     |
 | [Claude Code](https://code.claude.com/docs/en/headless) 2.1.358                                                  | —       | —              | —     | T (static SVG)     | —      | —     | —       | —     |
 | [Grok Build](https://docs.grok.com/build/cli/headless-scripting) 1.0.89                                          | —       | —              | —     | Text               | —      | —     | —       | —     |
@@ -20,6 +20,21 @@ Checked 29 December 2026 on macOS 27.2. **T** means tried with the existing sign
 
 The last five are documentation checks only. No installation, new login, API key, paid generation or playback. Timings below are single wall-clock measurements including startup. No account was deliberately exhausted. Where a command wasn't tried, actual bytes, duration, latency, extra copies, marks and exact CLI error text are unknown unless specified.
 
+## ChatGPT Sound
+
+[Sound help](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) describes instrumental music for creative projects on paid ChatGPT plans. Usage limits and workspace controls apply. OpenAI gives no per-track allowance figure. It excludes API access, standalone songs, lyrics, singing and requests for a particular artist’s style. Describe instruments, mood and timing.
+
+**CLI check, 30 December 2026.** A restricted `codex exec --json` returned Sound file links for music, effects and synthetic speech on 0.180.0. MagpieCut only creates music. The [adapter](../packages/ai/src/sound.ts) uses the same CLI’s [app server](https://developers.openai.com/codex/app-server/) over standard input and output. A temporary home links the sign-in. Only the Sound app is enabled. Discovery checks `account/read` and filters `mcpServerStatus/list` to the Sound connector on `codex_apps`. The app checks again at generation time in an ephemeral read-only thread.
+
+The app issues one `mcpServer/tool/call` for `sound.generate_audio`. The caption is data. No model turn interprets it or selects a tool. Only the matching response can supply the WAV. The app ignores continuation data, rejects redirects and limits downloads to HTTPS on the public Sediment shards matched by OpenAI’s Sound download helper (`sdmnt` plus lowercase letters or digits under `oaiusercontent.com`). It counts bytes up to the advertised size, capped at 40 MiB. The Mac audio helper decodes the whole file.
+
+Two invented descriptions through the built provider produced 48 kHz WAV files. Six seconds took 10.1 seconds and 90 seconds took 23.2 seconds, including startup and download. Both decoded to the requested length. No playback. These are individual measurements. The app-server protocol and the download hosts can change.
+
+**Use and sharing.** The [European terms](https://openai.com/policies/eu-terms-of-use/) and [general terms](https://openai.com/policies/terms-of-use/) describe ownership between the user and OpenAI subject to applicable law. Outputs can be similar. Check third-party rights and review the result before use. Do not present AI output as human-made. The app stores the Codex catalogue terms with the track. That does not guarantee copyright, exclusivity or clearance for a particular film. The European terms also restrict automated extraction of output. The app-server documentation describes client integrations, but the Sound help page gives no specific third-party integration licence.
+
+- For social posts, livestreams and demos, the [sharing policy](https://openai.com/policies/sharing-publication-policy/) calls for human review, attribution to you or your company and a clear indication that AI generated the content. The [service terms](https://openai.com/policies/service-terms/) separately cover voice conversations and API speech. The pages checked prescribe no specific credit line for instrumental Sound tracks.
+- OpenAI describes an inaudible SynthID watermark in [audio provenance guidance](https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools). Leave origin signals intact. A watermark can become harder to detect after processing. It does not replace disclosure. We did not test watermark detection.
+
 ## Google Lyria 4
 
 Checked against the documentation on 29 December 2026. The app uses the [Gemini API](https://aistudio.google.com/docs/music-generation) directly with a [Google AI Studio key](https://aistudio.google.com/apikey). The end-to-end test uses a local substitute and a silent MP3. No paid generation was tried.
@@ -31,7 +46,7 @@ Checked against the documentation on 29 December 2026. The app uses the [Gemini 
 
 ## What a subscription covers
 
-- **Codex.** [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) can make synthetic narration, instrumental music, ambience and effects on paid ChatGPT plans on web and desktop. OpenAI excludes the API. Neither that article nor the [CLI reference](https://developers.openai.com/codex/cli/reference) documents a restricted `codex exec` command for saving those audio files. The app turns off apps and plug-ins. Don't infer a command from a tool in a chat session.
+- **Codex.** [ChatGPT Sound](#chatgpt-sound) works through the signed-in CLI. The music job enables Sound separately from the film chat and picture jobs.
 - **Antigravity.** [Voice mode](https://antigravity.google/docs/voice-mode/?tab=cli) streams a conversation with Gemini Live. The [headless interface](https://antigravity.google/docs/cli/headless/) has no documented narration-file output. A [Google plan](https://antigravity.google/docs/plans/) includes an agent allowance. Paid plans can use credits beyond it. Check account settings before generating. Neither a chat allowance nor a successful run guarantees an image.
 - **MiniMax and ElevenLabs.** Both have headless speech with account-dependent allowances, detailed below. Neither CLI was installed here. The adapters are disabled, including when a binary later appears. No key was read or requested. [Runway](https://docs.dev.runwayml.com/guides/quickstart/) uses developer credits for video.
 - **Local.** The app's Swift helper and the user's own recordings work without a service. See [Piper](#local-speech) for why an installed executable alone isn't a verified, publishable voice.

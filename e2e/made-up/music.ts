@@ -34,6 +34,8 @@ export async function musicServer() {
   ).toString("base64");
   const ready = Promise.withResolvers<void>();
   let requests = 0;
+  let soundRequests = 0;
+  let sound = Promise.withResolvers<void>();
   const server = createServer((request, response) => {
     request.resume();
     response.setHeader("Content-Type", "application/json");
@@ -44,6 +46,16 @@ export async function musicServer() {
       void ready.promise.then(() => {
         response.end(
           JSON.stringify({ steps: [{ type: "model_output", content: [{ type: "audio", data }] }] }),
+        );
+      });
+    } else if (request.method === "POST" && request.url === "/sound") {
+      soundRequests++;
+      void sound.promise.then(() => {
+        response.end(
+          JSON.stringify({
+            isError: true,
+            content: [{ type: "text", text: "Usage limit reached" }],
+          }),
         );
       });
     } else {
@@ -59,6 +71,11 @@ export async function musicServer() {
   return {
     port: String(address.port),
     requests: () => requests,
+    soundRequests: () => soundRequests,
+    reachLimit: () => {
+      sound.resolve();
+      sound = Promise.withResolvers<void>();
+    },
     finish: ready.resolve,
     close: () => {
       server.close();

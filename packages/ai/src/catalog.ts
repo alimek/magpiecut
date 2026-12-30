@@ -59,6 +59,10 @@ export type KnownTool = {
   readonly unverified?: boolean;
 };
 
+export const codexTerms: UseTerms = {
+  allows: "anything",
+  termsUrl: "https://openai.com/policies/eu-terms-of-use/",
+};
 const subscription = { _tag: "Subscription" } as const;
 const perUse = { _tag: "PerUse" } as const;
 const free = { _tag: "Free" } as const;
@@ -89,7 +93,7 @@ export const knownTools: ReadonlyArray<KnownTool> = [
     roles: ["describe", "plan", "pictures"],
     copies: "images",
     cost: subscription,
-    use: { allows: "anything", termsUrl: "https://openai.com/policies/eu-terms-of-use/" },
+    use: codexTerms,
     expects: [
       { args: ["exec", "--help"], words: [...codexOptions, "--model"] },
       { args: ["features", "list"], words: codexFeatures },

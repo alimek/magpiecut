@@ -400,6 +400,14 @@ export interface Messages {
       readonly making: string;
       readonly cost: string;
       readonly cancelNote: string;
+      readonly source: string;
+      readonly soundCost: string;
+      readonly soundCancel: string;
+      readonly soundErrors: Partial<Record<DesktopError, string>> &
+        Record<
+          "MusicQuota" | "MusicBlocked" | "MusicOffline" | "MusicTimeout" | "MusicUnreadable",
+          string
+        >;
       readonly noKey: string;
       readonly setup: string;
       readonly ownVoiceNotice: string;

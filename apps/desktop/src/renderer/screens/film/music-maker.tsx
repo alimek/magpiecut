@@ -1,10 +1,12 @@
-import type { DesktopError, MusicBrief } from "@magpiecut/core";
-import { Button, PanelNotice, Progress, TextArea } from "@magpiecut/ui";
+import type { DesktopError, MusicBrief, MusicSource } from "@magpiecut/core";
+import { Button, PanelNotice, Progress, Select, TextArea } from "@magpiecut/ui";
 import { useState } from "react";
 import type { Messages } from "../../i18n/index.ts";
 
 export interface MusicControls {
-  readonly saved: boolean;
+  readonly source: MusicSource | null;
+  readonly both: boolean;
+  readonly choose: (value: MusicSource) => void;
   readonly disabled: boolean;
   readonly making: boolean;
   readonly description?: string;
@@ -28,7 +30,7 @@ export function MusicMaker({
     music.description ??
       (brief ? brief.description + (brief.tempoBpm ? `, ${brief.tempoBpm} BPM` : "") : ""),
   );
-  if (!music.saved && !music.making) {
+  if (!music.source && !music.making) {
     return (
       <>
         <p className="m-0 text-xs text-muted">{text.noKey}</p>
@@ -38,8 +40,27 @@ export function MusicMaker({
       </>
     );
   }
+  const chatgpt = music.source === "chatgpt";
+  const error =
+    music.error && ((chatgpt ? text.soundErrors[music.error] : undefined) ?? t.errors[music.error]);
   return (
     <>
+      {music.both ? (
+        <Select
+          label={text.source}
+          disabled={music.making}
+          value={music.source ?? ""}
+          options={[
+            { value: "chatgpt", label: "ChatGPT" },
+            { value: "google", label: "Google Lyria" },
+          ]}
+          onValueChange={(value) => {
+            if (value === "chatgpt" || value === "google") {
+              music.choose(value);
+            }
+          }}
+        />
+      ) : null}
       <TextArea
         label={text.description}
         placeholder={text.placeholder}
@@ -53,13 +74,13 @@ export function MusicMaker({
           <Button size="sm" variant="ghost" className="self-start" onClick={music.cancel}>
             {t.common.cancel}
           </Button>
-          <p className="m-0 text-xs text-muted">{text.cancelNote}</p>
+          <p className="m-0 text-xs text-muted">{chatgpt ? text.soundCancel : text.cancelNote}</p>
         </>
       ) : (
         <>
           {music.error && draft.trim() === music.description ? (
             <div role="alert">
-              <PanelNotice tone="warning">{t.errors[music.error]}</PanelNotice>
+              <PanelNotice tone="warning">{error}</PanelNotice>
               {music.error === "MusicKeyRefused" ? (
                 <Button variant="ghost" size="sm" onClick={music.setup}>
                   {text.setup}
@@ -74,7 +95,7 @@ export function MusicMaker({
           >
             {text.create}
           </Button>
-          <p className="m-0 text-xs text-muted">{text.cost}</p>
+          <p className="m-0 text-xs text-muted">{chatgpt ? text.soundCost : text.cost}</p>
         </>
       )}
     </>

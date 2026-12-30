@@ -10,7 +10,15 @@ import {
   rm,
   symlink,
 } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+
+export function linkCodexSignIn(home: string) {
+  return linkSignIn(
+    join(process.env["CODEX_HOME"] ?? join(homedir(), ".codex"), "auth.json"),
+    join(home, ".codex", "auth.json"),
+  );
+}
 
 function missing(error: unknown) {
   if (error instanceof Error && "code" in error && error.code === "ENOENT") {

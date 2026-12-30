@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { layMusic, newestCut } from "../src/index.ts";
+import { layMusic, musicSource, newestCut } from "../src/index.ts";
 
 const frameRate = { denominator: 1, numerator: 25 };
 const lay = (songSeconds: number, filmSeconds: number) =>
@@ -36,4 +36,13 @@ it("places finished music on the latest edit even if the user branched from an o
   const branch = { version: 3, parentVersion: 1 };
   expect(newestCut([branch, started])).toBe(branch);
   expect(newestCut([])).toBeUndefined();
+});
+
+it("prefers ChatGPT when both sources are available and honours an explicit choice", () => {
+  expect(musicSource(true, true, null)).toBe("chatgpt");
+  expect(musicSource(true, true, "google")).toBe("google");
+  expect(musicSource(true, true, "chatgpt")).toBe("chatgpt");
+  expect(musicSource(true, false, "google")).toBe("chatgpt");
+  expect(musicSource(false, true, null)).toBe("google");
+  expect(musicSource(false, false, "google")).toBeNull();
 });

@@ -13,7 +13,7 @@ One page per feature: what the user gets, the rules behind it, its limits and wh
 | [Film chat](corrections.md)     | Working | Starts with one message, searches the library and saves edits and chat steps      |
 | [Planning](planning.md)         | Working | One message starts a film from the library or one source                          |
 | [Corrections](corrections.md)   | Working | Keeps drafts and version history, with Undo, Redo and search                      |
-| [Sound](sound.md)               | Working | Record a voice-over and import music or create it from a description              |
+| [Sound](sound.md)               | Working | Record a voice-over, import music or create it with ChatGPT or Google Lyria       |
 | [Preview](preview.md)           | Working | Plays the cut with the same effects and mix as the MP4                            |
 | [Export](export.md)             | Working | Makes a finished film or a project for another app, in a folder the user picks    |
 | [Updates](updates.md)           | Working | Checks from Settings or the app menu and installs from Settings or the sidebar    |

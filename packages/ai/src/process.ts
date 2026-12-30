@@ -46,6 +46,8 @@ export type ProcessRequest = {
   readonly cwd: string;
   readonly stdin?: string;
   readonly home?: string;
+  /** A line-oriented protocol. Return null to close stdin, undefined to wait. */
+  readonly respond?: (line: string) => string | null | undefined;
   readonly onLine?: (line: string) => void;
   readonly timeoutMs: number;
   readonly tool: ToolId;
@@ -67,6 +69,7 @@ export const runProcess = ({
   cwd,
   home,
   onLine,
+  respond,
   stdin = "",
   timeoutMs,
   tool,
@@ -117,11 +120,19 @@ export const runProcess = ({
     let pending = "";
     child.stdout.on("data", (chunk: Buffer) => {
       collect(stdout)(chunk);
-      if (onLine && size <= MAX_OUTPUT_BYTES) {
+      if ((onLine || respond) && size <= MAX_OUTPUT_BYTES) {
         const lines = (pending + decoder.write(chunk)).split("\n");
         pending = lines.pop() ?? "";
         for (const line of lines) {
-          onLine(line);
+          onLine?.(line);
+          if (respond && !child.stdin.writableEnded) {
+            const next = respond(line);
+            if (next === null) {
+              child.stdin.end();
+            } else if (next !== undefined) {
+              child.stdin.write(next);
+            }
+          }
         }
       }
     });
@@ -145,7 +156,11 @@ export const runProcess = ({
         }),
       );
     });
-    child.stdin.end(stdin);
+    if (respond) {
+      child.stdin.write(stdin);
+    } else {
+      child.stdin.end(stdin);
+    }
 
     return Effect.callback<void>((stopped) => {
       if (closed) {

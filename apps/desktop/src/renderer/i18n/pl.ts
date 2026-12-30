@@ -212,7 +212,7 @@ export const pl: Messages = {
       speech: "Na tym Macu",
     },
     music: {
-      hint: "Google Lyria tworzy muzykę instrumentalną za 0,10 $ za utwór. Płacisz Google.",
+      hint: "ChatGPT z funkcją Sound w Codexie nie wymaga klucza. Za utwór z Google Lyria płacisz Google 0,10 $.",
       key: "Klucz API Google",
       billing: "W projekcie Google powiązanym z kluczem trzeba włączyć płatności.",
       saved: "Klucz zapisany. Przy tworzeniu muzyki Google nie dostaje Twoich nagrań.",
@@ -527,8 +527,23 @@ export const pl: Messages = {
       making: "Tworzenie muzyki",
       cost: "Google pobiera 0,10 $ za utwór. Dostaje ten opis i długość filmu.",
       cancelNote: "To może potrwać minutę. Google może naliczyć opłatę nawet po anulowaniu.",
-      noKey: "Google Lyria może stworzyć muzykę z opisu za 0,10 $ za utwór.",
-      setup: "Skonfiguruj",
+      source: "Źródło muzyki",
+      soundCost:
+        "Codex wysyła do OpenAI ten opis i długość utworu. Tworzenie muzyki zużywa limit Twojego planu ChatGPT.",
+      soundCancel: "Nawet po anulowaniu utwór może wliczać się do limitu ChatGPT.",
+      soundErrors: {
+        MusicQuota:
+          "Limit Twojego planu ChatGPT został wyczerpany. Spróbuj ponownie po jego odnowieniu.",
+        MusicBlocked: "OpenAI odrzuciło opis. Spróbuj opisać muzykę inaczej.",
+        MusicOffline: "Nie udało się połączyć z OpenAI. Sprawdź połączenie z internetem.",
+        MusicTimeout:
+          "Tworzenie muzyki trwało zbyt długo. Utwór może wliczać się do limitu ChatGPT.",
+        MusicUnreadable:
+          "Nie udało się odczytać utworu z Sound. Przed kolejną próbą sprawdź limit ChatGPT.",
+      },
+      noKey:
+        "Zaloguj się do Codexa przez ChatGPT w płatnym planie z funkcją Sound lub użyj klucza Google. Google pobiera 0,10 $ za utwór.",
+      setup: "Skonfiguruj Google",
       ownVoiceNotice: "Wszystkie kwestie czytasz własnym głosem, więc lektora można publikować.",
       removeMusic: "Usuń muzykę",
       musicTooShort: "Ta muzyka trwa krócej niż 3 sekundy. Wybierz dłuższy plik.",
@@ -785,6 +800,10 @@ export const pl: Messages = {
       "Narzędzie z tym głosem przerwało pracę. Spróbuj ponownie lub wybierz inny głos.",
     VoiceLineRejected: "Nie udało się nagrać jednej z kwestii lektora.",
     NoVoiceScript: "Ta wersja nie ma tekstu lektora do nagrania.",
+    MusicSignedOut:
+      "Aby tworzyć muzykę, zaloguj się do Codexa przez ChatGPT. Klucz API nie wystarczy.",
+    SoundMissing:
+      "Funkcja Sound jest niedostępna. Zaktualizuj Codexa i sprawdź dostęp do Sound w swoim planie ChatGPT i obszarze roboczym.",
     MusicKeyRefused: "Google odrzuciło klucz. Sprawdź go w Ustawieniach.",
     MusicBilling: "Aby stworzyć muzykę, włącz płatności w projekcie Google powiązanym z kluczem.",
     MusicQuota: "Limit projektu Google został wyczerpany. Sprawdź limit lub spróbuj później.",

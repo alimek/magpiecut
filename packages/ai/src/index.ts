@@ -12,4 +12,5 @@ export { chat } from "./chat/turn.ts";
 export type { ChatOptions } from "./chat/turn.ts";
 export { checkModel, modelAsk, modelChat } from "./api/model.ts";
 export { listModels } from "./api/stream.ts";
+export { hasSound, chatGptMusic } from "./sound.ts";
 export { lyria } from "./lyria.ts";

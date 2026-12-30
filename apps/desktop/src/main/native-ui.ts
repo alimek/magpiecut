@@ -318,6 +318,8 @@ export function aiConsentOptions(
   const polish = language === "pl";
   const detail = polish
     ? {
+        music:
+          "Codex wyśle do OpenAI tekst z pola opisu i długość utworu. Tworzenie muzyki zużywa limit Twojego planu ChatGPT.",
         describe:
           "Narzędzie otrzyma pomniejszone zdjęcia i klatki z wybranych materiałów, ich rodzaj, długość, czas klatek w filmie i język opisu. Przy ponownej próbie może dostać więcej klatek. Jeśli są dostępne, otrzyma też datę i godzinę, nazwę miejsca, nazwy albumów i folderów, podpisy i słowa kluczowe. Aby ustalić nazwę miejsca, aplikacja wyśle do Apple przybliżone położenie.",
         models:
@@ -330,6 +332,8 @@ export function aiConsentOptions(
           "Narzędzie otrzyma opis ilustracji z planu filmu, proporcje obrazu i informację o przezroczystości. Opis może zawierać szczegóły z Twoich materiałów.",
       }
     : {
+        music:
+          "Codex sends the text in the description field and the track length to OpenAI. Creating music counts towards your ChatGPT plan’s limit.",
         describe:
           "The tool receives resized photos and frames from selected clips, media type, duration, frame positions and description language. It may get more frames on a retry. When available, it also receives the date and time, place name, album and folder names, captions and keywords. The app sends approximate positions to Apple to look up place names.",
         models:
@@ -343,6 +347,7 @@ export function aiConsentOptions(
       };
   const job = polish
     ? {
+        music: "tworzenie muzyki",
         models: "sprawdzenie modeli",
         libraryChat: "czat o filmie z dostępem do biblioteki",
         chat: "czat o filmie",
@@ -351,6 +356,7 @@ export function aiConsentOptions(
         pictures: "ilustracje",
       }
     : {
+        music: "creating music",
         models: "model checks",
         libraryChat: "film chat with library access",
         chat: "film chat",

@@ -105,7 +105,7 @@ export function AudioPanel({
     if (musicSelected) {
       musicRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [musicSelected, music.saved, music.making, music.error, onlyBasicVoices]);
+  }, [musicSelected, music.source, music.making, music.error, onlyBasicVoices]);
 
   // Nothing records or plays once its line can't be seen.
   const { leave } = own;

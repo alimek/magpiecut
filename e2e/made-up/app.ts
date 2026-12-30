@@ -22,6 +22,7 @@ const writeProgram = async (file: string, args: ReadonlyArray<string>) => {
 };
 
 type MadeUp = {
+  readonly sound: (available: boolean) => Promise<void>;
   readonly music: Awaited<ReturnType<typeof musicServer>>;
   /** Makes the named AI tool answer every request with an error. */
   readonly breakTool: (tool: "claude" | "codex") => Promise<void>;
@@ -127,6 +128,17 @@ export const test = base.extend<{ madeUp: MadeUp }>({
     try {
       await provide({
         music,
+        sound: async (available) => {
+          const marker = join(tools, "sound");
+          if (available) {
+            await writeFile(marker, music.port);
+          } else {
+            await rm(marker, { force: true });
+          }
+          await screen.evaluate(() => {
+            window.dispatchEvent(new Event("focus"));
+          });
+        },
         describe,
         breakTool: (tool) => writeFile(brokenFile(tool), ""),
         correctFilm: async (instruction) => {

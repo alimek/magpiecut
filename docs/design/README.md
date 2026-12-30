@@ -41,7 +41,7 @@ What was decided:
 - **Details open when needed.** Selecting a shot, a voice line or the music opens its details beside the preview. Escape closes them.
 - **Models are one part of Settings**, next to the language. One row per job, and the user's own server.
 - **A model is chosen in three steps:** the tool, the model, and how hard it thinks. Each list shows only what fits the one before it, and Thinking is left out when the model has no levels. The lists stand side by side in Library and Settings. In the message field one button shows the whole choice and opens them.
-- **Music is made from a description** in the sound panel. The price and what goes to Google stand under the button. Nothing is sent before the click, also when the chat wrote the description.
+- **Music is made from a description** in the sound panel. The plan limit or Google price and what gets sent stand under the button. When both sources work, a Select above the description switches between them. Nothing is sent before the click, also when the chat wrote the description.
 - **Rejected:** the chat as a narrow panel beside the old layout, because the chat didn't lead. The film inside the chat with the timeline on demand, because the user couldn't see what the AI was changing.
 
 These states have no picture here:
@@ -226,6 +226,7 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 ## Where Figma and the app differ
 
+- **Music.** The app also offers ChatGPT through Codex. The source picker, plan and setup text, separate permission and Sound failures are ahead of the frames.
 - **Film.** Track labels open the controls for empty tracks, including artwork and footage search. Figma shows them as plain labels.
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.

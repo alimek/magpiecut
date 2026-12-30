@@ -1,15 +1,6 @@
-import type { MusicError, UseTerms } from "@magpiecut/core";
+import type { MusicError } from "@magpiecut/core";
 import { Effect, Schema as S } from "effect";
-
-interface MusicProvider {
-  readonly use: UseTerms;
-  readonly checkKey: (key: string) => Effect.Effect<boolean, "MusicKeyRefused">;
-  readonly create: (
-    key: string,
-    description: string,
-    seconds: number,
-  ) => Effect.Effect<Uint8Array, MusicError>;
-}
+import type { MusicProvider } from "./music.ts";
 
 // Only what is visible in the field (including any tempo) and the duration cross this boundary.
 // Lyria answers with MP3 unless asked for another format.
@@ -149,10 +140,9 @@ const request = (url: string, key: string, payload?: ReturnType<typeof lyriaRequ
     }),
   );
 
-export function lyria(origin = "https://generativelanguage.googleapis.com"): MusicProvider {
+export function lyria(origin = "https://generativelanguage.googleapis.com") {
   return {
-    use: { allows: "anything", termsUrl: "https://aistudio.google.com/docs/terms" },
-    checkKey: (key) =>
+    checkKey: (key: string) =>
       request(origin + "/v1beta/models?pageSize=1", key).pipe(
         Effect.matchEffect({
           onFailure: () => Effect.succeed(false),
@@ -162,9 +152,13 @@ export function lyria(origin = "https://generativelanguage.googleapis.com"): Mus
               : Effect.succeed(status === 200 && models(body)._tag === "Some"),
         }),
       ),
-    create: (key, description, seconds) =>
-      request(origin + "/v1beta/interactions", key, lyriaRequest(description, seconds)).pipe(
-        Effect.flatMap(({ status, body }) => readLyria(status, body)),
-      ),
+    withKey: (key: string): MusicProvider => ({
+      extension: "mp3",
+      use: { allows: "anything", termsUrl: "https://aistudio.google.com/docs/terms" },
+      create: (description, seconds) =>
+        request(origin + "/v1beta/interactions", key, lyriaRequest(description, seconds)).pipe(
+          Effect.flatMap(({ status, body }) => readLyria(status, body)),
+        ),
+    }),
   };
 }
