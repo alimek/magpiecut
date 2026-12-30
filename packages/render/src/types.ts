@@ -24,6 +24,8 @@ export type FilmCompositionInput = {
   readonly height: number;
   readonly media: ReadonlyArray<ResolvedMedia>;
   readonly mediaUrls: MediaUrlMap;
+  /** Which of its sound tracks each video plays in an export. */
+  readonly soundTracks?: Readonly<Record<string, number>>;
   readonly width: number;
 };
 

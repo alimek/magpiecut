@@ -18,6 +18,7 @@ import type {
 import { getCompositionServeUrl } from "./bundle.ts";
 import { acquireMediaServer } from "./media-server.ts";
 import { resolveGeneratedMediaPath } from "./paths.ts";
+import { findSoundTracks } from "./sound-tracks.ts";
 import { convertStillForWeb } from "./stills.ts";
 
 export type FilmRendererOptions = {
@@ -157,6 +158,8 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
           stillTempDir,
         );
 
+        const soundTracks = yield* findSoundTracks(request, options.binariesDirectory ?? null);
+
         request.onProgress?.({
           encodedFrames: 0,
           progress: 0,
@@ -199,6 +202,7 @@ export const makeFilmRenderer = (options: FilmRendererOptions = {}): FilmRendere
           height: request.height,
           media: request.media.map((item) => ({ ...item, path: item.assetId })),
           mediaUrls: buildMediaUrls(mediaServer.baseUrl, assetTokens, generatedTokens),
+          soundTracks,
           width: request.width,
         };
 
