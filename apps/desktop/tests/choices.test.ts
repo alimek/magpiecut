@@ -126,6 +126,7 @@ describe("permission to use a tool", () => {
     expect(hasConsent(saved, saved.consents[0])).toBe(true);
     expect(hasConsent(saved, { role: "plan", tool: "codex" })).toBe(false);
     expect(hasConsent(saved, { role: "pictures", tool: "codex" })).toBe(false);
+    expect(hasConsent(saved, { role: "music", tool: "codex" })).toBe(false);
     expect(hasConsent(saved, { role: "describe", tool: "claude" })).toBe(false);
   });
   it("asks again before sharing more context with an already approved destination", () => {

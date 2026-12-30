@@ -1,6 +1,6 @@
 # AI tools
 
-The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures and speech each have their own choice. Music has a separate Google key. Automatic discovery never generates content. Account and model checks can use the network.
+The desktop process checks installed tools when the window regains focus. Descriptions, planning, pictures and speech each have their own choice. Music can use ChatGPT through Codex or a separate Google key. Automatic discovery never generates content. Account and model checks can use the network.
 
 ## Rules
 
@@ -48,13 +48,15 @@ Before export show `use.allows`, required credits and affected lines and graphic
 
 ## Music
 
-In Settings, **Music** sits below **Your own model**. [Get a key](https://aistudio.google.com/apikey) opens Google AI Studio. Use a project with billing enabled. Saving checks the key against the model list without generating anything. A refused key leaves any previous key in place. Offline, the app saves the key and reports that it could not check it.
+Sign in to Codex with a paid ChatGPT plan that has Sound. The app checks the account and the Sound tool list in the background when the window opens or regains focus. This check can use the network and stops after 15 seconds. It starts no model turn. Creating music has its own native permission, separate from other Codex jobs. Choose the source in the [sound panel](sound.md#create-music).
+
+For Google, save a key in Settings. There, **Music** sits below **Your own model**. [Get a key](https://aistudio.google.com/apikey) opens Google AI Studio. Use a project with billing enabled. Saving checks the key against the model list without generating anything. A refused key leaves any previous key in place. Offline, the app saves the key and reports that it could not check it.
 
 The password field clears on submission. Electron safeStorage encrypts the key and the macOS Keychain holds it separately from the model key. The window can check whether a key is saved, replace it or remove it. Only **Create music** in the [sound panel](sound.md#create-music) starts a paid request. The chat can only write the description.
 
 ## Limits
 
-The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. Google Lyria can create music. Cloud speech, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
+The built-in choices for descriptions and planning are Claude Code, Codex and Antigravity. Codex and Antigravity make pictures. Speech uses installed macOS voices. A person can still record their own lines or import music. ChatGPT Sound and Google Lyria can create music. Cloud speech, effects and video stay off. See the [provider checks](../ai-tools.md) and [tool catalogue](../../packages/ai/src/catalog.ts).
 
 ## Film chat
 

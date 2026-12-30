@@ -144,8 +144,17 @@ test("the app starts and shows its screens", async ({ madeUp, screen, app }) => 
         },
       },
       {
+        name: "chatgpt-only",
+        open: async () => {
+          await madeUp.sound(true);
+          await says(t.edit.audioPanel.soundCost);
+          await expect(screen.getByRole("combobox", t.edit.audioPanel.source)).toBeHidden();
+        },
+      },
+      {
         name: "music-key",
         open: async () => {
+          await madeUp.sound(false);
           await screen.getByRole("button", t.edit.audioPanel.setup).click();
           await screen.getByLabel(t.settings.music.key).fill(randomUUID());
           await screen.getByRole("button", t.settings.music.save).click();
@@ -159,6 +168,43 @@ test("the app starts and shows its screens", async ({ madeUp, screen, app }) => 
           await expect(screen.getByRole("textbox", t.edit.audioPanel.description)).toHaveValue(
             "Warm folk guitar, slowly building, 72 BPM",
           );
+        },
+      },
+      {
+        name: "chatgpt-music",
+        open: async () => {
+          await madeUp.sound(true);
+          const picker = screen.getByRole("combobox", t.edit.audioPanel.source);
+          // The second launch should remember the explicit switch at the end of the first.
+          await expect(picker).toHaveValue(language === "en" ? "chatgpt" : "google");
+          if (language === "pl") {
+            await picker.selectOption({ label: "ChatGPT" });
+          }
+          await says(t.edit.audioPanel.soundCost);
+        },
+      },
+      {
+        name: "making-music",
+        open: async () => {
+          await screen.getByRole("button", t.edit.audioPanel.create).click();
+          await says(t.edit.audioPanel.soundCancel);
+          await expect.poll(madeUp.music.soundRequests).toBe(language === "en" ? 1 : 2);
+        },
+      },
+      {
+        name: "music-limit",
+        open: async () => {
+          madeUp.music.reachLimit();
+          await says(t.edit.audioPanel.soundErrors.MusicQuota);
+          expect(madeUp.music.requests()).toBe(0);
+        },
+      },
+      {
+        name: "google-music",
+        open: async () => {
+          const source = screen.getByRole("combobox", t.edit.audioPanel.source);
+          await source.selectOption({ label: "Google Lyria" });
+          await says(t.edit.audioPanel.cost);
         },
       },
       {
@@ -194,7 +240,9 @@ test("the app starts and shows its screens", async ({ madeUp, screen, app }) => 
       await keepPicture(`${name}-${language}`);
     }
 
-    if (language === "pl") {
+    if (language === "en") {
+      await madeUp.sound(false);
+    } else {
       await screen.getByRole("button", t.common.done).click();
       expect(madeUp.music.requests()).toBe(0);
       await screen.getByRole("button", t.edit.audioPanel.create).click();

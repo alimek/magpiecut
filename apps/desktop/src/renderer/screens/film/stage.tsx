@@ -395,7 +395,7 @@ export function Stage({
         limitingLineIds={limitingLineIds}
         selectedClipId={selectedClipId}
         inviteToCreate={
-          music.saved &&
+          music.source !== null &&
           !music.making &&
           !!cut.musicBrief &&
           !cut.music.length &&

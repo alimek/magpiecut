@@ -1,3 +1,4 @@
+import { musicSource } from "@magpiecut/core";
 import type {
   Cut,
   CutEdit,
@@ -138,6 +139,26 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const [voiceDrafts, setVoiceDrafts] = useState<VoiceDrafts>(() => new Map());
 
   const [musicSettings, setMusicSettings] = useState(false);
+  const [sound, setSound] = useState<boolean | null>(null);
+  const [preferredMusic, setPreferredMusic] = useState(() =>
+    localStorage.getItem("magpiecut.musicSource"),
+  );
+  useEffect(() => {
+    let checking = false;
+    const check = async () => {
+      if (checking) {
+        return;
+      }
+      checking = true;
+      const reply = await api.hasSound();
+      checking = false;
+      setSound(reply._tag === "Ok" && reply.value);
+    };
+    const refresh = () => void check();
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [api]);
   const [hasMusicKey, setHasMusicKey] = useState(false);
   useEffect(() => {
     void api.hasMusicKey().then((reply) => {
@@ -341,6 +362,10 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
   const busy = !!jobs.activeJob || !!chat.working;
   const makingMusic = !!jobs.music && !jobs.music.error;
   const music = jobs.music?.projectId === proj.activeProjectId ? jobs.music : null;
+  // A focus check can finish during a failed request. Keep its explanation and let
+  // the user explicitly switch to Google, even if Codex just lost its sign-in.
+  const offerSound = !!sound || music?.provider === "chatgpt";
+  const selectedMusic = musicSource(offerSound, hasMusicKey, preferredMusic);
   const updates = useUpdates({
     api,
     busy: busy || makingMusic,
@@ -988,14 +1013,24 @@ function ConnectedApp({ api, language, onLanguageChange }: ConnectedAppProps) {
                 details={editTab}
                 onOpen={showEditTab}
                 music={{
-                  saved: hasMusicKey,
+                  source: music && makingMusic ? music.provider : selectedMusic,
+                  both: offerSound && hasMusicKey,
+                  choose: (value) => {
+                    localStorage.setItem("magpiecut.musicSource", value);
+                    setPreferredMusic(value);
+                  },
                   making: !!music && makingMusic,
-                  disabled: busy || makingMusic,
+                  disabled: busy || makingMusic || sound === null,
                   ...(music && { description: music.description }),
-                  ...(music?.error && { error: music.error }),
+                  ...(music?.error && music.provider === selectedMusic && { error: music.error }),
                   create: (description) => {
-                    if (proj.activeProject && activeCut) {
-                      void jobs.createMusic(proj.activeProject.id, activeCut.version, description);
+                    if (proj.activeProject && activeCut && selectedMusic) {
+                      void jobs.createMusic(
+                        proj.activeProject.id,
+                        activeCut.version,
+                        selectedMusic,
+                        description,
+                      );
                     }
                   },
                   cancel: () => {

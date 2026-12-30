@@ -9,7 +9,7 @@ import { runProcess } from "../process.ts";
 import { failure, temporaryFolder } from "../tools/shared.ts";
 import { definitions } from "./turn.ts";
 import type { ChatDriver, Session } from "./turn.ts";
-import { linkSignIn } from "./sign-in.ts";
+import { linkCodexSignIn, linkSignIn } from "./sign-in.ts";
 import { mcpServer } from "./mcp.ts";
 
 const event = S.decodeUnknownOption(
@@ -85,11 +85,7 @@ async function invocation(
       };
     case "codex": {
       // Isolate skills, memories and AGENTS.md as well as config.toml. Link only the CLI sign-in.
-      const location = join(home, ".codex");
-      const saveSignIn = await linkSignIn(
-        join(process.env["CODEX_HOME"] ?? join(homedir(), ".codex"), "auth.json"),
-        join(location, "auth.json"),
-      );
+      const saveSignIn = await linkCodexSignIn(home);
       const disabled = [
         "apps",
         "browser_use",

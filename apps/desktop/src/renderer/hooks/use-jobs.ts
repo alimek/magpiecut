@@ -8,6 +8,7 @@ import type {
   FrameRate,
   JobEvent,
   JobId,
+  MusicSource,
   ProjectId,
   Tool,
   ToolBlock,
@@ -65,6 +66,7 @@ export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: U
   const [music, setMusic] = useState<{
     projectId: ProjectId;
     description: string;
+    provider: MusicSource;
     jobId?: JobId;
     error?: DesktopError;
   } | null>(null);
@@ -207,24 +209,29 @@ export function useJobs({ api, onCutReady, onPrepareEnded, onEnded, onError }: U
     [api, trackJob, onError],
   );
 
-  async function createMusic(projectId: ProjectId, version: number, description: string) {
+  async function createMusic(
+    projectId: ProjectId,
+    version: number,
+    provider: MusicSource,
+    description: string,
+  ) {
     if (musicSource.current) {
       return;
     }
     const source = { projectId, version };
     musicSource.current = source;
-    setMusic({ projectId, description });
-    const result = await api.createMusic(projectId, version, description);
+    setMusic({ projectId, provider, description });
+    const result = await api.createMusic(projectId, version, provider, description);
     // A fast failure can arrive before the reply to the start.
     if (musicSource.current !== source) {
       return;
     }
     if (result._tag === "Error") {
       musicSource.current = null;
-      setMusic({ projectId, description, error: result.error });
+      setMusic({ projectId, provider, description, error: result.error });
       return;
     }
-    setMusic({ projectId, description, jobId: result.value });
+    setMusic({ projectId, provider, description, jobId: result.value });
   }
 
   const startPickMusic = useCallback(

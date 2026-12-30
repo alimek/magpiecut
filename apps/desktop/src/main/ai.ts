@@ -505,6 +505,9 @@ export function editing(
   return {
     editor,
     requestConsent,
+    approveMusic: store.preferences.pipe(
+      Effect.flatMap((preferences) => approve(preferences, { role: "music", tool: "codex" })),
+    ),
     makePicture,
     chooseTool,
     getTools,

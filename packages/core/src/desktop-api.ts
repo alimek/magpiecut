@@ -35,6 +35,7 @@ import {
   ResolvedMedia,
 } from "./media.ts";
 import { NarrationUse, FilmUse } from "./voice-over.ts";
+import { MusicSource } from "./music.ts";
 import { Voice } from "./voice.ts";
 
 const PhotosAccess = S.Literals(["granted", "limited", "denied", "notDetermined"]);
@@ -76,6 +77,8 @@ export type UpdateState = typeof UpdateState.Type;
 const ToolGuide = S.Struct({ id: Tool, name: S.String, command: S.String, installUrl: S.String });
 
 export const MusicError = S.Literals([
+  "MusicSignedOut",
+  "SoundMissing",
   "MusicKeyRefused",
   "MusicBilling",
   "MusicQuota",
@@ -338,11 +341,12 @@ export const desktopMethods = {
   /** Never asks. macOS asks when the window starts recording for the first time. */
   microphoneAccess: method([], MicrophoneAccess),
   openMicrophoneSettings: method([], S.Void),
+  hasSound: method([], S.Boolean),
   hasMusicKey: method([], S.Boolean),
   /** False means the key was saved but the model list could not confirm it. */
   saveMusicKey: method([ApiKey], S.Boolean),
   removeMusicKey: method([], S.Void),
-  createMusic: method([ProjectId, version, S.NonEmptyString], S.String),
+  createMusic: method([ProjectId, version, MusicSource, S.NonEmptyString], S.String),
   pickMusic: method([ProjectId, version], S.NullOr(S.String)),
   removeMusic: method([ProjectId, version], Cut),
   getRecordingUrl: method([ProjectId, version, ClipId], S.String),

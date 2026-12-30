@@ -1,4 +1,4 @@
-import { lyria, toolGuideUrl, toolGuides } from "@magpiecut/ai";
+import { chatGptMusic, hasSound, lyria, toolGuideUrl, toolGuides } from "@magpiecut/ai";
 import {
   addMusic,
   addOwnVoice,
@@ -140,7 +140,7 @@ export async function desktop(
     !app.isPackaged && process.env["MAGPIECUT_PHOTOS_HELPER"]
       ? process.env["MAGPIECUT_TEST_MUSIC_PORT"]
       : undefined;
-  const provider = lyria(testPort ? "http://127.0.0.1:" + Number(testPort) : undefined);
+  const google = lyria(testPort ? "http://127.0.0.1:" + Number(testPort) : undefined);
   const keys = musicKeys(!!testPort);
   const servers = modelServers(store, modelKeys, ask);
   const ai = editing(store, library, scratch, audioHelper, servers, ask);
@@ -441,15 +441,16 @@ export async function desktop(
       }).pipe(Semaphore.withPermit(lock)),
     microphoneAccess: () => microphoneAccess,
     openMicrophoneSettings: () => openMicrophoneSettings,
+    hasSound: () => hasSound,
     hasMusicKey: () => keys.has,
     saveMusicKey: (key) =>
       Effect.gen(function* () {
-        const checked = yield* provider.checkKey(key);
+        const checked = yield* google.checkKey(key);
         yield* keys.save(key);
         return checked;
       }),
     removeMusicKey: () => keys.remove,
-    createMusic: (id, version, description) =>
+    createMusic: (id, version, source, description) =>
       job.start("createMusic", (_, publish, beginCommit) =>
         Effect.gen(function* () {
           if (!description.trim()) {
@@ -458,12 +459,16 @@ export async function desktop(
           const initial = yield* versionOf(id, version);
           const seconds =
             framesToMs(filmLengthFrames(initial.cut), initial.project.frameRate) / 1000;
-          const bytes = yield* provider.create(yield* keys.load, description, seconds);
+          if (source === "chatgpt" && !(yield* ai.approveMusic.pipe(Semaphore.withPermit(lock)))) {
+            return;
+          }
+          const provider = source === "chatgpt" ? chatGptMusic : google.withKey(yield* keys.load);
+          const bytes = yield* provider.create(description, seconds);
           const temporary = yield* Effect.acquireRelease(
             io(() => mkdtemp(join(scratch, "music-"))),
             (dir) => io(() => rm(dir, { recursive: true, force: true })).pipe(Effect.orDie),
           );
-          const file = join(temporary, "track.mp3");
+          const file = join(temporary, "track." + provider.extension);
           yield* io(() => writeFile(file, bytes, { mode: 0o600 }));
           // Re-read under the same lock as edits and deletion, only once the network is done.
           yield* Effect.gen(function* () {

@@ -1,9 +1,23 @@
-import { Result } from "effect";
+import { Result, Schema as S } from "effect";
 import { filmLengthFrames } from "./cut-rules.ts";
 import type { NewVersion } from "./cut-rules.ts";
 import { ClipId } from "./cut.ts";
 import type { Cut, MusicClip } from "./cut.ts";
 import type { FrameRate } from "./media.ts";
+
+export const MusicSource = S.Literals(["chatgpt", "google"]);
+export type MusicSource = typeof MusicSource.Type;
+
+export function musicSource(
+  sound: boolean,
+  key: boolean,
+  preferred: string | null,
+): MusicSource | null {
+  if (sound && (!key || preferred !== "google")) {
+    return "chatgpt";
+  }
+  return key ? "google" : null;
+}
 
 /** A music file in the project folder. */
 export type MusicTrack = Pick<MusicClip, "gainDb" | "path" | "title" | "use"> & {

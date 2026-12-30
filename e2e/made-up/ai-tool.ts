@@ -3,6 +3,7 @@
  * the way they do, always with the same film.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createConnection } from "node:net";
 import { createInterface } from "node:readline";
 import { setTimeout as wait } from "node:timers/promises";
@@ -170,7 +171,49 @@ async function edit(input: string) {
   }
 }
 
-if (args[0] === "auth") {
+if (args[0] === "app-server") {
+  const marker = join(dirname(optionsFile), "sound");
+  const available = existsSync(marker);
+  const method = "sound.generate_audio";
+  const parse: (raw: string) => {
+    id: number;
+    method: string;
+    params: { tool?: string; server?: string };
+  } = JSON.parse;
+  for await (const raw of createInterface({ input: process.stdin })) {
+    const { id, method: call, params } = parse(raw);
+    switch (call) {
+      case "initialize":
+        write({ id, result: {} });
+        break;
+      case "account/read":
+        write({ id, result: { account: { type: "chatgpt", planType: "plus" } } });
+        break;
+      case "thread/start":
+        write({ id, result: { thread: { id: "made-up" } } });
+        break;
+      case "mcpServerStatus/list":
+        write({
+          id,
+          result: {
+            data: [{ name: "codex_apps", tools: available ? { [method]: { name: method } } : {} }],
+          },
+        });
+        break;
+      case "mcpServer/tool/call": {
+        if (params.server !== "codex_apps" || params.tool !== method) {
+          throw new Error("Unexpected call");
+        }
+        // The screen test releases the reply after capturing the running job.
+        const port = Number(readFileSync(marker, "utf8"));
+        const reply = await fetch("http://127.0.0.1:" + port + "/sound", { method: "POST" });
+        const result: unknown = await reply.json();
+        write({ id, result });
+        break;
+      }
+    }
+  }
+} else if (args[0] === "auth") {
   write({ apiProvider: "firstParty", authMethod: "claude.ai", loggedIn: true });
 } else if (args[0] === "login") {
   process.stdout.write("Logged in using ChatGPT\n");

@@ -201,7 +201,7 @@ export const en: Messages = {
       speech: "On this Mac",
     },
     music: {
-      hint: "Google Lyria makes instrumental music for $0.10 a track. You pay Google.",
+      hint: "ChatGPT with Sound in Codex needs no key. Google Lyria costs $0.10 a track, billed by Google.",
       key: "Google API key",
       billing: "The key needs a Google project with billing turned on.",
       saved: "Key saved. Your footage never goes to Google for music.",
@@ -513,8 +513,22 @@ export const en: Messages = {
       making: "Making the music",
       cost: "$0.10 a track, billed by Google. It gets this description and the film’s length.",
       cancelNote: "This can take a minute. Google may still charge for a track you cancel.",
-      noKey: "Google Lyria can make the music from a description, for $0.10 a track.",
-      setup: "Set up",
+      source: "Music source",
+      soundCost:
+        "Codex sends this description and the track length to OpenAI. This uses your ChatGPT plan’s allowance.",
+      soundCancel: "Cancelling may still count towards your ChatGPT limit.",
+      soundErrors: {
+        MusicQuota: "You’ve reached your ChatGPT plan’s limit. Try again after it resets.",
+        MusicBlocked: "OpenAI declined this description. Try describing the music in other words.",
+        MusicOffline: "Couldn’t reach OpenAI. Check your internet connection.",
+        MusicTimeout:
+          "Sound took too long. This request may still count towards your ChatGPT limit.",
+        MusicUnreadable:
+          "Couldn’t read the track from Sound. Check your ChatGPT limit before trying again.",
+      },
+      noKey:
+        "Sign in to Codex with a paid ChatGPT plan that includes Sound, or use a Google key. Google charges $0.10 a track.",
+      setup: "Set up Google",
       ownVoiceNotice: "You speak every line, so the voice-over can be published.",
       removeMusic: "Remove music",
       musicTooShort: "This music is shorter than 3 seconds. Choose a longer file.",
@@ -765,6 +779,9 @@ export const en: Messages = {
     VoiceSourceFailed: "The tool that speaks this voice stopped. Try again or pick another voice.",
     VoiceLineRejected: "One of the voice-over lines could not be spoken.",
     NoVoiceScript: "This cut has no voice-over script to record.",
+    MusicSignedOut: "Sign in to Codex with ChatGPT to create music. An API key won’t work.",
+    SoundMissing:
+      "Sound isn’t available in Codex. Update Codex and check that your ChatGPT plan and workspace allow Sound.",
     MusicKeyRefused: "Google refused this key. Check the key in Settings.",
     MusicBilling: "Turn on billing for this key’s Google project to create music.",
     MusicQuota: "This Google project has reached its limit. Check your quota or try later.",
