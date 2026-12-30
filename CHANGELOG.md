@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/alimek/magpiecut/compare/v0.7.0...v0.7.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* export films with spatial sound from an iPhone ([#150](https://github.com/alimek/magpiecut/issues/150)) ([09e8b7a](https://github.com/alimek/magpiecut/commit/09e8b7a53b4fb17227f56f174c827f75ef8d38d8))
+
 ## [0.7.0](https://github.com/alimek/magpiecut/compare/v0.6.0...v0.7.0) (2026-12-30)
 
 
