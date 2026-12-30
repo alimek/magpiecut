@@ -210,7 +210,7 @@ const sound = Effect.fnUntraced(
         "-c",
         `apps.${connectorId}.enabled=true`,
       ],
-      timeoutMs: input ? 300_000 : 5000,
+      timeoutMs: input ? 300_000 : 15_000,
     }).pipe(
       Effect.onExit(() => Effect.tryPromise({ try: save, catch: () => "MusicSignedOut" as const })),
     );

@@ -48,7 +48,7 @@ Before export show `use.allows`, required credits and affected lines and graphic
 
 ## Music
 
-Sign in to Codex with a paid ChatGPT plan that has Sound. The app checks the account and the Sound tool list in the background when the window opens or regains focus. This check can use the network and stops after five seconds. It starts no model turn. Creating music has its own native permission, separate from other Codex jobs. Choose the source in the [sound panel](sound.md#create-music).
+Sign in to Codex with a paid ChatGPT plan that has Sound. The app checks the account and the Sound tool list in the background when the window opens or regains focus. This check can use the network and stops after 15 seconds. It starts no model turn. Creating music has its own native permission, separate from other Codex jobs. Choose the source in the [sound panel](sound.md#create-music).
 
 For Google, save a key in Settings. There, **Music** sits below **Your own model**. [Get a key](https://aistudio.google.com/apikey) opens Google AI Studio. Use a project with billing enabled. Saving checks the key against the model list without generating anything. A refused key leaves any previous key in place. Offline, the app saves the key and reports that it could not check it.
 
