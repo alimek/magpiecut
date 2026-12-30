@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/alimek/magpiecut/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### Features
+
+* create music with the ChatGPT plan ([#146](https://github.com/alimek/magpiecut/issues/146)) ([c58f5cd](https://github.com/alimek/magpiecut/commit/c58f5cd944ce06b1181c383f4c0f0f5ded495d2f))
+
+
+### Bug Fixes
+
+* keep the chosen model when the thinking level follows quickly ([#149](https://github.com/alimek/magpiecut/issues/149)) ([06b9b7c](https://github.com/alimek/magpiecut/commit/06b9b7cb6636aee093f35c96cd0dca7512fcb5f6))
+
 ## [0.6.0](https://github.com/alimek/magpiecut/compare/v0.5.0...v0.6.0) (2026-12-29)
 
 
