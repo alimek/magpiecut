@@ -87,6 +87,12 @@ export const computeCutDurationFrames = (cut: Pick<Cut, "video">): number => {
   return maxEnd;
 };
 
+/** The first sound track the renderer can read. It calls the codecs it doesn't know "unknown". */
+export function soundTrack(codecs: ReadonlyArray<string | undefined>): number | undefined {
+  const track = codecs.findIndex((codec) => codec !== undefined && codec !== "unknown");
+  return track === -1 ? undefined : track;
+}
+
 /** Keep the existing trim for normal clips. Retime from the exact source
  * millisecond so a fast camera can supply every slow-motion frame. */
 export function trimFrames(clip: VideoClip, rate: FrameRate) {

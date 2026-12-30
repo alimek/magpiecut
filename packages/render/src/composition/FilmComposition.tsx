@@ -66,6 +66,10 @@ const drawBackdrop = (canvas: HTMLCanvasElement | null, picture: CanvasImageSour
   );
 };
 
+/** Remotion takes the number 0 for "not chosen" and then chooses by itself. As text it counts. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Its types only allow a number.
+const streamIndex = (track: number): number => String(track) as never;
+
 type PictureProps = {
   readonly clip: VideoClip;
   readonly before: number;
@@ -91,6 +95,7 @@ const Picture: React.FC<PictureProps> = ({ clip, media, src, film, before, outgo
     frame / Math.max(1, clip.durationFrames - 1),
   );
   const { opacity, cover } = transitionAt(clip, frame);
+  const track = film.soundTracks?.[clip.assetId];
   const amplify = (clip.sound?.gainDb ?? 0) > 0;
   const backdrop = useRef<HTMLCanvasElement>(null);
   const showBackdrop = layout.mode === "fit" && (layout.width < 1 || layout.height < 1);
@@ -129,6 +134,7 @@ const Picture: React.FC<PictureProps> = ({ clip, media, src, film, before, outgo
             <Img onImageFrame={onPicture} src={broken ? lost : src} style={style} />
           ) : (
             <OffthreadVideo
+              {...(track === undefined ? null : { audioStreamIndex: streamIndex(track) })}
               muted={!media.hasAudio || soundOf(clip).muted}
               playbackRate={rate}
               useWebAudioApi={amplify}

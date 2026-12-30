@@ -13,6 +13,7 @@ import {
   resolveVideoMomentAtFrame,
   titleMotion,
   shotGain,
+  soundTrack,
   transitionAt,
 } from "../src/rules.ts";
 
@@ -310,6 +311,12 @@ describe("detecting stills that need conversion for Chromium", () => {
       expect(needsStillConversion(file)).toBe(false);
     }
   });
+});
+
+it("plays the first sound track that can be read", () => {
+  expect(soundTrack(["aac", "unknown"])).toBe(0);
+  expect(soundTrack(["unknown", "aac"])).toBe(1);
+  expect(soundTrack(["unknown"])).toBeUndefined();
 });
 
 it("places titles in the spare margin or away from a low subject", () => {
