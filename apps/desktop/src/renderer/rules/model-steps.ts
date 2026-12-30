@@ -3,7 +3,10 @@ import { isEditingTool, isToolOptionSelectable } from "./tool-rules.ts";
 
 export type ModelChoice = { tool: Tool; model: string | null; thinking: Thinking | null };
 
-export function modelSteps(options: ReadonlyArray<ToolOption>, current: Tools["plan"]) {
+export function modelSteps(
+  options: ReadonlyArray<ToolOption>,
+  current: Tools["plan"] | ModelChoice,
+) {
   const tools = options.filter(isEditingTool).filter(isToolOptionSelectable);
   const tool = tools.find((item) => item.id === current?.tool);
   const models = tool?.models ?? [];

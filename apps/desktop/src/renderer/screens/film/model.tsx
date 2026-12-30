@@ -40,13 +40,7 @@ export function Model({ t, tools, toolsLoaded, onModel, onSettings }: ModelProps
       action={t.common.openSettings}
       onAction={onSettings}
     >
-      <ModelSelects
-        tools={tools}
-        role="plan"
-        stacked
-        t={t}
-        onModel={(choice) => void onModel(choice)}
-      />
+      <ModelSelects tools={tools} role="plan" stacked t={t} onModel={onModel} />
     </ChoicePopover>
   );
 }

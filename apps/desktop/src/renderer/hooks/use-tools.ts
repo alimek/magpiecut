@@ -10,6 +10,7 @@ export function useTools(api: DesktopApi, onError: (error: DesktopError) => void
   const [toolsLoaded, setToolsLoaded] = useState(false);
   const [choosingModel, setChoosingModel] = useState(false);
   const choices = useRef(0);
+  const saves = useRef(0);
 
   const changeTools = useCallback((next: Tools) => {
     choices.current += 1;
@@ -29,6 +30,8 @@ export function useTools(api: DesktopApi, onError: (error: DesktopError) => void
   /** A message sent before this ends would go to the previous model. */
   const chooseEditor = useCallback(
     async ({ tool, model, thinking }: ModelChoice) => {
+      saves.current += 1;
+      const mine = saves.current;
       setChoosingModel(true);
       const reply = await api.chooseModel("plan", tool, model, thinking);
       if (reply._tag === "Ok") {
@@ -36,7 +39,9 @@ export function useTools(api: DesktopApi, onError: (error: DesktopError) => void
       } else {
         onError(reply.error);
       }
-      setChoosingModel(false);
+      if (mine === saves.current) {
+        setChoosingModel(false);
+      }
     },
     [api, changeTools, onError],
   );

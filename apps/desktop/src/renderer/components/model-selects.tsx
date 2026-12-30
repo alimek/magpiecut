@@ -1,6 +1,7 @@
 import type { Tools } from "@magpiecut/core";
 import { Select } from "@magpiecut/ui";
 import type { SelectOption } from "@magpiecut/ui";
+import { useRef, useState } from "react";
 import type { Messages } from "../i18n/index.ts";
 import { modelSteps } from "../rules/model-steps.ts";
 import type { ModelChoice } from "../rules/model-steps.ts";
@@ -9,7 +10,8 @@ interface Props {
   tools: Tools;
   role: "describe" | "plan";
   t: Messages;
-  onModel: (choice: ModelChoice) => void;
+  /** Ends when the choice is saved or has failed. */
+  onModel: (choice: ModelChoice) => Promise<void>;
   disabled?: boolean;
   stacked?: boolean;
   settings?: {
@@ -29,7 +31,10 @@ export function ModelSelects({
   settings,
 }: Props) {
   const job = tools.jobs?.find((item) => item.role === role);
-  const current = tools[role];
+  // The next step builds on this choice, also while it is still being saved.
+  const [picked, setPicked] = useState<ModelChoice | null>(null);
+  const picks = useRef(0);
+  const current = picked ?? tools[role];
   const {
     tools: available,
     tool,
@@ -45,12 +50,21 @@ export function ModelSelects({
   if (!tool) {
     options.unshift({ value: "", label: t.film.choose, disabled: true });
   }
-  const value = settings?.value ?? tool?.id ?? "";
+  const value = picked?.tool ?? settings?.value ?? tool?.id ?? "";
   const visible = tool && value === tool.id;
+  const pick = async (choice: ModelChoice) => {
+    picks.current += 1;
+    const mine = picks.current;
+    setPicked(choice);
+    await onModel(choice);
+    if (mine === picks.current) {
+      setPicked(null);
+    }
+  };
   const change = (step: "tool" | "model" | "thinking", next: string) => {
     const choice = choose(step, next);
     if (choice) {
-      onModel(choice);
+      void pick(choice);
     } else if (step === "tool") {
       settings?.onChoice(next);
     }

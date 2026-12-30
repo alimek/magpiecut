@@ -331,7 +331,7 @@ export function Sources(props: Props) {
                   role="describe"
                   t={t}
                   disabled={busy}
-                  onModel={(choice) => void choose(choice)}
+                  onModel={choose}
                 />
               </section>
               <div className="flex max-w-80 flex-col gap-1.5">

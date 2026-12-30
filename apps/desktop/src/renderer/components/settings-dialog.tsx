@@ -233,7 +233,7 @@ function JobRow({
           tools={tools}
           role={role}
           t={t}
-          onModel={(choice) => void choose(choice)}
+          onModel={choose}
           settings={{ options, value, onChoice: (next) => void choose(next) }}
         />
       </SettingRow>
