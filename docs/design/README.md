@@ -226,7 +226,7 @@ Five components exist only in Figma: MacWindowButtons and NativeRow stand for wh
 
 ## Where Figma and the app differ
 
-- **Music.** The app also offers ChatGPT through Codex. The source picker, plan and setup text, separate permission and Sound failures are ahead of the frames.
+- **Music.** Figma shows one failure, the plan's limit. The permission for music and the other failures aren't drawn.
 - **Film.** Track labels open the controls for empty tracks, including artwork and footage search. Figma shows them as plain labels.
 - **Fonts.** The app uses SF Pro and SF Mono. Figma shows Inter and Geist Mono, so lines can break in other places.
 - **Language.** The screens are in English, the app's first language. The app has Polish too.
