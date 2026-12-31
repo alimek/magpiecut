@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/alimek/magpiecut/compare/v0.7.1...v0.7.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* let the signed app start its rendering tools ([#152](https://github.com/alimek/magpiecut/issues/152)) ([6f0f2ce](https://github.com/alimek/magpiecut/commit/6f0f2ce16096df868aae3cf4c5d5eea03cf609a5))
+
 ## [0.7.1](https://github.com/alimek/magpiecut/compare/v0.7.0...v0.7.1) (2026-12-30)
 
 
