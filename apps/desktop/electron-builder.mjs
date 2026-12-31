@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import { sign } from "@electron/osx-sign";
 import updater from "electron-updater/package.json" with { type: "json" };
+import { linkLibraries } from "./build/link-libraries.mjs";
 
 /** Our own command-line tools and the only entitlements each of them gets. */
 const helperEntitlements = {
@@ -26,6 +27,7 @@ export default {
   electronLanguages: ["en", "pl"],
   asar: true,
   asarUnpack: ["node_modules/@remotion/compositor-darwin-arm64/**"],
+  afterPack: linkLibraries,
   electronFuses: {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,

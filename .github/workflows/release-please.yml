@@ -88,6 +88,10 @@ jobs:
           done
           codesign --display --entitlements - --xml "$app" | grep -q photos-library
           xcrun stapler validate "$app"
+          # Signed tools must find their libraries from any folder, or no film can be made.
+          csrutil status
+          tools="$PWD/$app/Contents/Resources/app.asar.unpacked/node_modules/@remotion/compositor-darwin-arm64"
+          (cd / && "$tools/ffmpeg" -version && "$tools/ffprobe" -version) >/dev/null
       - name: Attach files before publishing the draft
         working-directory: apps/desktop/release
         env:
